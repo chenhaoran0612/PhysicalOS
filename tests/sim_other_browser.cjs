@@ -64,7 +64,9 @@ const DUCK = 'microduck-adp102';
   // ---------------------------------------------------------------- 2. 「其他」 has the duck
   await clickType('other');
   const tile = await form.locator('label.sp-type:has(input[value="other"])').innerText();
-  must(tile.includes('其他') && tile.includes('1 款'), 'The tile 其他 does not count the duck: ' + tile);
+  // Issue #78: WonderDuck is the second robot of 其他 where its model package is installed.
+  const others = catalog.profiles.filter(p => p.type === 'other' && p.available);
+  must(tile.includes('其他') && tile.includes(others.length + ' 款'), 'The tile 其他 does not count its robots: ' + tile);
   const now = await chosen();
   must(now.vendor === 'Microduck' && now.profile === DUCK && !now.disabled, 'Choosing 其他 does not bring the duck: ' + JSON.stringify(now));
   const preview = form.locator('.sp-preview');
@@ -73,21 +75,36 @@ const DUCK = 'microduck-adp102';
   must(said.includes('Microduck · AD-P102') && !said.includes('URDF'), 'The preview does not describe the duck: ' + said);
   await shot('sim65-02-other');
 
+  // ---------------------------------------------------------------- 2b. issue #78: WonderDuck is the second robot of 其他
+  const wonder = catalog.profiles.find(p => p.id === 'hiwonder-wonderduck');
+  must(catalog.profiles.filter(p => p.type === 'other')[1]?.id === 'hiwonder-wonderduck', 'WonderDuck is not the second robot of 其他');
+  if (wonder?.available) {
+    await form.locator('[name=sim_vendor]').selectOption('幻尔科技');
+    await page.waitForFunction(() => document.querySelector('#dialog [name=profile_id]')?.value === 'hiwonder-wonderduck');
+    const wonderSaid = await preview.innerText();
+    must(wonderSaid.includes('幻尔科技 · WonderDuck') && wonderSaid.includes('MJCF'), 'The preview does not describe WonderDuck: ' + wonderSaid);
+    must(!(await chosen()).disabled, 'WonderDuck cannot be added');
+    await shot('sim78-02-wonderduck');
+    await form.locator('[name=sim_vendor]').selectOption('Microduck');
+    await page.waitForFunction(id => document.querySelector('#dialog [name=profile_id]')?.value === id, DUCK);
+  }
+
   // ---------------------------------------------------------------- 3. a type nothing of which can be added: same size
   // The catalogue is changed, the type chosen and everything read in one step of the page: a refresh of the
   // state cannot come in between.
   const none = await page.evaluate(id => {
-    const profile = state.sim_catalog.profiles.find(p => p.id === id), form = document.querySelector('#dialog form[data-form="sim-add"]');
+    // Issue #78: every robot of 其他 (the duck, WonderDuck) cannot be added for this step.
+    const others = state.sim_catalog.profiles.filter(p => p.type === 'other' && p.available), form = document.querySelector('#dialog form[data-form="sim-add"]');
     const choose = type => { const radio = form.querySelector(`[name=sim_type][value=${type}]`); radio.checked = true; radio.dispatchEvent(new Event('change', {bubbles: true})); };
     const rects = () => ['#dialog', '#dialog .dialog-head', '#dialog .dialog-footer', '#dialog .sp-preview'].map(sel => {
       const r = document.querySelector(sel).getBoundingClientRect();
       return [r.x, r.y, r.width, r.height].map(Math.round).join(',');
     }).join(' | ');
-    Object.assign(profile, {available: false, problem: '这台电脑上没有它的技能模型包'});
+    others.forEach(profile => Object.assign(profile, {available: false, problem: '这台电脑上没有它的技能模型包'}));
     choose('quadruped'); choose('other');
     const out = {disabled: form.querySelector('button[type=submit]').disabled, said: form.querySelector('.sp-preview').innerText,
       picture: Boolean(form.querySelector('.sp-preview img')), placed: rects()};
-    Object.assign(profile, {available: true, problem: ''});
+    others.forEach(profile => Object.assign(profile, {available: true, problem: ''}));
     choose('quadruped'); choose('other');
     return out;
   }, DUCK);

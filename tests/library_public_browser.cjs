@@ -35,6 +35,9 @@ let failed = async () => {};
     await page.reload();                  // the page keeps the list it read for the previous account
     await page.locator('#navigation a[href="#library"]').click();
     await main.locator('h1', {hasText: '资料库'}).waitFor();
+    // Issue #78 (comment): the page chooses a type, a brand and a model; 机械臂 opens on its first brand and model.
+    await main.locator('#ml-picker input[name="lk_type"][value="manipulator"]').check();
+    await main.locator('#ml-picker select[data-lk="brand"]').selectOption('示例公共厂家');
     await row('demo-arm.zip').waitFor();
   };
 

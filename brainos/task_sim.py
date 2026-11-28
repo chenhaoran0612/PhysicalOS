@@ -161,7 +161,7 @@ class TaskSim:
         self.platform.mujoco._require_engine()
         if profile and self.platform.sim_profiles._package(profile) is not None:
             return {'kind': 'profile', 'profile_id': profile['id'], 'name': '应用自带的机器人模型',
-                    'family': sim_profiles.TYPE_BY_ID[profile['type']]['family']}
+                    'family': sim_profiles.family_of(profile)}            # issue #78: a profile may name its own
         material = self._library_model(product, label)
         return {'kind': 'library', 'name': f'资料库里的 {material.get("filename")}（版本 {material.get("version")}）',
                 'family': self._family(task),

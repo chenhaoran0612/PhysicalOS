@@ -43,6 +43,8 @@ TYPES = (
     {'id': 'other', 'name': '其他', 'family': 'custom'},
 )
 TYPE_BY_ID = {t['id']: t for t in TYPES}
+# Issue #78: a profile may simulate as another family than its type's (WonderDuck is listed under 其他, simulated as a biped).
+family_of = lambda profile: profile.get('family') or TYPE_BY_ID[profile['type']]['family']   # noqa: E731
 
 BSD3 = 'BSD-3-Clause'
 _UNITREE = {'repo': 'unitreerobotics/unitree_ros', 'commit': '157ff950351e5f535e03c5d85a16b7d594b3dbcc',
@@ -85,6 +87,11 @@ PROFILES = (
     # (a body of that type has a stop and its health, which is what the duck's body offers), not with the humanoids.
     {'id': 'microduck-adp102', 'vendor': 'Microduck', 'model': 'AD-P102', 'type': 'other', 'image': 'microduck-adp102', 'duck': True,
      'source': {'licence_name': '厂家文件与署名非商用模型，不公开'}},
+    # Issue #78: the second robot of 「其他」, simulated from the MJCF model of the vendor's training project (a
+    # Microduck-based duck). Its meshes are CC BY-NC-SA: in the installer only, like the Microduck's.
+    {'id': 'hiwonder-wonderduck', 'vendor': '幻尔科技', 'model': 'WonderDuck', 'type': 'other', 'image': '', 'family': 'humanoid',
+     'source': {'private': 'hiwonder-wonderduck', 'mjcf': 'robot_groundcontact.xml',
+                'licence_name': '厂家资料：MJCF 为 Apache-2.0，网格为 CC BY-NC-SA 4.0（署名、非商用），不公开'}},
     {'id': 'neuxmind-quadruped', 'vendor': 'NeuxMind 示例', 'model': '通用四足', 'type': 'quadruped', 'image': '', 'builtin': 'quadruped'},
     {'id': 'neuxmind-arm', 'vendor': 'NeuxMind 示例', 'model': '通用六轴机械臂', 'type': 'manipulator', 'image': '', 'builtin': 'arm'},
 )
@@ -206,6 +213,7 @@ class SimProfiles:
             rows.append({'id': profile['id'], 'vendor': profile['vendor'], 'model': profile['model'], 'type': profile['type'],
                          'image': profile.get('image') or '', 'builtin': bool(profile.get('builtin')),
                          'kit': bool(profile.get('duck')),          # issue #65: simulated from a kit of its own, not from a URDF
+                         'model_format': 'mjcf' if (profile.get('source') or {}).get('mjcf') else 'urdf',   # issue #78
                          'licence': (profile.get('source') or {}).get('licence_name', ''),
                          'available': not problem, 'problem': problem})
         return {'types': [{'id': t['id'], 'name': t['name']} for t in TYPES], 'profiles': rows}
@@ -264,7 +272,7 @@ class SimProfiles:
         problem = self._problem(profile, self._engine())
         if problem:
             raise CodedError(f'「{profile["vendor"]} {profile["model"]}」现在不能添加：{problem}', 'sim_profile_unavailable')
-        family = TYPE_BY_ID[profile['type']]['family']
+        family = family_of(profile)
         model_dir, meta = self._model_dir(profile)
         project, owner = self._task(p)
         taken = {r['name'] for r in self.store.list('robots') if r.get('project_id') == owner}

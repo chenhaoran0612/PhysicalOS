@@ -312,6 +312,60 @@ class Added(Case):
         self.assertEqual(self.app.store.list('robots'), [])
 
 
+# Issue #78: a profile simulated from an MJCF model (WonderDuck): listed under 其他, simulated as a biped.
+DUCK = {'id': 'acme-duck', 'vendor': '示例厂家', 'model': 'Duck-2', 'type': 'other', 'image': '', 'family': 'humanoid',
+        'source': {'private': 'duck', 'mjcf': 'robot.xml', 'licence_name': '示例'}}
+DUCK_ROBOT = b"""<mujoco model="duck"><compiler angle="radian" meshdir="assets" autolimits="true"/>
+<include file="parts/defaults.xml"/>
+<asset><mesh name="body" file="body.stl"/></asset>
+<worldbody><body name="trunk" pos="0 0 0.3"><freejoint/><geom type="mesh" mesh="body"/><geom type="box" size="0.06 0.05 0.04" mass="0.6"/>
+<body name="left_leg" pos="0 0.04 -0.04"><joint name="left_hip" class="leg"/><geom type="capsule" fromto="0 0 0 0 0 -0.22" size="0.015" mass="0.1"/></body>
+<body name="right_leg" pos="0 -0.04 -0.04"><joint name="right_hip" class="leg"/><geom type="capsule" fromto="0 0 0 0 0 -0.22" size="0.015" mass="0.1"/></body>
+</body></worldbody></mujoco>"""
+DUCK_DEFAULTS = b'<mujoco><default><default class="leg"><joint axis="0 1 0" range="-1 1" actuatorfrcrange="-3 3"/></default></default></mujoco>'
+DUCK_SCENE = b'<mujoco model="scene"><include file="robot.xml"/><worldbody><geom name="floor" type="plane" size="2 2 .1"/></worldbody></mujoco>'
+
+
+class MjcfProfile(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        folder = Path(self.tmp.name) / 'source' / 'duck'
+        (folder / 'parts').mkdir(parents=True)
+        (folder / 'assets').mkdir()
+        (folder / 'robot.xml').write_bytes(DUCK_ROBOT)
+        (folder / 'parts' / 'defaults.xml').write_bytes(DUCK_DEFAULTS)
+        (folder / 'scene.xml').write_bytes(DUCK_SCENE)                  # the vendor's scene around it: a second model
+        (folder / 'assets' / 'body.stl').write_bytes(ms.stl())
+        (folder / 'LICENSE').write_text('Apache-2.0')
+        self.models = Path(self.tmp.name) / 'models'
+        robot_models.pack_mjcf(DUCK, folder, self.models, {'private': 'duck'})
+
+    def test_the_package_has_the_robot_what_it_includes_its_meshes_and_licence_but_not_the_scene(self):
+        with zipfile.ZipFile(self.models / 'acme-duck.zip') as archive:
+            self.assertEqual(sorted(archive.namelist()), ['LICENSE', 'SOURCE.json', 'assets/body.stl', 'parts/defaults.xml', 'robot.xml'])
+            self.assertEqual(json.loads(archive.read('SOURCE.json'))['mjcf'], 'robot.xml')
+
+    def test_it_is_listed_under_other_as_an_mjcf_model_and_simulates_as_its_own_family(self):
+        app = Platform(self.tmp.name + '/platform')
+        self.addCleanup(app.close)
+        app.sim_profiles.profiles, app.sim_profiles.models = (DUCK,), self.models
+        row = app.sim_profiles.catalog()['profiles'][0]
+        self.assertEqual((row['type'], row['model_format'], row['kit']), ('other', 'mjcf', False))
+        self.assertEqual(sim_profiles.family_of(DUCK), 'humanoid')
+        self.assertEqual(sim_profiles.family_of(DOG), 'quadruped')
+        if not HAVE_MUJOCO:
+            self.skipTest('mujoco is not installed here')
+        robot = app.add_sim_robot({'profile_id': 'acme-duck'})
+        self.assertEqual((robot['status'], robot['sim']['state'], robot['family']), ('connected', 'running', 'other'))
+        self.assertEqual(robot_model.of(app.store.get('robots', robot['id'])), {'vendor': '示例厂家', 'model': 'Duck-2'})
+
+    def test_wonderduck_is_the_second_robot_of_other(self):
+        others = [p for p in sim_profiles.PROFILES if p['type'] == 'other']
+        self.assertEqual([(p['vendor'], p['model']) for p in others], [('Microduck', 'AD-P102'), ('幻尔科技', 'WonderDuck')])
+        self.assertEqual(sim_profiles.family_of(others[1]), 'humanoid')
+
+
 @unittest.skipUnless(HAVE_MUJOCO, 'needs the mujoco package')
 class RealPackages(unittest.TestCase):
     """The packages of the real profiles, where they have been built on this computer
@@ -331,14 +385,14 @@ class RealPackages(unittest.TestCase):
                     names = [j['name'] for j in meta['joints']]
                     pose = sim_profiles.pose_of(profile, names)
                     self.assertEqual(len(pose) > 0, bool(profile.get('pose')), 'the pose names joints this model does not have')
-                    family = sim_profiles.TYPE_BY_ID[profile['type']]['family']
+                    family = sim_profiles.family_of(profile)
                     world = mujoco_build.build(target, mujoco_scene.validate(mujoco_scene.EMPTY), family, pose)
                     before = world.joint_positions()
                     summary = mujoco_build.settle(world, 2.0)
                     drift = max(abs(a - b) for a, b in zip(before, world.joint_positions()))
                     self.assertLess(drift, 0.05, 'it does not hold its pose')
-                    if family != 'manipulator':
-                        self.assertGreater(summary['stand_height'], 0.2)
+                    if family != 'manipulator':          # issue #78: the robots of 其他 are small (WonderDuck: 0.11 m)
+                        self.assertGreater(summary['stand_height'], 0.08 if profile['type'] == 'other' else 0.2)
                         self.assertLess(abs(world.base_pose()[3] - summary['stand_height']), 0.02)
 
 
