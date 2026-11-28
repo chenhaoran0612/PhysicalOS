@@ -61,7 +61,7 @@ const ROBOT = '巡检机器人';
   check(await main.locator('.page-purpose, .rp-folds').count() === 0, 'The page still has folds of explanations');
   check(await main.locator('h1').innerText() === '我的机器人' && await main.locator('.page-head .subtitle, .section-head').count() === 0,
         'The empty page explains itself above the three ways');
-  check(await main.locator('.page-head details.rp-settings').count() === 1, 'The empty page has no 设置');
+  check(await main.locator('.page-head details, .page-head .button-row').count() === 0, 'The head of the empty page still has 设置 (issue #90) or an empty row of buttons');
   check(!(await main.locator('.notice:visible').count()), 'A notice is in sight on the empty page');
   // Issue #53: nothing describes anything. A way to add a robot is its title and its button.
   check(await main.locator('.page-head .eyebrow').innerText() === 'MY ROBOTS' && await main.locator('.page-head .rp-count').count() === 0,
@@ -88,7 +88,8 @@ const ROBOT = '巡检机器人';
   check(await main.locator('h1').innerText() === '我的机器人', 'The page with a robot is not titled 我的机器人');
   check((await main.locator('.page-head .rp-count').innerText()).includes('1 台真机'), 'The head does not say how many robots there are');
   check(await main.locator('.page-head button:visible').count() === 1, 'The head has more than the one button');
-  check(await main.locator('.page-head details.rp-settings > summary').isVisible(), 'The head has no 设置');
+  check(await main.locator('.page-head details, .page-head summary').count() === 0, 'The head still has 设置 (issue #90)');
+  check((await main.locator('.page-head .button-row > *').evaluateAll(els => els.map(el => el.dataset.action))).join() === 'engine-robots-add', 'The head has something next to 添加机器人');
   check(await main.locator('.page-purpose, .rp-folds').count() === 0, 'The page with a robot still has folds of explanations');
   const seen = await inSight(ROBOT);
   check(seen.length === 3 && seen[2] === '更多功能', `The card shows ${JSON.stringify(seen)} instead of two buttons and the list`);
@@ -237,30 +238,19 @@ const ROBOT = '巡检机器人';
   check((await simOverview.innerText()).includes('仿真'), 'The overview of the simulated robot does not say it is simulated');
   await page.locator('#dialog [data-action="close"]').first().click();
 
-  // 5b. 「设置」 in the head: the two settings that are not a robot's, each in a dialog. It stays open
-  //     when the page is drawn again, and closes like a card's list.
-  const settings = main.locator('.page-head details.rp-settings');
-  await settings.locator('summary').click();
-  const offered = await settings.locator('.robot-menu-item').evaluateAll(els => els.map(el => el.dataset.action));
-  check(offered.join() === 'engine-models,engine-body-types-open', `设置 offers ${offered.join()}`);
-  const box = await settings.locator('.robot-menu-panel').boundingBox();
-  check(box && box.x >= 0 && box.x + box.width <= 1440, 'The list of 设置 leaves the window');
-  await page.evaluate(() => refresh(true));
-  check(await settings.evaluate(el => el.open), '设置 closed when the page was drawn again');
-  await openRobotMenu(card(ROBOT));
-  check(!(await settings.evaluate(el => el.open)), '设置 stayed open next to a card\'s list');
-  await page.keyboard.press('Escape');
-  await settings.locator('summary').click();
-  await settings.locator('[data-action="engine-body-types-open"]').click();
+  // 5b. Issue #90: the head has no 「设置」. The only lists of the page are the cards' own, and nothing on
+  //     the page offers the two dialogs it led to; each still opens when something asks for it.
+  check(await main.locator('.page-head details, .page-head summary').count() === 0, 'The head still has 设置 (issue #90)');
+  check(await main.locator('details.robot-menu').count() === 2 && await main.locator('article.card details.robot-menu').count() === 2,'A list of the page is not a card\'s');
+  check(await main.locator('[data-action="engine-models"], [data-action="engine-body-types-open"]').count() === 0, 'The page still offers what 设置 offered');
+  await page.evaluate(() => action('engine-body-types-open'));
   await dialog.locator('.rp-types tbody tr').first().waitFor();
   check((await dialog.locator('.dialog-head h2').innerText()) === '本体类型清单', 'The list of body types is not a dialog of its own');
-  check(!(await settings.evaluate(el => el.open)), '设置 stayed open behind its dialog');
   await page.locator('#dialog [data-action="close"]').first().click();
-  await settings.locator('summary').click();
-  await settings.locator('[data-action="engine-models"]').click();
+  await page.evaluate(() => action('engine-models'));
   await page.locator('#dialog[open] .dialog-head').waitFor();
   await page.locator('#dialog [data-action="close"]').first().click();
-  await shot('5b-settings');
+  await shot('5b-no-settings');
 
   // 5c. Issue #64 — a low window: the list is as high as the window lets it and scrolls inside itself; it
   // follows its button when the page is scrolled, and is put away when the button is out of sight.
