@@ -95,6 +95,8 @@ class Platform:
         from .model_compute import ModelCompute
         self.model_compute = ModelCompute(self)
         self.model_compute.ensure_profile(robot_scope.HOME)     # issue #56: with no task, a robot is investigated on the default model kept with the robots
+        from .usage_billing import UsageBilling
+        self.usage_billing = UsageBilling(self)     # issue #93: 用量与账单 from the sessions' Tokens (reads only)
         from .body_types import BodyTypes
         self.body_types = BodyTypes(self)           # issue #32: the platform's list of body types; a device has the type a person chose
         from .robot_model import RobotModels

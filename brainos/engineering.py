@@ -390,6 +390,7 @@ class Engineering:
             # tell the model that tools were added to an immutable old thread.
             if s.get('mode')=='discovery' and s.get('runtime_contract',1)<3:
                 s.update(previous_thread_ids=s.get('previous_thread_ids',[])+([s['thread_id']] if s.get('thread_id') else []),thread_id=None,runtime_contract=3)
+            from . import usage_billing;s['usage_earlier']=usage_billing.carried(s)     # issue #93: what the earlier runs used stays counted when usage starts again
             s.update(status='starting',pending_question=None,pending_approval=None,pending_requests=[],error=None,usage={},turn_id=None,stream_text='')
             self.store.put('agent_sessions',s);self._launch(s,message,bool(s.get('thread_id')));return s
 
