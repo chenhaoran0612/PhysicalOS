@@ -102,5 +102,10 @@ ok(!empty.includes('rp-count'), 'no count without a robot');
 ok(counted.includes('<div class="eyebrow">MY ROBOTS</div><h1>我的机器人</h1><p class="subtitle rp-count">1 台真机 · 2 台仿真</p>'),
    'the count of robots is under the name');
 same(counted.split('class="eyebrow"').length, 2, 'one line above the name');
+// Issue #90: the head has no 「设置」 list; on its right is what it was given, and nothing when it was given nothing.
+const withButton = rp.rpHead('1 台真机', '<button>添加机器人</button>');
+ok(![empty, counted, withButton].some(head => /<details|<summary|设置|engine-models|engine-body-types-open/.test(head)), '我的机器人: no 「设置」 in the head (issue #90)');
+ok(withButton.endsWith('<div class="button-row"><button>添加机器人</button></div></div>'), 'the head ends with its one button');
+ok(!empty.includes('button-row'), 'and with no empty row of buttons when it has none');
 
 console.log(`page_titles_logic: ${checks} checks passed`);

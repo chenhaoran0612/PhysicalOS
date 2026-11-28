@@ -56,12 +56,8 @@
 /* ---- notes in a card's list: what explains rather than reports */
 .robot-menu-note{margin:0;padding:3px 10px;font-size:11px;line-height:1.6;color:#7c8b74;min-height:0}
 
-/* ---- 「设置」 in the page head: the same list, hung from the head */
+/* ---- the page head: its one button (issue #90 took 「设置」 away) */
 .rp-head .button-row{position:relative;flex-wrap:nowrap;align-items:stretch}
-.rp-settings>summary{height:100%;min-height:40px}
-.rp-settings{margin-left:0}
-.rp-settings>.robot-menu-panel{right:0;top:calc(100% + 6px);width:230px;max-width:calc(100vw - 34px)}
-.robot-menu-count{margin-left:auto;padding-left:12px;font-size:11px;color:#93a08f}
 
 /* ---- the list of body types, in its dialog */
 .rp-types .body-types-lead{margin-top:0}

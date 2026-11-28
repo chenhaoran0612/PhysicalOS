@@ -4,7 +4,7 @@
 //      「你希望机器人完成什么工作？」;
 //   2  a robot is added by its service address and connected: it is on the page, and the account still has no task;
 //   3  a simulated robot is added and started: no trial task appears;
-//   4  what the page offers for a robot works with no task: 助手模型 in 设置, the robot's own page, its 「更多功能」
+//   4  what the page offers for a robot works with no task: 助手模型 (opened by its action since issue #90), the robot's own page, its 「更多功能」
 //      (配置连接, 删除); one robot is deleted;
 //   5  the dashboard has no task; a task is created there and bound to the robot that is left: its card shows it.
 // Fixture: tests/task_robot_browser_fixture.py (no real machine).
@@ -116,9 +116,7 @@ let failed = async () => {};
   result.simulatedRobotMakesNoTask = true;
 
   // 4 · What the page offers for a robot, with no task.
-  const settings = main.locator('.page-head details.rp-settings');
-  await settings.locator('summary').click();
-  await settings.locator('[data-action="engine-models"]').click();
+  await page.evaluate(() => action('engine-models'));       // issue #90: the page has no 「设置」 to open it from
   await opened('.dialog-body', '助手模型');
   must(!(await dialog.innerText()).includes('请先创建'), '助手模型 asks for a task');
   await close();

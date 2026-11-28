@@ -124,7 +124,7 @@ const ROBOT = '巡检机器人', OLD_ROBOT = '只填了服务地址的机器人'
   // 4. The robot's network is cut. One and two minutes without a heartbeat: still online. Three: offline.
   //    None of this draws the page again: the card stays the same element, an opened explanation stays open.
   await later();                                      // a heartbeat right before the cut
-  await page.locator('details.rp-settings > summary').click();          // issue #41: the page has no folds; 「设置」 is what can be open
+  await require('./robots_page_helper.cjs').openRobotMenu(card(ROBOT));          // issue #90: the page has no 「设置」; the card's own list is what can be open
   await card(ROBOT).evaluate(el => { el.dataset.sameCard = 'yes'; });
   await control('/cut');
   await later();
@@ -142,7 +142,8 @@ const ROBOT = '巡检机器人', OLD_ROBOT = '只填了服务地址的机器人'
   check(await line(ROBOT).locator('.status.bad').count() === 1, 'Offline is not shown in red');
   check(reads.length === 0, 'The page read the status to find out that the robot is offline');
   check(await card(ROBOT).getAttribute('data-same-card') === 'yes', 'The cards were drawn again for a heartbeat or a change of state');
-  check(await page.locator('details.rp-settings').evaluate(el => el.open), 'An opened explanation was closed by a heartbeat');
+  check(await card(ROBOT).locator('details.robot-menu').evaluate(el => el.open), 'An opened list was closed by a heartbeat');
+  await page.keyboard.press('Escape');
   for (const action of ['engine-status', 'engine-ssh-edit', 'hardware-open', 'engine-robot-remove']) {
     check(await card(ROBOT).locator(`[data-action="${action}"]`).count() === 1, `The offline card lost its "${action}" button`);
   }

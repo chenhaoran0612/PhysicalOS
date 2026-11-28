@@ -17,7 +17,7 @@ const path = require('path');
 const TYPE = '轮式底盘 <b id="markup-in-a-type">', TEMPLATE = 'wheeled.default';
 const PLAIN_ROBOT = '已有接入程序的小车', SSH_ROBOT = '巡检小车';
 const OLD_VALUES = ['mobile', 'humanoid', 'aerial', 'composite', 'custom'];
-const LIST = '#dialog[open] .rp-types', SETTINGS = 'details.rp-settings', CHANGE = '[data-action="engine-body-type"]';
+const LIST = '#dialog[open] .rp-types', CHANGE = '[data-action="engine-body-type"]';
 const WIDTHS = [320, 768, 1024, 1440];
 let failed = async () => {};
 
@@ -58,12 +58,12 @@ let failed = async () => {};
   const robotsPage = async () => { await page.goto(cfg.url + '/#robots'); await page.locator('.page-head h1').waitFor(); await reread(); };
   const card = robotId => page.locator(`article.card:has(${CHANGE}[data-id="${robotId}"])`);
   const list = page.locator(LIST);
-  // Since issue #41 the list is a dialog, behind 「设置」 in the head of the page.
-  const settings = page.locator(SETTINGS), listHead = page.locator('#dialog[open] .dialog-head');
+  // Since issue #41 the list is a dialog. Issue #90 took 「设置」 off the page: nothing on it opens the list,
+  // the script asks for it by its action.
+  const listHead = page.locator('#dialog[open] .dialog-head');
   const openList = async () => {
     if (await list.count()) return;
-    if (!(await settings.evaluate(d => d.open))) await settings.locator('summary').click();
-    await settings.locator('[data-action="engine-body-types-open"]').click();
+    await page.evaluate(() => action('engine-body-types-open'));
     await list.waitFor();
   };
   const closeList = async () => {
@@ -87,13 +87,13 @@ let failed = async () => {};
   await submit();
   const projectId = (await appState()).projects[0].id;
 
-  // 1 · The list is behind 「设置」 in the head of the page: two built-in types that cannot be removed.
+  // 1 · The list is a dialog, not on the page: the built-in types cannot be removed.
   await robotsPage();
   must(await page.locator('#main details.body-types').count() === 0, 'The list is still a fold of the page');
-  await settings.locator('summary').click();
-  await expectText(settings.locator('[data-action="engine-body-types-open"]'), ['本体类型清单', '5 类']);
+  must(await page.locator('#main .page-head details').count() === 0, 'The head of the page still has 设置 (issue #90)');
   must(!(await list.count()), 'The list is open before anybody opened it');
   await openList();
+  await expectText(listHead, ['本体类型清单', '5 类']);
   await expectText(row('四足机械狗'), ['quadruped.default', 'base.velocity', '底盘速度', '内置']);
   for (const [name, template] of [['轮足机器狗', 'wheel_legged.default'], ['双足机器人', 'biped.default'], ['其他', 'other.default']]) await expectText(row(name), [template, '内置']);   // issue #58: the types of the profiles
   await expectText(row('机械臂'), ['manipulator.default', 'arm.joint_position', '内置']);

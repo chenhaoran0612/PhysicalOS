@@ -15,6 +15,9 @@
 //     shows the robots and one 「添加机器人」 button; the three ways are in that button's dialog.
 //   * The two settings that are not a robot's (the assistant's models, the list of body types) are in
 //     the 「设置」 list of the page head, each in its own dialog.
+//     Issue #90 took that list off the page. The two dialogs are still there, and nothing on this page
+//     opens them: a feature that needs a model opens the first by itself, the second answers to its
+//     action only (`engine-body-types-open`).
 //
 // The other scripts are not edited: each still builds its part of a card by wrapping engineRobotCard.
 // rpParts() takes the finished card apart, keeping every element (and the attributes the in-place
@@ -42,7 +45,7 @@ const RP_STATUS = ['engine-status', 'sim-live'], RP_STATUS_LABEL = '实时状态
 const RP_OVERVIEW = 'engine-robot-overview', RP_OVERVIEW_LABEL = '概览';         // the same for a robot that has neither
 const RP_NO_MODEL = '未填写品牌型号', RP_ATTENTION = '有需要处理的事';
 const RP_HOSTS = {'ssh-status': 'sshStatus', 'sim-live': 'simLive', 'rp-status': 'rpStatus'};   // a live page in the dialog -> where the dialog says whose it is
-const RP_SETTINGS_LABEL = '设置', RP_PAGE = 'page';         // the list of the page head; RP_PAGE is its key where robots have their id
+const RP_PAGE = 'page';                                 // the key the head's 「设置」 list had; no list has it since issue #90
 const RP_TYPES_OPEN = 'engine-body-types-open';
 const RP_REMOVE = ['engine-robot-remove', 'sim-remove'];
 const RP_ALWAYS = ['robot-reset'];                        // releasing an emergency stop is never put away
@@ -233,22 +236,10 @@ let rpOpen = null;                      // whose list is open (a robot's id, or 
 let rpChosenFrom = null;                // whose list an entry was last chosen from: where the focus goes back to
 let rpTypesBack = false;                // a form was opened from the list of body types: closing it leads back to the list
 
-// 「设置」 in the page head: what is set for all robots, each in its own dialog.
-function rpSettings() {
-  const models = rows('agent_models').length;
-  const types = typeof bodyTypesPanel === 'function' && bodyTypesPanel() ? bodyTypeList().length : 0;
-  const entry = (label, count, action) => `<button type="button" class="robot-menu-item" data-action="${action}">${label}` +
-    `<span class="robot-menu-count">${count}</span></button>`;
-  const entries = entry('助手模型', models ? `${models} 个` : '未配置', 'engine-models') + (types ? entry('本体类型清单', `${types} 类`, RP_TYPES_OPEN) : '');
-  return `<details class="robot-menu rp-settings" data-rp-menu="${RP_PAGE}"${rpOpen === RP_PAGE ? ' open' : ''}>` +
-    `<summary class="button secondary" aria-label="我的机器人页面的${RP_SETTINGS_LABEL}">${RP_SETTINGS_LABEL}</summary>` +
-    `<div class="robot-menu-panel"><div class="robot-menu-group" role="group" aria-label="${RP_SETTINGS_LABEL}">${entries}</div></div></details>`;
-}
-
 // The head of the page: the title as every page has it (issue #57, web/page_titles.js), under it one line of
-// state, and on the right what can be done to the page.
+// state, and on the right what can be done to the page (issue #90: 「添加机器人」 and nothing else).
 const rpHead = (line, buttons) => `<div class="page-head rp-head"><div>${pageTitleMarkup('robots')}${line ? `<p class="subtitle rp-count">${h(line)}</p>` : ''}</div>` +
-  `<div class="button-row">${buttons}${rpSettings()}</div></div>`;
+  `${buttons ? `<div class="button-row">${buttons}</div>` : ''}</div>`;
 
 function rpPage() {
   const list = rows('robots');
