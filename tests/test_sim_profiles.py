@@ -124,8 +124,8 @@ class Catalog(Case):
         catalog = self.app.snapshot()['sim_catalog']
         self.assertEqual([t['id'] for t in catalog['types']], ['manipulator', 'wheel_legged', 'quadruped', 'biped', 'other'])
         rows = {r['id']: r for r in catalog['profiles']}
-        self.assertEqual(set(rows), {'acme-dog', 'acme-arm', 'acme-none', 'neuxmind-quadruped'})
-        self.assertEqual((rows['neuxmind-quadruped']['available'], rows['neuxmind-quadruped']['builtin']), (True, True))
+        self.assertEqual(set(rows), {'acme-dog', 'acme-arm', 'acme-none'})        # issue #66: no example robot is offered
+        self.assertFalse(any(r['builtin'] or 'NeuxMind' in r['vendor'] for r in rows.values()))
         self.assertEqual((rows['acme-none']['available'], rows['acme-none']['problem']), (False, rows['acme-none']['problem']))
         self.assertTrue(rows['acme-none']['problem'])
         self.assertEqual(rows['acme-dog']['available'], HAVE_MUJOCO)

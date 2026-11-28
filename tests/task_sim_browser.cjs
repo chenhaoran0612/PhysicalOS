@@ -43,7 +43,7 @@ const engine = process.env.BRAIN_BROWSER === 'webkit' ? playwright.webkit : play
   // ---------------------------------------------------------------- data: two tasks, one with an application
   const made = await page.evaluate(async () => {
     const profile = state.sim_catalog.profiles.find(p => p.available && !p.builtin && p.id !== (state.duck_kit || {}).profile_id)
-      || state.sim_catalog.profiles.find(p => p.builtin && p.type === 'quadruped');
+      || {id: 'neuxmind-quadruped', builtin: true, type: 'quadruped'};      // not offered any more (issue #66), still added by its id
     const helper = await api('sims', {profile_id: profile.id});            // a robot of that brand and model, to make the application for
     await refresh(true);
     const robot = state.robots.find(r => r.id === helper.id);
