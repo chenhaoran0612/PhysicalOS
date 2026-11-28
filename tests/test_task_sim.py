@@ -575,7 +575,63 @@ class WrittenByTheAgent(Case):
         self.assertEqual((row['build']['status'], row['environment']), ('failed', None))
         self.assertIn('用完了这次构建的 Token 额度（30000）', row['build']['error'])
 
+    # Issue #74, second report (2026-11-28 12:41): TokenFans answered 503 「no healthy provider keys available for codex
+    # model gpt-6.2-astra」 for the workspace's default model before a token was spent; gpt-6.2-sol answered the same and
+    # gpt-6.1-sol worked. The user chose: the build switches to another TokenFans model by itself and says so.
+    def tokenfans_with_models_down(self, down):
+        import os
+        from unittest import mock
+        import tokenfans_fixture as tkf
+        fixture = tkf.TokenFansFixture(routes={m: self.server.url + '/v1' for m in TOKENFANS_MODELS})
+        fixture.down = set(down)
+        self.addCleanup(fixture.close)
+        patcher = mock.patch.dict(os.environ, {'NEUXMIND_TOKENFANS_URL': fixture.url})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.app.model_compute.connect_key({'api_key': tkf.API_KEY})
+        self.app.model_compute.set_default({'model': 'gpt-6.2-astra'})
+        return fixture, {**self.ask, 'model_id': None}
 
+    def test_the_models_tried_after_the_default_are_the_newest_first_and_never_an_image_model(self):
+        from brainos import mujoco_sim
+        self.assertEqual(mujoco_sim.next_model(TOKENFANS_MODELS, ['gpt-6.2-astra']), 'gpt-6.2-sol')
+        self.assertEqual(mujoco_sim.next_model(TOKENFANS_MODELS, ['gpt-6.2-astra', 'gpt-6.2-sol']), 'gpt-6.1-sol')
+        self.assertEqual(mujoco_sim.next_model(TOKENFANS_MODELS, ['gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6.1-sol', 'gpt-6-astra']), 'gpt-5.5')
+        self.assertIsNone(mujoco_sim.next_model(TOKENFANS_MODELS, [m for m in TOKENFANS_MODELS if 'image' not in m]))
+
+    def test_a_default_model_tokenfans_cannot_serve_is_replaced_by_one_that_answers_and_the_page_says_so(self):
+        import mujoco_support as ms
+        from test_mujoco_sim import writes
+        self.model.command = writes(ms.scene())
+        fixture, ask = self.tokenfans_with_models_down({'gpt-6.2-astra', 'gpt-6.2-sol'})
+        self.sim.build(ask)
+        row = self.built(self.task_, 'goto_place')
+        self.assertIsNone(row['build'], row)
+        saved = self.sim._record(self.task_['id'])['envs']['goto_place']['saved']
+        session = self.app.store.get('agent_sessions', saved['session_id'])
+        self.assertEqual((session['status'], session['model']), ('completed', 'gpt-6.1-sol'))
+        asked = [r['body']['model'] for r in fixture.requests if r['path'] == '/codex/v1/responses']
+        self.assertEqual(list(dict.fromkeys(asked)), ['gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6.1-sol'])
+        self.assertTrue(any('gpt-6.2-astra' in n and 'gpt-6.1-sol' in n for n in row['environment']['notes']), row['environment'])
+        self.assertEqual(self.app.model_compute.settings()['default_model'], 'gpt-6.2-astra')   # only this build switched
+
+    def test_when_no_tokenfans_model_answers_the_build_says_which_were_tried_and_what_to_do(self):
+        from brainos import mujoco_sim
+        fixture, ask = self.tokenfans_with_models_down(TOKENFANS_MODELS)
+        self.sim.build(ask)
+        row = self.built(self.task_, 'goto_place')
+        self.assertEqual((row['build']['status'], row['environment']), ('failed', None))
+        error = row['build']['error']
+        self.assertIn('TokenFans', error)
+        self.assertIn('gpt-6.2-astra', error)
+        self.assertIn('云平台账户', error)
+        asked = list(dict.fromkeys(r['body']['model'] for r in fixture.requests if r['path'] == '/codex/v1/responses'))
+        self.assertEqual(len(asked), 1 + mujoco_sim.MODEL_SWITCHES)
+        self.assertNotIn('gpt-image-2', asked)
+
+
+# The TokenFans Codex catalogue of 2026-11-28 (in its own order), less a few names.
+TOKENFANS_MODELS = ['gpt-5.5', 'gpt-6-astra', 'gpt-6.1-sol', 'gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-image-2']
 REAL_REQUEST_TOKENS = 10400
 
 

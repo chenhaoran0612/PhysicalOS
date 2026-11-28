@@ -321,6 +321,8 @@ class TaskSim:
         build = env.get('build')
         build_view = {**{k: build.get(k) for k in ('id', 'status', 'source', 'error', 'session_id', 'started_at')},
                       'busy': build.get('status') in BUSY} if build else None
+        if build_view and build.get('model_note'):
+            build_view['model_note'] = build['model_note']        # issue #74: the build left the default model
         if model and model['kind'] in STAGED:
             return {'environment': self._stage_view(model, row), 'build': None}
         return {'environment': self._saved_view(env.get('saved'), product), 'build': build_view}
@@ -461,6 +463,7 @@ class TaskSim:
         summary = checked.get('summary') or {}
         notes = [] if summary.get('collides', True) else [
             '这个机器人模型没有碰撞形状（只有外观，或网格没有带上）：仿真里它不会被任何东西挡住，也推不动物体。']
+        notes += [attempt['model_note']] if attempt.get('model_note') else []     # issue #74: built with another model
         env['replaced'] = (env.get('saved') or {}).get('scene_id')
         env['saved'] = {'scene_id': attempt['id'], 'skill_id': skill_id, 'source': attempt['source'], 'note': attempt['note'], 'product': product,
                         'model': {k: v for k, v in model.items() if k != 'material'}, 'material': model.get('material'),
