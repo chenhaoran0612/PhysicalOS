@@ -7,7 +7,7 @@
 // holds what differs between a real robot and a simulated one:
 //
 //   * A real robot asks for two confirmations: the authorization, and that somebody is on site with the
-//     emergency stop within reach. The backend refuses a real robot without the second one
+//     emergency stop within reach. A simulated robot asks for none (issue #84). The backend refuses a real robot without the second one
 //     (brainos/skill_run.py), so an older page cannot start one by accident.
 //   * A real robot without safety limits refuses every motion. The form says so before the run and
 //     leads to the limits form (web/safety_limits.js).
@@ -55,22 +55,30 @@ function skillRunLimitsNote(robot) {
 const skillRunTick = (name, text) =>
   `<label class="hardware-confirm"><input type="checkbox" name="${name}" required><span>${text}</span></label>`;
 
-// The foot of the run form: what kind of robot this is, and what a person confirms.
+// Issue #84: a simulated robot is asked nothing before a run. Nothing real can be hit, so the form has
+// no notice and no box to tick; pressing 「运行」 is the go-ahead, and it travels as this hidden field.
+const SKILL_RUN_SIM_GO = 'simulated';
+
+// The foot of the run form: what a person confirms. Only a real robot asks for anything.
 function skillRunConfirmHtml(robot) {
-  if (skillRunIsSim(robot)) {
-    return notice('<b>仿真</b> 运动发生在虚拟环境中，运行中随时可以按“停止”。') +
-      skillRunTick('hardware_authorized', '我确认机器人周围安全，授权它执行这个技能（技能可能让机器人运动）。');
-  }
+  if (skillRunIsSim(robot)) return `<input type="hidden" name="hardware_authorized" value="${SKILL_RUN_SIM_GO}">`;
   return skillRunLimitsNote(robot) +
     notice('<b>真机</b> 这是真实的机器人，技能开始后它会真的运动。运行中随时可以按“停止”；软件停止不能替代硬件急停。', true) +
     skillRunTick('onsite_confirmed', '现场有人看着这台机器人，周围没有人和障碍物，急停按钮够得着。') +
     skillRunTick('hardware_authorized', '我授权它执行这个技能（技能可能让机器人运动）。');
 }
 
-// What the form sends with the run request.
+// The words on the form's button.
+function skillRunSubmitLabel(robot) {
+  return skillRunIsSim(robot) ? '运行' : '授权并运行';
+}
+
+// What the form sends with the run request. The backend still refuses a real robot without the on-site
+// confirmation (brainos/skill_run.py), whatever a page sends.
 function skillRunConfirmations(form) {
-  const ticked = name => form.elements[name]?.checked;
-  const sent = {hardware_authorized: ticked('hardware_authorized') === true};
-  if (form.elements.onsite_confirmed) sent.onsite_confirmed = ticked('onsite_confirmed') === true;
+  const ticked = name => form.elements[name]?.checked === true;
+  const field = form.elements.hardware_authorized;
+  const sent = {hardware_authorized: field?.type === 'hidden' ? field.value === SKILL_RUN_SIM_GO : ticked('hardware_authorized')};
+  if (form.elements.onsite_confirmed) sent.onsite_confirmed = ticked('onsite_confirmed');
   return sent;
 }

@@ -64,17 +64,16 @@ const engine = process.env.BRAIN_BROWSER === 'webkit' ? playwright.webkit : play
   must((await row.innerText()).includes(first.title), 'The installed skill does not carry the model\'s name');
   await shot('duck-skills-02-robot');
 
-  // ---- run it through the ordinary form: one parameter, one confirmation
+  // ---- run it through the ordinary form: one parameter, nothing to confirm (issue #84)
   await row.locator('[data-action="sim-run"]').click();
   const form = page.locator('form[data-form="sim-run"]');
   await form.waitFor();
   must(await form.locator('[data-param-field="seed"]').count() === 1, 'The run form has no field for the start pose');
   must((await form.locator('[data-param-field="seed"]').innerText()).includes('起姿编号'), 'The field is not named in words');
   const ticks = form.locator('input[type=checkbox]');
-  must(await ticks.count() === 1, 'A simulated robot is asked for more or fewer than one confirmation');
+  must(await ticks.count() === 0 && await form.locator('.notice').count() === 0, 'A simulated robot is asked to confirm something before a run');
   // A made-up model passes from any start pose; a real one is run from the pose of its accepted replay (the default).
   if (kit.shows.some(x => x.id === 'nod')) await form.locator('[data-param-field="seed"] input').fill('7');
-  await ticks.first().check();
   await shot('duck-skills-03-form');
   await form.locator('button[type=submit]').click();
   const done = page.locator('.sim-run[data-run-status="succeeded"]');

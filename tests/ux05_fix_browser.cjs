@@ -109,7 +109,6 @@ function writeSkill() {
   assert(['慢', '快', '很快'].every(l => labels.includes(l)), '下拉框应显示档位名：' + labels);
   await page.locator('#dialog select[name="param:speed"]').selectOption({label: '快'});
   await shot('01-float-option-pick-fast');
-  await auth().check();
   await submit();
   await dlg('#sim-live').waitFor({timeout: 20000});
   const op = await page.evaluate(async () => { await refresh(true); return state.operations.filter(o => o.kind === 'skill_run').pop(); });

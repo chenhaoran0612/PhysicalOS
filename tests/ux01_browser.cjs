@@ -87,10 +87,8 @@ const shots = process.argv[3] || 'artifacts';
   await dialogText('技能已安装');
   assert((await page.locator('#dialog [name=parameters]').inputValue()).includes('waypoints'), '巡逻参数未预填');
   await shot('06-run-authorize');
-  await submit();                                  // not authorized yet: the browser blocks the form
-  await page.waitForTimeout(400);
-  assert(await page.locator('form[data-form=sim-run]').count() === 1, '未授权时不应开始运行');
-  await page.locator('#dialog input[name=hardware_authorized]').check();
+  // issue #84: a simulated robot is asked nothing before a run
+  assert(await page.locator('form[data-form=sim-run]').locator('input[type=checkbox], .notice').count() === 0, '仿真机器人运行前不应再要求确认');
   await submit();
 
   // ---------------------------------------------------------------- 4. watch it move
@@ -142,7 +140,6 @@ const shots = process.argv[3] || 'artifacts';
   await dialogText('兼容：可以安装');
   await submit();
   await page.locator('form[data-form=sim-run]').waitFor();
-  await page.locator('#dialog input[name=hardware_authorized]').check();
   await submit();
   await dlg('#sim-live .sim-run[data-run-status="running"]').waitFor({timeout: 30000});
   const j1 = await dlg('#sim-live .joint-list').innerText();

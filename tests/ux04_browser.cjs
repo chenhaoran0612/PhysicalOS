@@ -132,7 +132,6 @@ function writeSkill() {
   // ---------------------------------------------------------------- Q5-05: form refuses out-of-range before sending
   const loops = page.locator('#dialog [name="param:loops"]');
   await loops.fill('5');
-  await auth().check();
   await submit();
   await dlg('[data-param-field="loops"].invalid .param-error:has-text("不能大于 3")').waitFor();
   assert((await dlg('.form-error').innerText()).includes('圈数（loops）：不能大于 3'), '表单顶部应说明哪个参数');
@@ -171,13 +170,10 @@ function writeSkill() {
   await shot('07-device-field-error');
   await page.unroute('**/api/robots/run-skill');
 
-  // ---------------------------------------------------------------- Q5-12 #5: the authorization checkbox explains itself
-  await auth().uncheck();
-  await submit();
-  await dlg('.form-error:has-text("还没有勾选现场安全确认")').waitFor();
-  assert(await dlg('.hardware-confirm.needs-confirm').count() === 1, '确认框应被标出');
-  assert(!(await skillRuns()).length, '未授权时不应发出运行请求');
-  await shot('08-authorization-explained');
+  // ---------------------------------------------------------------- issue #84: a simulated robot is asked nothing before a run
+  // (Q5-12 #5, the confirmation box that explains itself, is checked on the reset form below.)
+  assert(await page.locator('form[data-form=sim-run]').locator('input[type=checkbox], .notice').count() === 0, '仿真机器人运行前不应再要求确认');
+  assert(!(await skillRuns()).length, '到这里不应发出过运行请求');
 
   // ---------------------------------------------------------------- Q5-04 in the page: refusals are not faults
   const verdicts = await page.evaluate(() => [
@@ -187,7 +183,6 @@ function writeSkill() {
   for (const v of verdicts) assert(!/内部出错|网络可能不稳定/.test(v), '安全/参数拒绝被说成故障：' + v);
 
   // ---------------------------------------------------------------- run for real, then stop
-  await auth().check();
   await submit();
   await dlg('#sim-live .sim-run').waitFor({timeout: 30000});
   await dlg('#sim-live .sim-run:not([data-run-status="running"]):not([data-run-status="queued"])').waitFor({timeout: 30000});
@@ -206,6 +201,11 @@ function writeSkill() {
   await fixture('/fixture/hang?on=1');
   await click('robot-reset', quad + '::live');
   await page.locator('form[data-form=robot-reset]').waitFor();
+  // Q5-12 #5: the confirmation box explains itself
+  await submit();
+  await dlg('.form-error:has-text("还没有勾选现场确认")').waitFor();
+  assert(await dlg('.hardware-confirm.needs-confirm').count() === 1, '确认框应被标出');
+  await shot('08-authorization-explained');
   await auth().check();
   await submit();
   await dlg('.reset-outcome').waitFor({timeout: 40000});

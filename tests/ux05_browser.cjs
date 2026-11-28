@@ -115,7 +115,6 @@ function writeSkill() {
   await click('sim-run', quad + '|patrol');
   await page.locator('form[data-form=sim-run] .param-form').waitFor();
   await page.locator('#dialog [name="param:loops"]').fill('5');
-  await auth().check();
   await submit();
   await dlg('#sim-live .sim-run[data-run-status="running"]').waitFor({timeout: 30000});
   // Q6-11 #3: the body's state in Chinese, the internal string only as a tooltip
@@ -264,7 +263,6 @@ function writeSkill() {
   assert(json.pace === 'fast' && json.laps === 2 && json.side === 'left', '高级 JSON 应是原始值：' + JSON.stringify(json));
   // a string "2" for an int option is refused before sending (strict, like the runtime)
   await page.locator('#dialog [name=parameters]').fill(JSON.stringify({...json, laps: '2'}));
-  await auth().check();
   await submit();
   await dlg('.raw-params .param-error').waitFor();
   assert((await dlg('.form-error').innerText()).includes('圈数（laps）：需要填数字'), '字符串 "2" 不应当作 2');

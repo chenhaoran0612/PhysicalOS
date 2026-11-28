@@ -518,7 +518,7 @@ function tsimRunForm(skillId, useIndex) {
   return form('运行技能', h(robot.name) + ' · ' + h(skill.title),
     (use ? `<p class="subtitle">${h(tsimUseLine(use))}。运行前可以改。</p>` : skill.summary ? `<p class="subtitle">${h(skill.summary)}</p>` : '') +
     skillParamsForm(skill.parameters || [], use ? use.parameters : null) + skillRunConfirmHtml(robot),
-    'sim-run', '授权并运行',
+    'sim-run', skillRunSubmitLabel(robot),
     `data-robot="${h(robot.id)}" data-skill="${h(skill.id)}" data-request="${h(newRequestId())}" data-project="${h(tsim.task)}" data-tsim="1"`);
 }
 

@@ -91,7 +91,7 @@ const engine = process.env.BRAIN_BROWSER === 'webkit' ? playwright.webkit : play
   await panel.locator('[data-tsim-run]').click();
   const run = page.locator('#dialog[open] form[data-form="sim-run"]');
   await run.waitFor();
-  await run.locator('[name=hardware_authorized]').check();
+  must(await run.locator('input[type=checkbox], .notice').count() === 0, 'A simulated robot is asked to confirm something before a run (issue #84)');
   await run.locator('[type=submit]').click();
   await page.locator('#dialog[open]').waitFor({state: 'detached'}).catch(() => {});
   await eventually(async () => (await root.locator('.tsim-run').innerText()).includes('已完成'), 'The skill model did not finish', 120000);
