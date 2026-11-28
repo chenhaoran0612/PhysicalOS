@@ -19,7 +19,7 @@ const sandbox = {
 vm.createContext(sandbox);
 vm.runInContext(readFileSync('web/ux04_errors.js', 'utf8'), sandbox);
 const page = vm.runInContext(readFileSync('web/skill_run.js', 'utf8') +
-  '\n;({skillRunIsSim, skillRunnable, skillRunButton, skillRunConfirmHtml, skillRunLimitsNote, skillRunConfirmations,' +
+  '\n;({skillRunIsSim, skillRunnable, skillRunButton, skillRunConfirmHtml, skillRunLimitsNote, skillRunConfirmations, skillRunSubmitLabel,' +
   ' skillRunStatusButton, skillRunInstalledNote, uxClassify, UX_CODES})', sandbox);
 let checks = 0;
 const ok = (value, what) => { assert.ok(value, what); checks += 1; };
@@ -47,9 +47,11 @@ same(page.skillRunButton(offline, skill), '', 'no button while the robot is not 
 
 // ---- what the form asks for
 const simForm = page.skillRunConfirmHtml(sim), realForm = page.skillRunConfirmHtml(real);
-same([count(simForm, 'type="checkbox"'), count(realForm, 'type="checkbox"')], [1, 2], 'one confirmation in simulation, two on a real robot');
-ok(simForm.includes('name="hardware_authorized"') && !simForm.includes('onsite_confirmed'), 'simulation: the authorization only');
-ok(simForm.includes('仿真'), 'simulation is called simulation');
+// Issue #84: a simulated robot is asked nothing. No notice, no box to tick; pressing 「运行」 is the go-ahead.
+same([count(simForm, 'type="checkbox"'), count(realForm, 'type="checkbox"')], [0, 2], 'nothing to tick in simulation, two on a real robot');
+ok(!simForm.includes('class="notice') && !simForm.includes('hardware-confirm') && !simForm.includes('onsite_confirmed'), 'simulation: no notice and no confirmation');
+ok(simForm.includes('type="hidden"') && simForm.includes('name="hardware_authorized"') && !simForm.includes(' required'), 'simulation: the go-ahead travels with the form, unseen');
+same([page.skillRunSubmitLabel(sim), page.skillRunSubmitLabel(real), page.skillRunSubmitLabel(claimsSim)], ['运行', '授权并运行', '授权并运行'], 'the button says what pressing it does');
 ok(realForm.includes('name="hardware_authorized"') && realForm.includes('name="onsite_confirmed"'), 'real: the authorization and the on-site confirmation');
 ok(count(realForm, ' required') === 2, 'both have to be ticked');
 ok(realForm.includes('真实的机器人') && realForm.includes('急停'), 'real: says the robot will really move and names the emergency stop');
@@ -64,12 +66,17 @@ same([page.skillRunLimitsNote(filled), page.skillRunLimitsNote(real), page.skill
 ok(page.skillRunConfirmHtml(blocked).includes(note), 'the note is part of the form');
 
 // ---- what is sent
-const form = ticks => ({elements: Object.fromEntries(Object.entries(ticks).map(([name, checked]) => [name, {checked}]))});
-same(page.skillRunConfirmations(form({hardware_authorized: true})), {hardware_authorized: true}, 'simulation sends the authorization');
+const form = ticks => ({elements: Object.fromEntries(Object.entries(ticks).map(([name, checked]) => [name, {type: 'checkbox', checked}]))});
+const hiddenValue = /type="hidden" name="hardware_authorized" value="([^"]+)"/.exec(simForm)[1];
+same(page.skillRunConfirmations({elements: {hardware_authorized: {type: 'hidden', value: hiddenValue}}}), {hardware_authorized: true}, 'simulation sends the authorization without a box');
+same(page.skillRunConfirmations({elements: {hardware_authorized: {type: 'hidden', value: 'on'}}}), {hardware_authorized: false}, 'any other hidden field is not an authorization');
+same(page.skillRunConfirmations({elements: {}}), {hardware_authorized: false}, 'a form without the field authorizes nothing');
 same(page.skillRunConfirmations(form({hardware_authorized: true, onsite_confirmed: true})),
      {hardware_authorized: true, onsite_confirmed: true}, 'a real robot sends both');
 same(page.skillRunConfirmations(form({hardware_authorized: false, onsite_confirmed: false})),
      {hardware_authorized: false, onsite_confirmed: false}, 'unticked boxes are sent as they are');
+same(page.skillRunConfirmations(form({hardware_authorized: false, onsite_confirmed: true})),
+     {hardware_authorized: false, onsite_confirmed: true}, 'a real robot is never authorized by anything but its own box');
 
 // ---- after installing, and the way to the run's state
 ok(page.skillRunInstalledNote(real).includes('技能已安装') && page.skillRunInstalledNote(real).includes('现在可以'), 'installing leads straight to running');

@@ -151,6 +151,8 @@ dialog.wide{width:min(920px,calc(100% - 32px))}
 .point-row input{width:100%;border:1px solid #dbe4d1;border-radius:5px;padding:7px 9px;font-size:12px;min-height:32px}
 .point-list>.button{align-self:flex-start}
 .raw-params textarea{width:100%;min-height:120px;border:1px solid #dbe4d1;border-radius:5px;padding:10px;font-size:11px}
+/* issue #84: on a simulated robot nothing follows the fold in the run form, so it draws no line under itself */
+.param-scope:has(+ input[type=hidden]:last-child)>.raw-params{border-bottom:0;margin-bottom:0;padding-bottom:0}
 .model-options{grid-template-columns:repeat(3,minmax(0,1fr))}
 .model-option p{font-size:11px;line-height:1.7}
 @media(max-width:850px){.model-options{grid-template-columns:1fr}}

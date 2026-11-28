@@ -103,7 +103,6 @@ const shots = process.argv[3] || 'artifacts/ux03';
   assert((await page.locator('#dialog [data-param-field="loops"] small').innerText()).includes('整数'), '仍应写明参数类型');
   await shot('02-run-form-labels-units');
   await page.locator('#dialog [name="param:loops"]').fill('0.5');
-  await page.locator('#dialog input[name=hardware_authorized]').check();
   await submit();
   await dlg('.form-error:has-text("圈数（loops）：需要整数")').waitFor();
   await click('close');

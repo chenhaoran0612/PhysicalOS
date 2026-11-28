@@ -143,7 +143,7 @@ const engine = process.env.BRAIN_BROWSER === 'webkit' ? playwright.webkit : play
   const run = page.locator('#dialog[open] form[data-form="sim-run"]');
   await run.waitFor();
   must((await run.innerText()).includes('第 1 步'), 'The run form does not say which step its values come from');
-  await run.locator('[name=hardware_authorized]').check();
+  must(await run.locator('input[type=checkbox], .notice').count() === 0, 'A simulated robot is asked to confirm something before a run (issue #84)');
   await run.locator('[type=submit]').click();
   await page.locator('#dialog[open]').waitFor({state: 'detached'}).catch(() => {});
   must(!(await page.locator('#dialog').evaluate(d => d.open)), 'The person was taken away from the page after starting the run');

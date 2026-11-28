@@ -152,7 +152,7 @@ async function simRunForm(robotId, skillId, installedNote = false) {
     (about ? `<p class="subtitle">${h(about)}</p>` : '') +
     skillParamsForm(decls, g ? g.preset : null) +
     skillRunConfirmHtml(robot),      // issue #42: a real robot is asked for the on-site confirmation too (web/skill_run.js)
-    'sim-run', '授权并运行',
+    'sim-run', skillRunSubmitLabel(robot),
     `data-robot="${h(robotId)}" data-skill="${h(skillId)}" data-request="${h(newRequestId())}" data-project="${h(projectId)}"`);
 }
 

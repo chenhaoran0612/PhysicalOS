@@ -128,7 +128,6 @@ const SIM = '仿真本体的测试结果不能作为现场证据';
 
   // Bad value: plain explanation, nothing sent.
   await loops.fill('1.5');
-  await page.locator('#dialog input[name=hardware_authorized]').check();
   await submit();
   await dlg('.form-error:has-text("圈数（loops）：需要整数")').waitFor();   // ux03: human label first
   assert(!(await skillRuns()).length, '参数无效时不应发出运行请求');
@@ -159,12 +158,9 @@ const SIM = '仿真本体的测试结果不能作为现场证据';
   await raw.locator('summary').click();                       // back to the form
   await page.locator('#dialog .raw-params:not([data-synced])').waitFor({state: 'attached'});
 
-  // Safety: without authorization the browser blocks the run.
-  await page.locator('#dialog input[name=hardware_authorized]').uncheck();
-  await submit();
-  await page.waitForTimeout(400);
-  assert(!(await skillRuns()).length && await page.locator('form[data-form=sim-run]').count() === 1, '未授权时不应开始运行');
-  await page.locator('#dialog input[name=hardware_authorized]').check();
+  // issue #84: a simulated robot is asked nothing before a run; nothing was sent so far.
+  assert(!(await skillRuns()).length && await page.locator('form[data-form=sim-run]').locator('input[type=checkbox], .notice').count() === 0, '仿真机器人运行前不应再要求确认');
+  assert((await page.locator('form[data-form=sim-run] button[type=submit]').innerText()).trim() === '运行', '仿真的按钮应写「运行」');
   await submit();
   await dlg('#sim-live .sim-run[data-run-status="running"]').waitFor({timeout: 30000});
   const sent = (await skillRuns())[0].parameters;
