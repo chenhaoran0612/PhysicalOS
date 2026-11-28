@@ -259,6 +259,7 @@ function writeSkill() {
   await click('close');
   await page.locator('#dialog').waitFor({state: 'hidden'});
   await go('deployment');
+  await require('./deploy_tasks_helper.cjs').openDeployRecords(page);     // issue #87: the records are inside a task
   await page.locator('#main section.panel').last().scrollIntoViewIfNeeded();
   const opsText = await page.locator('#main section.panel').last().innerText();
   assert(opsText.includes('解除急停') && opsText.includes('机器人：') && opsText.includes('运行技能'), '操作记录应写明对象：' + opsText);

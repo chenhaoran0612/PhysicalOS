@@ -205,6 +205,7 @@ const SMALL = {width: 900, height: 640};
   await shot('11-estop-start-disabled', true);
   await click('close');
   await page.goto(cfg.url + '/#deployment');
+  await require('./deploy_tasks_helper.cjs').openDeployRecords(page);     // issue #87: a release is inside its task
   await page.locator('.card-note:text("急停已锁存")').waitFor();
   assert(await page.locator('[data-action="operate-start"]').first().isDisabled(), '部署页启动按钮必须禁用');
   await shot('12-deployment-latched');

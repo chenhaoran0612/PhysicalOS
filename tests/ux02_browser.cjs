@@ -238,7 +238,7 @@ const SIM = '仿真本体的测试结果不能作为现场证据';
 
   // Deliver picker labels simulated targets.
   await go('deployment');
-  await page.locator('#main [data-action="deploy-pick"]').first().click();
+  await page.evaluate(() => action('deploy-pick'));       // issue #87: 「发布应用」 is on a task's card and offers that task's applications; the picker of all is still an action
   assert((await dlg('.dialog-body').innerText()).includes('只能做仿真测试，不能发布到设备'), '应用选择列表应标出仿真目标');
   await click('close');
 

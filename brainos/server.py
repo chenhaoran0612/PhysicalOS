@@ -221,6 +221,8 @@ def make_handler(application):
             extra=extra or {'/page_titles.js':('page_titles.js','text/javascript; charset=utf-8')}.get(urlparse(self.path).path)
             # Issue #70: 仿真试运行 / 验证与测试 / 部署与运行 as boards over record lists, and the page of one record.
             extra=extra or {'/run_boards.js':('run_boards.js','text/javascript; charset=utf-8'),'/run_record_view.js':('run_record_view.js','text/javascript; charset=utf-8'),'/run_boards.css':('run_boards.css','text/css; charset=utf-8')}.get(urlparse(self.path).path)
+            # Issue #87: 部署与运行 by task (the list of tasks; releases and records inside a task).
+            extra=extra or {'/deploy_tasks.js':('deploy_tasks.js','text/javascript; charset=utf-8'),'/deploy_tasks.css':('deploy_tasks.css','text/css; charset=utf-8')}.get(urlparse(self.path).path)
             # Issue #60: 机器人应用 as a waterfall of applications, the page of one application, the page of the skills.
             extra=extra or {'/app_gallery.js':('app_gallery.js','text/javascript; charset=utf-8'),'/app_gallery.css':('app_gallery.css','text/css; charset=utf-8')}.get(urlparse(self.path).path)
             # Issue #68: 机器人应用 shows applications only; one is created for a task and a brand and model.
