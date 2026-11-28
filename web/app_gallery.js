@@ -218,8 +218,7 @@ function agAppPage(st, app, forTask) {
     `${button('查看最新版本', 'appg-version', 'small', newest.id)}</div></div>`;
   return '<button type="button" class="text-link ag-back" data-action="appg-back">← 全部应用</button>' +
     `<div class="page-head ag-app-head"><div><div class="ag-app-meta">${agModel(app)}<span class="ag-version">${agVersionText(app, versions.length)}</span></div>` +
-    `<h1>${h(app.name)}</h1></div><div class="button-row">${button('修改工作流', 'revision-edit', '', app.id)}` +
-    `${button('检查', 'harness-run', 'secondary', app.id)}${button('交付清单', 'deliver-open', 'secondary', app.id)}</div></div>${stale}` +
+    `<h1>${h(app.name)}</h1></div><div class="button-row">${button('修改工作流', 'revision-edit', '', app.id)}</div></div>${stale}` +
     '<div class="ag-app-grid"><section class="ag-workflow" aria-label="工作流">' +
     `<div class="section-head"><h2>工作流 <span class="badge-count">${steps.length} 步</span></h2><span>按顺序执行 · 任何一步失败就停止并报告</span></div>` +
     '<ol class="ag-nodes"><li class="ag-node ag-node-start"><b>开始</b><small>机器人收到启动请求</small></li>' +
