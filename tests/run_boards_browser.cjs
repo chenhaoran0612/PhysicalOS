@@ -6,7 +6,8 @@
 //      of simulated runs are listed inside a task and a skill only);
 //   3  the page of the record: the numbers, the five stages, the route, the series, the events;
 //      a reload stays on it, 「←」 goes back to the list it was opened from;
-//   4  部署与运行 lists every request sent to a robot, the newest first; 验证与测试 keeps its actions;
+//   4  部署与运行 lists every request sent to a robot, the newest first (issue #87: inside its task, or under
+//      「不属于任何任务的记录」); 验证与测试 keeps its actions;
 //   5  nothing is wider than the page at 375 / 768 / 1440.
 // Fixture: tests/run_boards_browser_fixture.py (a simulated quadruped; no real machine).
 // Usage: node tests/run_boards_browser.cjs CONFIG.json [screenshot dir]
@@ -58,7 +59,7 @@ let failed = async () => {};
   must(await main.locator('.ht-none [data-action="go-overview"]').count() === 1, 'with no task the page offers the way to make one');
   must(await main.locator('.page-head [data-action]').count() === 3, 'the three actions of the page stay in its head');
   await open('deployment');
-  await expectText(main, ['部署与运行', '已发布的应用', '暂无设备操作']);
+  await expectText(main, ['部署与运行', '还没有任务']);              // issue #87: the page lists the tasks
   await open('simulation');
   await main.locator('[data-rb-sim-board]').waitFor();
   const noSimList = async when => {
@@ -121,6 +122,7 @@ let failed = async () => {};
 
   // 4 every request is on 部署与运行; 验证与测试 keeps its actions
   await open('deployment');
+  await require('./deploy_tasks_helper.cjs').openDeployRecords(page);     // issue #87: the records are inside a task
   const log = main.locator('section.panel').last();
   await expectText(log, ['运行技能', '安装技能包', '机器人：', '已完成']);
   must(!/robot-[0-9a-f]{6}/.test(await log.innerText()), 'no internal id is shown in the list');
@@ -134,7 +136,7 @@ let failed = async () => {};
   must(await page.locator('#navigation a[href="#deployment"].active').count() === 1, 'opened from 部署与运行');
   await main.locator('.tw-back a').click();
   await page.waitForFunction(() => location.hash === '#deployment');
-  await main.locator('.rb-board').waitFor();
+  await main.locator('.dt-head').waitFor();                            // back in the list the record was opened from
   await open('harness');
   await main.locator('[data-sim-explain="only"]').waitFor();
   // Nothing changes now: the page must not be drawn again and again (the lists poll their records every 3 s).
