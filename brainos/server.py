@@ -209,6 +209,7 @@ def make_handler(application):
             extra=extra or {'/sim_profiles.js':('sim_profiles.js','text/javascript; charset=utf-8'),'/sim_profiles.css':('sim_profiles.css','text/css; charset=utf-8')}.get(urlparse(self.path).path)
             # Issue #66: 仿真试运行 by task, likewise.
             extra=extra or {'/task_sim.js':('task_sim.js','text/javascript; charset=utf-8'),'/task_sim.css':('task_sim.css','text/css; charset=utf-8')}.get(urlparse(self.path).path)
+            extra=extra or {'/harness_tasks.js':('harness_tasks.js','text/javascript; charset=utf-8'),'/harness_tasks.css':('harness_tasks.css','text/css; charset=utf-8')}.get(urlparse(self.path).path)     # issue #86
             # Issue #63: the Microduck's skill models and their training, on the training page.
             extra=extra or {'/duck.js':('duck.js','text/javascript; charset=utf-8'),'/duck.css':('duck.css','text/css; charset=utf-8')}.get(urlparse(self.path).path)
             # Issue #43: skills kept in the cloud, remote calls of a robot's skills, its programs and scene data, likewise.

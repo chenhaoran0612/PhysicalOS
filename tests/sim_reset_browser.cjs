@@ -99,6 +99,7 @@ const SIM = '仿真本体的测试结果不能作为现场证据';
   await shot('04-simulation-report.png');
   await click('close');
   await page.goto(cfg.url + '/#harness');
+  await require('./harness_tasks_helper.cjs').openHarnessRecord(page, '仿真测试（不能作为现场证据）');      // issue #86: the records are inside a task
   await page.locator('#main td', {hasText: '仿真测试（不能作为现场证据）'}).locator('.status.sim').waitFor();
   await shot('05-report-list-sim.png');
   assert(!(await calls()).sim.includes('deploy'), 'Simulated device received deploy');
