@@ -15,10 +15,11 @@ const badge = (text, cls = '') => `<span class="status ${cls}"><i class="dot"></
 const rcPicture = r => ({src: '/robot_images/' + (r.product ? 'model.webp' : 'type-other.svg'), alt: r.product ? r.product.vendor + ' ' + r.product.model : '机器人', exact: Boolean(r.product)});
 const engineRobotOptions = () => '<div class="journey-options robot-entry"><article class="journey-option"><small class="entry-eyebrow">没有真机</small><h3>添加仿真机器人</h3><p>说明文字。</p>' +
   button('添加仿真机器人', 'sim-add', 'small') + '</article></div>';
-const sandbox = {h, button, badge, rcPicture, engineRobotOptions, state: {robots: []}};
+const icon = k => `<svg data-icon="${k}"></svg>`;
+const sandbox = {h, button, badge, icon, rcPicture, engineRobotOptions, state: {robots: []}};
 vm.createContext(sandbox);
 const page = vm.runInContext(readFileSync('web/robots_page.js', 'utf8') +
-  '\n;({rpCard, rpParts, rpOverview, rpButtons, rpPick, rpSummary, rpWays, rpPlaceAt, RP_MENU_LABEL})', sandbox);
+  '\n;({rpCard, rpParts, rpOverview, rpButtons, rpPick, rpSummary, rpWays, rpPlaceAt, RP_MENU_LABEL, RP_SERVICE_LINE})', sandbox);
 
 let checks = 0;
 const ok = (condition, what) => { assert.ok(condition, what); checks += 1; };
@@ -187,11 +188,19 @@ const text = html => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
   ok(dollar.includes("价格 $1 $& $'"), 'a "$" in a text is not read as a pattern');
 }
 
-// ---- the three ways to add a robot: a title and its button, nothing that describes
+// ---- issue #91: two ways to add a robot, a simulated one or a real one, each a card that is its own button
 {
   const ways = page.rpWays();
-  ok(!ways.includes('entry-eyebrow') && !ways.includes('<p>') && !ways.includes('说明文字'), 'what described a way is gone');
-  ok(ways.includes('<h3>添加仿真机器人</h3>') && ways.includes('data-action="sim-add"'), 'its title and its button are kept');
+  const cards = ways.match(/<button\b[^>]*class="rp-way"[^>]*>/g) || [];
+  same(cards.length, 2, 'two ways, not three');
+  ok(/data-action="sim-add"/.test(cards[0]) && /data-action="engine-ssh"/.test(cards[1]), 'a simulated robot first, then a real one, which starts with SSH');
+  ok(!ways.includes('data-action="robot-add"'), 'the form of a robot that already runs its service is not one of the ways');
+  ok(ways.includes('class="rp-ways robot-entry"'), 'the scripts written for the three ways still find them');
+  ok(ways.includes('>仿真机器人<') && ways.includes('>真机<'), 'each is named');
+  same((ways.match(/<svg/g) || []).length, 2, 'each has a picture');
+  ok(!ways.includes('<p>') && !ways.includes('entry-eyebrow') && !ways.includes('说明文字') && !ways.includes('journey-option'), 'nothing describes a way, and no button repeats its title');
+  // The other way to reach a real robot: one line in the form of a real robot.
+  ok(/data-action="robot-add"/.test(page.RP_SERVICE_LINE) && page.RP_SERVICE_LINE.includes('rp-other-way'), 'the form of a real robot leads to the form of a running service');
 }
 
 // ---- the line under the page title

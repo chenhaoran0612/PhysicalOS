@@ -11,8 +11,9 @@
 //     the body type and address, the state tags, start at boot, the progress of an installation) is
 //     kept in the card, out of sight (`.rp-details`), and shown in the robot's 「实时状态」 above its
 //     live figures (`.rp-overview`). A robot without a live page of its own gets a dialog with that.
-//   * The page follows its state. Without a robot it shows the three ways to add one. With a robot it
-//     shows the robots and one 「添加机器人」 button; the three ways are in that button's dialog.
+//   * The page follows its state. Without a robot it shows the ways to add one (two since issue #91: a
+//     simulated robot, a real one). With a robot it shows the robots and one 「添加机器人」 button; the
+//     ways are in that button's dialog.
 //   * The two settings that are not a robot's (the assistant's models, the list of body types) are in
 //     the 「设置」 list of the page head, each in its own dialog.
 //     Issue #90 took that list off the page. The two dialogs are still there, and nothing on this page
@@ -248,7 +249,7 @@ function rpPage() {
   if (!state.user) rpOpen = null;
   if (rpOpen !== RP_PAGE && !list.some(r => r.id === rpOpen)) rpOpen = null;
   if (rpOpen && rpOpen !== RP_PAGE && typeof document !== 'undefined') { queueMicrotask(rpPlace); setTimeout(rpPlace, 0); }      // drawn again: placed before it is painted
-  // No robot yet: the three ways to add one are the page.
+  // No robot yet: the ways to add one are the page.
   if (!list.length) return rpHead('', '') + rpWays();
   return rpHead(rpSummary(list), button(icon('plus') + ' 添加机器人', 'engine-robots-add')) +
     `<div class="cards rp-cards">${list.map(r => rpCard(engineRobotCard(r), r, rpOpen === r.id)).join('')}</div>`;
@@ -275,9 +276,20 @@ function rpTypesRepaint() {
   if (line) line.textContent = rpTypesCount();
 }
 
-// The three ways to add a robot, each a title and its button: what explained them is gone (issue #53).
+// Issue #91 — two ways to add a robot: a simulated one, or a real one. Each is a tall card that is its own
+// button (a picture above its name), the two side by side. A real robot starts with SSH; the form of a robot
+// that already runs its service (what was the third way) is one line away, at the end of that form.
+const RP_WAYS = [['sim-add', 'simulation', '仿真机器人'], ['engine-ssh', 'robots', '真机']];
 function rpWays() {
-  return engineRobotOptions().replace(/<small class="entry-eyebrow">[\s\S]*?<\/small>/g, '').replace(/(<\/h3>)<p>[\s\S]*?<\/p>/g, '$1');
+  return `<div class="rp-ways robot-entry">${RP_WAYS.map(([action, picture, name]) => `<button type="button" class="rp-way" data-action="${action}">` +
+    `<span class="rp-way-icon">${icon(picture)}</span><span class="rp-way-name">${name}</span></button>`).join('')}</div>`;
+}
+const RP_SERVICE_LINE = '<p class="rp-other-way">机器人上已经有接入服务？' + button('改用服务地址连接', 'robot-add', 'text-link') + '</p>';
+
+// The form of a new real robot (not the SSH settings of a robot there already is) gets that line.
+function rpRealForm() {
+  const body = document.querySelector('#dialog[open] form[data-form="engine-ssh"] .dialog-body');
+  if (body && !body.querySelector('.rp-other-way')) body.insertAdjacentHTML('beforeend', RP_SERVICE_LINE);
 }
 
 // ---------------------------------------------------------------- 「实时状态」: what the card keeps out of sight
@@ -321,7 +333,7 @@ function rpStatusOpen(robotId) {
   rpOverviewSync();
 }
 
-// 「添加机器人」 on a page that already has robots: the three ways, in a dialog.
+// 「添加机器人」 on a page that already has robots: the two ways, in a dialog.
 function rpAddOpen() {
   dialog('添加机器人', '', `<div class="dialog-body rp-add">${rpWays()}</div>`);
 }
@@ -392,8 +404,11 @@ function rpCloseMenus(focus = false) {
 
 function rpInstall() {
   const baseAction = engineAction;
-  engineAction = async (type, id) => (type === 'engine-robots-add' ? rpAddOpen() : type === RP_TYPES_OPEN ? rpTypesOpen()
-    : type === RP_OVERVIEW ? rpStatusOpen(id) : baseAction(type, id));
+  engineAction = async (type, id) => {
+    if (type === 'engine-ssh' && !id) { const out = await baseAction(type, id); rpRealForm(); return out; }
+    return type === 'engine-robots-add' ? rpAddOpen() : type === RP_TYPES_OPEN ? rpTypesOpen()
+      : type === RP_OVERVIEW ? rpStatusOpen(id) : baseAction(type, id);
+  };
   views.robots = rpPage;
   // A live page was opened (whoever opened it says whose it is right after): the overview goes above it.
   const baseDialog = dialog, baseRefresh = engineRefresh;
