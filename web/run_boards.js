@@ -6,7 +6,8 @@
 //     What a person starts from these pages (检查, 现场测试, 发布, 启动, 停止) stays in the head and in
 //     the rows; the body is what was recorded.
 //   * 仿真试运行 (#simulation) keeps its page (issue #66 makes it "by task"); the simulated runs and
-//     simulated tests are listed under it the same way.
+//     simulated tests are listed under it the same way — inside a task and inside a skill; the front
+//     page (the tasks) has the board only (issue #85).
 //   * A record is an operation (运行技能, 现场测试, 启动工作 …), a report without an operation (静态检查),
 //     or a release. What a run did — how it ended, how long, how far, its steps, events and samples — is
 //     kept by brainos/run_records.py and asked for here (runs/records), not part of /api/state.
@@ -275,7 +276,7 @@ function rbDeployment() {
 }
 
 // On the page of 仿真试运行: the board of the simulated runs and tests goes right under the page's head,
-// their list to the foot of the page. {board, list}
+// their list to the foot of the page. {board, list}; what is already on the page is not put there again.
 // Issue #66 made the page "by task": inside one task (`scope` = {task, robot}, its own simulated robot) there is
 // no board — the page's own head is the task's — and the list holds that task's records only.
 function rbSimulationParts(scope = null) {
@@ -288,11 +289,10 @@ function rbSimulationParts(scope = null) {
       : rbListSection('这个任务的仿真运行记录', mine,
       '<p class="rb-none rb-none-list">这个任务还没有仿真记录。在上面运行一次技能，它的结果、用时和走过的路线会列在这里。</p>')) + '</div>'};
   }
-  const entries = rbOfTask(all, rbChosen(all)), totals = rbTotals(entries);
-  const sim = rows('robots').find(r => r.sim);
-  return {board: `<div data-rb-sim-board>${rbBoard('仿真记录', '次仿真运行与测试', totals, rbFigures(totals))}</div>`, list: `<div class="rb-sim" data-rb-sim>` +
-    rbListSection('仿真运行记录', entries, empty('还没有仿真记录', '在仿真机器人上运行一次技能或做一次仿真测试，它的结果、用时和走过的路线会列在这里。',
-      sim ? button('在仿真机器人上运行技能', 'sim-run-pick', 'secondary small', sim.id) : button('添加仿真机器人', 'sim-add', 'secondary small')), rbTaskPick(all)) + '</div>'};
+  // Issue #85: the front page (the tasks) lists no records; they are listed inside a task and inside a skill only.
+  // Its board counts every simulated run and test: with no list there is no 「任务」 choice on this page.
+  const totals = rbTotals(all);
+  return {board: `<div data-rb-sim-board>${rbBoard('仿真记录', '次仿真运行与测试', totals, rbFigures(totals))}</div>`, list: ''};
 }
 
 // ---------------------------------------------------------------- on the page
@@ -352,7 +352,7 @@ function rbInstall() {
   action = async (type, id, el) => (String(type).startsWith('rb-') ? rbAction(type, id) : baseAction(type, id, el));
   render = function () {
     baseRender();
-    if (current === 'simulation' && state.user && !$('#main [data-rb-sim]')) {
+    if (current === 'simulation' && state.user && !$('#main [data-rb-sim], #main [data-rb-sim-board]')) {
       const head = $('#main .page-head'), parts = rbSimulationParts(rbSimTask(head));
       if (head) head.insertAdjacentHTML('afterend', parts.board);
       $('#main').insertAdjacentHTML('beforeend', parts.list);

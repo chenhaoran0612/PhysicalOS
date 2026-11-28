@@ -98,6 +98,14 @@ const engine = process.env.BRAIN_BROWSER === 'webkit' ? playwright.webkit : play
   await eventually(async () => (await page.locator('#main [data-rb-sim] tr.rb-row').count()) === 1, 'The run is not listed under this skill model');
   await shot('duck75-03-performed');
 
+  // issue #85: simulated runs are listed here, not on the front page; a row opens its record, 「←」 comes back here
+  await page.locator('#main [data-rb-sim] tr.rb-row [data-action="rb-open"]').click();
+  await page.waitForFunction(() => location.hash === '#record');
+  await eventually(async () => (await page.locator('#breadcrumb').innerText()).includes('仿真试运行 / 记录'), 'The record does not say it was opened from 仿真试运行');
+  await page.locator('#main .tw-back a').click();
+  await page.waitForFunction(() => location.hash === '#simulation');
+  await eventually(async () => (await page.locator('#main [data-rb-sim] tr.rb-row').count()) === 1, 'Coming back from the record does not show this skill model\'s list of runs');
+
   // ---------------------------------------------------------------- 4. another skill model: the same duck moves to its stage
   await root.locator('[data-tsim-up]').click();
   await skillCard(second.id).waitFor();
