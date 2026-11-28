@@ -46,13 +46,20 @@ def import_public(cloud, folder):
     (folder / 'models' / 'demo-arm.zip').write_bytes(_model_zip())
     (folder / 'demo-manual.pdf').write_bytes(PDF)
     labels = {'body_type': 'manipulator', 'vendor': '示例公共厂家', 'model': 'PA-1'}
+    # Issue #78 (comment): more brands and models, of several types, for the type → brand → model picker.
+    others = [('another-arm.pdf', {'body_type': 'manipulator', 'vendor': '另一家机械臂', 'model': 'AR-2'}),
+              ('biped-manual.pdf', {'body_type': 'biped', 'vendor': '示例人形', 'model': 'HB-1'}),
+              ('duck-manual.pdf', {'body_type': 'other', 'vendor': '示例鸭子', 'model': 'WD-1'})]
+    for name, _ in others:
+        (folder / name).write_bytes(PDF.replace(b'demo manual', name.encode()))
     manifest = {'version': 1, 'materials': [
         {'file': 'models/demo-arm.zip', 'kind': 'model', 'version': 'demo@0000001', 'description': '示例的公共机器人模型', **labels},
-        {'file': 'demo-manual.pdf', 'version': '1.0', 'description': '示例的公共手册', **labels}]}
+        {'file': 'demo-manual.pdf', 'version': '1.0', 'description': '示例的公共手册', **labels},
+        *({'file': name, 'version': '1.0', **other} for name, other in others)]}
     (folder / 'manifest.json').write_text(json.dumps(manifest, ensure_ascii=False))
     db = Database(cloud.settings.database_url)
     result = library_public.import_dir(db, cloud.settings, folder)
-    assert result['stored'] == 2 and not result['refused'], result
+    assert result['stored'] == 5 and not result['refused'], result
     clock = time.time()
     for _ in range(30):
         clock += 120

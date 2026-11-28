@@ -52,8 +52,13 @@ const PRODUCT = 'Acme Robotics Go-7';
 
     // 1 · Issue #77: the page starts from the brand and model (the only one is chosen); no section of its own
     //     for robot models; above the list it says that a simulation has no model yet.
-    const chip = main.locator('[data-ml-action="product"][aria-pressed="true"]', {hasText: PRODUCT});
-    await chip.waitFor();
+    // Issue #78 (comment): the brand and model is chosen in the type → brand → model picker, not on a row of buttons.
+    await page.waitForFunction(p => {
+      const brand = document.querySelector('#ml-picker select[data-lk="brand"]');
+      const model = document.querySelector('#ml-picker select[data-lk="model"] option:checked');
+      return brand && model && `${brand.value} ${model.textContent.split('（')[0]}` === p;
+    }, PRODUCT);
+    await main.locator('h2', {hasText: PRODUCT + ' 的资料'}).waitFor({timeout: 15000}).catch(() => {});      // the list is drawn after the choice
     must((await main.locator('h2', {hasText: PRODUCT + ' 的资料'}).count()) === 1, 'The list is not the chosen brand and model\'s');
     must(!(await main.innerText()).includes('机器人模型（URDF）') && await main.locator('.ml-model-row').count() === 0, 'Robot models still have a section on top');
     const note = main.locator('#ml-model-note');
@@ -115,7 +120,8 @@ const PRODUCT = 'Acme Robotics Go-7';
     must((await docRow.innerText()).includes('Acme Robotics / Go-7'), 'The document is not labelled with the chosen brand and model: ' + await docRow.innerText());
     must(await docRow.locator('[data-ml-action="move"]').count() === 1, 'A material cannot be moved to another brand and model');
     await eventually(async () => await page.locator('#material-list tbody tr').count() === 2, 'the model and the document are not listed together');
-    await eventually(async () => (await chip.innerText()).includes('2 份资料'), 'the brand and model does not count what was just stored');
+    await eventually(async () => (await main.locator('#ml-picker select[data-lk="model"] option:checked').innerText()).includes('2 份资料'),
+      'the brand and model does not count what was just stored');                   // issue #78: the picker says it
     await shot('3-library');
 
     // 4 · The application's simulation: empty environment, preview, confirmation, robot, picture.

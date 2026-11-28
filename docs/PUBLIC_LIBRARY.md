@@ -22,6 +22,8 @@ issue #78「资料库数据收集」：把品牌型号清单里每款设备在�
 
 改动的地方（都只是几行）：`library.py` 的列表读 `library_public.orgs(p)`（自己的组织和公共资料库），`_own_material` 多一个 `read` 参数（读的时候公共资料也算）；`get_material`、下载、`material_parse.get_result` 用读的方式；解析结果也带 `public` / `read_only`（`editable` 仍然表示“解析完了”）。
 
+**「资料库」页按类型、品牌、型号选**（用户 2026-11-28 的 issue 评论：「资料库中页面排版和添加机器人保持一致，先选择类型，然后选择品牌型号，然后筛选出来结果。现在太凌乱了」）：公共资料库进来以后，#77 在页面上方列出每个品牌型号的一排按钮有上百个。现在和「添加仿真机器人」一样：上面是五个类型（机械臂、轮足机器狗、四足机械狗、双足机器人、其他，各写着有几款），选了类型自动选它的第一个品牌和型号，下面列出这个型号的资料；品牌、型号两个下拉框可以换，型号后面写着有几份资料、是不是你的机器人、有没有仿真模型。上次的选择这台电脑记得。品牌按品牌型号清单的写法归在一起（设备报的 `zs` 和清单里的「智身科技」是一个品牌），型号仍按资料上写的（资料库按写法匹配，`zs / L2U` 和「智身科技 / 钢镚 L2-U」的资料仍是两处）。列表自己的「全部本体类型」筛选在选了类型后不再显示。代码：`web/library_picker.js`（替换 `web/model_library.js` 的 `mlProductsBar`，样式用 `web/sim_profiles.css` 的 `.sp-types` / `.sp-pick`）。
+
 桌面端：`brainos/material_library.py` 和 `material_parse.py` 把 `public`、`read_only` 两个字段转给页面。页面（`web/library_public.js`、`web/library_public.css`，包装 `materialRow`、`parsePanel`）：公共资料的名字前面有「公共」；只能看的行不显示「删除」「改品牌型号」；解析结果对只能看的人显示成不能改的样子，并写明只有平台运营人员能修改、确认或删除。
 
 > 和 issue #77 的关系：#77 新加的 `GET /library/products`（资料库页顶上那排品牌型号）只数自己组织的资料。两边合并后要把它的条件改成 `Material.org_id.in_(library_public.orgs(p))`，否则只在公共资料库里有资料的品牌型号不会出现在那排按钮里。#77 让机器人模型也可以是 MJCF、SDF、USD、STP；下面的 WonderDuck、Microduck 的 MJCF 模型和两个 STEP 文件要等 #77 合并后才能被读成模型（在没有 #77 的云端上，MJCF 压缩包会解析失败，STEP 文件不收）。
@@ -89,6 +91,8 @@ python -m neuxmind_cloud library-import --dir <收集的文件夹>
 cd cloud/tests && PYTHONPATH=..:../../spec:. python -m unittest test_library_public   # 公共资料库：导入、谁能看、谁能改
 python -m unittest tests.test_library_collect                                         # 来源表覆盖清单、打包、整次收集（不联网）
 node tests/library_public_logic.cjs                                                   # 页面：「公共」、只读的行和解析结果
+node tests/library_picker_logic.cjs                                                   # 页面：类型 → 品牌 → 型号
+node tests/library_picker_browser.cjs <配置>                                          # 浏览器（tests/library_public_browser_fixture.py）
 ```
 
 `test_library_collect` 里展开 `.xacro` 的一项要装了 `xacro` 才运行，否则跳过。

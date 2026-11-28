@@ -26,9 +26,10 @@
 | 智元机器人 | A3 | 双足机器人 | [A3-A3U-robot-model](https://github.com/AgibotTech/A3-A3U-robot-model) `a3_t2d5` | 木兰宽松许可证第 2 版 | |
 | 智身科技 | 钢镚 L2-U | 轮足机器狗 | 厂家文件（URDF 和网格），不公开 | — | |
 | 星玑科技 | CS1 | 四足机械狗 | 厂家文件（从设备读到的 URDF），不公开 | — | **没有网格文件**：外形是按关节位置画出的方块和圆柱，不是真实外形；站立姿态是按 URDF 估的 |
+| 幻尔科技 | WonderDuck | 其他 | 厂家资料包里的 MJCF（`wonderduck_rl` 的 `robot_groundcontact.xml` 和网格），不公开 | MJCF Apache-2.0，网格 CC BY-NC-SA 4.0 | issue #78 加入，「其他」里的第二款。按 MJCF 模型仿真，仿真时按双足机器人走（`family: humanoid`），站高约 0.11 米；没有训练好的步态，行走直接移动机身 |
 | NeuxMind 示例 | 通用四足、通用六轴机械臂 | 四足机械狗、机械臂 | 没有模型文件 | — | 应用原来就有的两个仿真机器人，不经过 MuJoCo |
 
-「其他」类型下是 Microduck AD-P102（issue #63 加入、issue #65 归到这个类型，见 [DUCK_SKILLS.md](DUCK_SKILLS.md)；它不是按 URDF 建的，预览里的说明也不同）。某个类型下没有能添加的型号时，对话框里会写明。
+「其他」类型下是 Microduck AD-P102（issue #63 加入、issue #65 归到这个类型，见 [DUCK_SKILLS.md](DUCK_SKILLS.md)；它不是按 URDF 建的，预览里的说明也不同）和幻尔 WonderDuck（issue #78，用户在 issue 评论里说它是「其他」里的第二个机器人；预览写“按这个型号的 MJCF 模型在 MuJoCo 里仿真”）。一个档案可以写 `family`，仿真按它走而不按类型（`sim_profiles.family_of`）：「其他」类型本身的 `custom` 仿真建不出来。某个类型下没有能添加的型号时，对话框里会写明。
 
 对话框的大小不随所选类型变（issue #65）：预览框没有图片时和有图片时一样高（`web/sim_profiles.css` 的 `.sp-preview`）。原来选到没有图片的类型时对话框会矮 22 像素并重新居中，在桌面应用里表现为点击「其他」后画面闪一下、标题栏和按钮栏错位。验收脚本 `tests/sim_other_browser.cjs`（配 `tests/duck_browser_fixture.py`）逐个点类型，对比对话框各部分的位置和大小。
 
@@ -50,7 +51,8 @@ python scripts/robot_models.py --private DIR   # 不公开的模型在哪个文�
 ```
 
 - **公开的**：用 `git` 从各自的 GitHub 仓库按固定的提交取（稀疏检出，只取用到的目录），缓存在 `.build/robot-model-sources/`。取到的提交号和指定的不一致就不用。
-- **不公开的**（智身 L2-U、星玑 CS1）：从打包电脑上的一个文件夹读，默认 `~/code/PhysicalOS-private/robot-models/`（可以用 `--private` 或环境变量 `NEUXMIND_PRIVATE_ROBOT_MODELS` 指到别处），里面是 `zsibot-l2u/`（`urdf/`、`meshes/`）和 `xingji-cs1/`（`robot_description.urdf`）。这个文件夹不在任何 git 仓库里。**没有这个文件夹的电脑上打出的安装包没有这两款**，对话框里它们显示为不能添加并写明原因，其余型号照常。
+- **MJCF 模型**（issue #78，WonderDuck）：档案的来源写 `mjcf`（主文件），`robot_models.pack_mjcf` 把主文件、它 include 的文件和文件夹里不是 `.xml` 的文件（网格、许可证）原样打包；文件夹里别的 `.xml`（厂家的场景、变体）不打进去，否则就是第二个模型。应用解包和资料库里的 MJCF 模型一样（`mujoco_model.prepare`，issue #77）。
+- **不公开的**（智身 L2-U、星玑 CS1、幻尔 WonderDuck）：从打包电脑上的一个文件夹读，默认 `~/code/PhysicalOS-private/robot-models/`（可以用 `--private` 或环境变量 `NEUXMIND_PRIVATE_ROBOT_MODELS` 指到别处），里面是 `zsibot-l2u/`（`urdf/`、`meshes/`）和 `xingji-cs1/`（`robot_description.urdf`）。这个文件夹不在任何 git 仓库里。**没有这个文件夹的电脑上打出的安装包没有这两款**，对话框里它们显示为不能添加并写明原因，其余型号照常。
 - 每个包里有 `model.urdf`、`meshes/…`、来源的 `LICENSE.txt`、`SOURCE.json`（来源仓库和提交号、许可、做过哪些改动、每个文件的 SHA-256）。`NOTICE.txt` 汇总每个包的来源和许可，随包一起进安装包。同样的输入打出的包逐字节相同。
 - 打包时做的改动：COLLADA 网格转成二进制 STL（仿真只读 STL / OBJ / MSH）；一个 `<visual>` 里重复的 `<material>` 只留第一个（MuJoCo 的 URDF 读取器不接受两个）；去掉 `<gazebo>`、`<transmission>`；`stand_in_shapes` 的型号（只有 CS1）给没有网格文件的连杆画上简单形状。没有声明 `stand_in_shapes` 的型号缺了网格就不打这个包。
 - 只在这个型号自己的目录里找网格（一个仓库的检出由几个型号共用）；是符号链接的文件、指到来源目录之外的文件不读。

@@ -29,6 +29,7 @@ import io
 import json
 import math
 import os
+import posixpath
 import re
 import shutil
 import struct
@@ -387,6 +388,48 @@ def pack(profile, base, out_dir, origin):
             'notes': notes}
 
 
+def pack_mjcf(profile, base, out_dir, origin):
+    """Issue #78: ``<out_dir>/<profile id>.zip`` of an MJCF model kept in a folder (``source['mjcf']`` = the main file):
+    every regular file under the folder, under the same names, and ``SOURCE.json``. The app prepares it like a
+    library model (``mujoco_model.prepare``: one main file, includes resolved, meshes checked)."""
+    source = profile['source']
+    main = base / source['mjcf']
+    if not main.is_file() or main.is_symlink() or not _inside(main, base):
+        raise PackError(f'找不到 MJCF：{source["mjcf"]}')
+    if b'<mujoco' not in main.read_bytes()[:4096]:
+        raise PackError(f'{source["mjcf"]} 不是 MJCF')
+    # The main file and what it includes (recursively); every other file that is not an .xml (meshes, licences).
+    # Another .xml of the folder (a scene around the robot, a variant) would be a second model: it is left out.
+    files = {str(p.relative_to(base)).replace(os.sep, '/'): p for p in sorted(base.rglob('*'))
+             if p.is_file() and not p.is_symlink() and _inside(p, base) and not p.name.startswith('.') and p.name != 'SOURCE.json'}
+    members, todo = {}, [source['mjcf']]
+    while todo:
+        name = posixpath.normpath(todo.pop())
+        if name in members:
+            continue
+        if name not in files:
+            raise PackError(f'MJCF 引用的文件不在文件夹里：{name}')
+        members[name] = files[name].read_bytes()
+        folder = posixpath.dirname(name)
+        todo.extend(posixpath.join(folder, ref.decode('utf-8')) for ref in re.findall(rb'<include\s+file="([^"]+)"', members[name]))
+    members.update({name: path.read_bytes() for name, path in files.items() if not name.lower().endswith('.xml')})
+    record = {'profile': profile['id'], 'vendor': profile['vendor'], 'model': profile['model'], 'origin': origin,
+              'mjcf': source['mjcf'], 'licence': source.get('licence_name', ''), 'changes': [],
+              'files': {name: hashlib.sha256(body).hexdigest() for name, body in sorted(members.items())}}
+    members['SOURCE.json'] = json.dumps(record, ensure_ascii=False, indent=1, sort_keys=True).encode('utf-8')
+    out_dir.mkdir(parents=True, exist_ok=True)
+    target = out_dir / (profile['id'] + '.zip')
+    part = target.with_suffix('.part')
+    with zipfile.ZipFile(part, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
+        for name in sorted(members):
+            info = zipfile.ZipInfo(name, ZIP_TIME)
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o644 << 16
+            archive.writestr(info, members[name])
+    os.replace(part, target)
+    return {'id': profile['id'], 'path': str(target), 'bytes': target.stat().st_size, 'meshes': len(members) - 1, 'notes': []}
+
+
 def write_notice(out_dir):
     """``NOTICE.txt``: where each package in ``out_dir`` comes from and under which licence (each package also
     carries the licence text itself). Packages of profiles that are no longer listed are removed."""
@@ -431,7 +474,7 @@ def build(out_dir=DEFAULT_OUT, private=None, only=None, offline=False):
             else:
                 base = fetch(source, offline, needed[(source['repo'], source['commit'])])
                 origin = {'repo': 'https://github.com/' + source['repo'], 'commit': source['commit']}
-            done.append(pack(profile, base, Path(out_dir), origin))
+            done.append((pack_mjcf if source.get('mjcf') else pack)(profile, base, Path(out_dir), origin))   # issue #78: MJCF
         except (PackError, ET.ParseError, OSError, subprocess.SubprocessError, ValueError, IndexError, KeyError, struct.error) as exc:
             # A package from an earlier build is not what this build was asked for: it goes, and the app lists
             # this brand and model as not available.
