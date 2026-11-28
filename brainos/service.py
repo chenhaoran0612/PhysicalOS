@@ -149,6 +149,8 @@ class Platform:
         self.robot_bundle = RobotBundles(self)      # issue #43: a robot's programs and scene data, to the cloud and back
         from .run_records import RunRecords
         self.run_records = RunRecords(self)         # issue #70: a run is followed to its end; its result, events and samples are kept (after everything that audits a run)
+        from .compute_stats import ComputeStats
+        self.compute_stats = ComputeStats(self)     # issue #88: what the account used of models and compute, from the records (reads only)
         # Do not replay physical or remote operations after a process interruption.
         for kind in ('jobs', 'deployments', 'operations', 'model_deployments'):
             for obj in self.store.list(kind):

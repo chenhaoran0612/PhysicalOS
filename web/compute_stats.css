@@ -1,0 +1,21 @@
+/* Issue #88 — the figures and 「使用记录」 of 平台模型与算力 (web/compute_stats.js). Uses the shared tokens of style.css. */
+:root{--cs-soft:#64795c;--cs-deep:#2b4a36;--cs-rule:#d8e3cf}
+
+/* ---- the four figures: the number, its unit beside it, what it is made of under it */
+.cs-stats .stat-number{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 8px;font-variant-numeric:tabular-nums}
+.cs-stats .cs-unit{font-size:13px;font-weight:500;letter-spacing:0;color:var(--cs-soft)}
+.cs-stats .stat-note{line-height:1.7;overflow-wrap:anywhere}
+
+/* ---- 使用记录 */
+.cs-records .panel-head{flex-wrap:wrap;gap:10px 16px}
+.cs-filters{margin:0;flex-wrap:wrap}
+.cs-models{display:flex;flex-wrap:wrap;gap:8px 28px;list-style:none;margin:0;padding:14px 22px;border-bottom:1px solid var(--cs-rule);font-size:12.5px;color:#4d6349}
+.cs-models li{display:flex;align-items:baseline;gap:8px}
+.cs-models b{font-weight:600;color:var(--cs-deep);font-variant-numeric:tabular-nums}
+.cs-models small{color:var(--cs-soft)}
+.cs-list td{vertical-align:top}
+.cs-list .cs-when,.cs-list .cs-amount{font-variant-numeric:tabular-nums}
+.cs-list .cs-amount{color:var(--cs-deep);font-weight:600}
+.cs-list .cs-detail{display:block;margin-top:3px;max-width:520px;overflow:hidden;text-overflow:ellipsis;color:var(--cs-soft)}
+.cs-list .cell-main{display:block;max-width:520px;overflow:hidden;text-overflow:ellipsis}
+.cs-cut{margin:0;padding:12px 22px}
