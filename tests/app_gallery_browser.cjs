@@ -192,14 +192,14 @@ let failed = async () => {};
   same([page.url().endsWith('#app'), await main.locator('h1').innerText()], [true, '通道巡检'], 'reloading keeps the application');
   await page.evaluate(async id => { await api('robots/connect', {robot_id: id}); await refresh(true); }, ids.dog);   // the check goes to the robot it was made with
   await has(main.locator('.ag-side'), ['2 台同品牌型号的机器人可用 · 2 台已连接', '巡检狗一号、巡检狗二号']);
-  await main.locator('.ag-app-head [data-action="harness-run"]').click();
+  // Issue #92: the head has 「修改工作流」 only; a check made elsewhere still moves the progress shown here.
+  same(await main.locator('.ag-app-head button').allInnerTexts().then(t => t.map(x => x.trim())), ['修改工作流'], 'the buttons of the head');
+  same(await main.locator('[data-action="harness-run"], [data-action="deliver-open"]').count(), 0, 'no 检查 and no 交付清单 button on the page');
+  await page.evaluate(() => action('harness-run', rows('applications').find(a => a.name === '通道巡检').id));
   await dialog.getByText('应用交付清单').waitFor();
   await closeDialog();
   await main.locator('.ag-side .ag-progress .done').first().waitFor();
   await has(main.locator('.ag-side'), ['下一步：现场测试']);
-  await main.locator('.ag-app-head [data-action="deliver-open"]').click();
-  await dialog.getByText('应用交付清单').waitFor();
-  await closeDialog();
   await eachWidth('3-application');
 
   // 4 ---- 修改工作流: a new version; the page follows it

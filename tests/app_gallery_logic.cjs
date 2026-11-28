@@ -167,9 +167,12 @@ ok(open.includes('ag-node-start') && open.includes('ag-node-end'), 'between a st
 ok(open.includes('最长 15 秒') && open.includes('到达目标点') && open.includes('navigation.goal'), 'what a step waits for and needs');
 ok(open.includes('<li><b>goal</b><code>[1,2]</code></li>'), 'the parameters a step is called with');
 ok(open.includes('这个技能已经不在了'), 'a step whose skill is gone says so');
-for (const [act, id] of [['revision-edit', 'round-2'], ['harness-run', 'round-2'], ['deliver-open', 'round-2'], ['taskapp-tasks', 'round-2']]) {
+for (const [act, id] of [['revision-edit', 'round-2'], ['taskapp-tasks', 'round-2']]) {
   ok(open.includes(`data-action="${act}" data-id="${id}"`), `${act} from the page`);
 }
+// Issue #92: the page of an application has no 「检查」 and no 「交付清单」 button.
+for (const act of ['harness-run', 'deliver-open']) ok(!open.includes(`data-action="${act}"`), `no ${act} button on the page`);
+same(count(open.slice(open.indexOf('ag-app-head'), open.indexOf('ag-app-grid')), '<button'), 1, 'the head has one button: 修改工作流');
 ok(open.includes('data-action="appg-version" data-id="round"') && open.includes('当前查看'), 'its versions');
 ok(open.includes('已绑定任务：仓库巡检、夜间巡检'), 'the tasks that have it');
 const older = page.agAppPage(state, page.agFindApp(state, 'round', 'round'), null);
