@@ -179,6 +179,8 @@ def make_handler(application):
             extra=extra or {'/model_hub.js':('model_hub.js','text/javascript; charset=utf-8'),'/model_hub_pages.js':('model_hub_pages.js','text/javascript; charset=utf-8'),'/model_hub.css':('model_hub.css','text/css; charset=utf-8')}.get(urlparse(self.path).path)
             # Issue #76: a round's candidate chosen from the model's history, likewise.
             extra=extra or {'/model_hub_history.js':('model_hub_history.js','text/javascript; charset=utf-8'),'/model_hub_history.css':('model_hub_history.css','text/css; charset=utf-8')}.get(urlparse(self.path).path)
+            # Issue #88: the figures and the usage records of 平台模型与算力, likewise.
+            extra=extra or {'/compute_stats.js':('compute_stats.js','text/javascript; charset=utf-8'),'/compute_stats.css':('compute_stats.css','text/css; charset=utf-8')}.get(urlparse(self.path).path)
             # Issue #36: why the cloud is not signed in (the automatic sign-in), likewise.
             extra=extra or {'/cloud_auto_login.js':('cloud_auto_login.js','text/javascript; charset=utf-8')}.get(urlparse(self.path).path)
             # Issue #42: running an installed skill on a real robot (the confirmations of the run form), likewise.
@@ -510,6 +512,7 @@ def make_handler(application):
                         # Issue #4: TokenFans models & compute (the key and password never come back).
                         'model-compute/key':service.model_compute.connect_key,
                         'model-compute/login':service.model_compute.login,
+                        'compute-stats/overview':service.compute_stats.overview,     # issue #88: what the account used of models and compute, from the records
                         'model-compute/models':service.model_compute.refresh_models,
                         'model-compute/default':service.model_compute.set_default,
                         'model-compute/disconnect':service.model_compute.disconnect}
