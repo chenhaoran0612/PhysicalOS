@@ -91,7 +91,8 @@ let failed = async () => {};
   await noSimList('after a run');
   await shots('simulation');
   await open('deployment');
-  const row = main.locator(`tr.rb-row[data-id="op:${run.id}"]`);
+  await require('./deploy_tasks_helper.cjs').openDeployRecords(page);     // issue #87: the records are inside a task
+  const row =main.locator(`tr.rb-row[data-id="op:${run.id}"]`);
   await row.waitFor();
   await expectText(row, ['运行技能', 'patrol_places', '仿真']);
   await row.locator('.status:has-text("已完成")').waitFor({timeout: 30000});
