@@ -50,10 +50,19 @@ const engine = process.env.BRAIN_BROWSER === 'webkit' ? playwright.webkit : play
   await form.waitFor();
   must(await form.locator('input[name=sim_type]').count() === 5, 'The dialog does not offer five types');
   must(await form.locator('input[name=kind]').count() === 0, 'The two old kinds are still in the dialog');
+  // Issue #66: the example robots (brand 「NeuxMind 示例」) are not offered: not in the state's list, not in any type of the dialog.
+  must(!catalog.profiles.some(p => p.builtin || /NeuxMind/i.test(p.vendor)), 'The state still lists an example robot');
+  for (const type of catalog.types) {
+    await form.locator(`input[name=sim_type][value=${type.id}]`).check({force: true});
+    must(!/NeuxMind|示例/.test(await form.locator('select[name=sim_vendor]').innerText() + await form.locator('select[name=profile_id]').innerText()),
+      `「${type.name}」 still offers the example brand`);
+  }
+  await form.locator('input[name=sim_type][value=quadruped]').check({force: true});
   const start = await chosen();
-  must(start.type === 'quadruped' && start.profile && !start.disabled, 'The dialog does not open on a dog that can be added: ' + JSON.stringify(start));
+  const dogs = catalog.profiles.some(p => p.type === 'quadruped' && p.available);       // none without the model packages
+  must(start.type === 'quadruped' && Boolean(start.profile) === dogs && start.disabled === !dogs, 'The dialog does not open on a dog that can be added: ' + JSON.stringify(start));
   // the picture is on its way when the dialog opens: wait for it to finish, then look (it was a race on Chromium)
-  must(await form.locator('.sp-preview img').evaluate(async img => { if (!img.complete) await new Promise(done => { img.onload = img.onerror = done; }); return img.naturalWidth > 0; }), 'The picture of the chosen model did not load');
+  if (dogs) must(await form.locator('.sp-preview img').evaluate(async img => { if (!img.complete) await new Promise(done => { img.onload = img.onerror = done; }); return img.naturalWidth > 0; }), 'The picture of the chosen model did not load');
   await shot('sim54-01-dialog');
   // a type without a model: said, and nothing can be added
   await form.locator('input[name=sim_type][value=other]').check({force: true});

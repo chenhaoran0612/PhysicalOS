@@ -27,7 +27,7 @@
 | 智身科技 | 钢镚 L2-U | 轮足机器狗 | 厂家文件（URDF 和网格），不公开 | — | |
 | 星玑科技 | CS1 | 四足机械狗 | 厂家文件（从设备读到的 URDF），不公开 | — | **没有网格文件**：外形是按关节位置画出的方块和圆柱，不是真实外形；站立姿态是按 URDF 估的 |
 | 幻尔科技 | WonderDuck | 其他 | 厂家资料包里的 MJCF（`wonderduck_rl` 的 `robot_groundcontact.xml` 和网格），不公开 | MJCF Apache-2.0，网格 CC BY-NC-SA 4.0 | issue #78 加入，「其他」里的第二款。按 MJCF 模型仿真，仿真时按双足机器人走（`family: humanoid`），站高约 0.11 米；没有训练好的步态，行走直接移动机身 |
-| NeuxMind 示例 | 通用四足、通用六轴机械臂 | 四足机械狗、机械臂 | 没有模型文件 | — | 应用原来就有的两个仿真机器人，不经过 MuJoCo |
+| ~~NeuxMind 示例~~ | ~~通用四足、通用六轴机械臂~~ | — | 没有模型文件 | — | **不再提供**（issue #66，2026-11-28 用户：「neuxmind 例子还在需要删除」）：「添加仿真机器人」里没有这个品牌了。以前用它做出来的机器人和任务照旧能用；应用自己的测试仍按编号添加它 |
 
 「其他」类型下是 Microduck AD-P102（issue #63 加入、issue #65 归到这个类型，见 [DUCK_SKILLS.md](DUCK_SKILLS.md)；它不是按 URDF 建的，预览里的说明也不同）和幻尔 WonderDuck（issue #78，用户在 issue 评论里说它是「其他」里的第二个机器人；预览写“按这个型号的 MJCF 模型在 MuJoCo 里仿真”）。一个档案可以写 `family`，仿真按它走而不按类型（`sim_profiles.family_of`）：「其他」类型本身的 `custom` 仿真建不出来。某个类型下没有能添加的型号时，对话框里会写明。
 
@@ -65,7 +65,7 @@ python scripts/robot_models.py --private DIR   # 不公开的模型在哪个文�
 
 `POST /api/sims` `{profile_id, project_id?}`（`brainos/sim_profiles.py` 的 `SimProfiles.add`）：
 
-1. 「NeuxMind 示例」的两款走原来的路径（`SimRobots.add`）。
+1. 「NeuxMind 示例」的两款走原来的路径（`SimRobots.add`）。issue #66 起页面不再列出它们（`catalog` 不给），只有按编号请求（应用自己的测试）才会走到这里。
 2. 其他型号：没有 MuJoCo 引擎或没有这个型号的包 → `sim_profile_unavailable`。包解开到 `<工作区>/robot-models/<包的 SHA-256>/`（和资料库里的机器人模型用同一种解法、同一个目录，见 [MUJOCO_SIM.md](MUJOCO_SIM.md)「机器人模型到本机」；同一个包只解一次）；解不开 → `sim_model_invalid`。
 3. 在空场地里启动一台 MuJoCo 仿真机器人：上报的品牌型号就是档案里的品牌型号，`simulated: true`，记录上有 `sim.profile_id`。它和 issue #51 的仿真机器人是同一种（同样的能力、画面、关闭和删除、应用关闭后再打开自动恢复），只是不属于某个应用的仿真环境。
 4. 档案里的站立姿态（`pose`，按关节名的通配写法）交给仿真：机器狗的 URDF 零位是腿伸直，膝关节的零位常常在它自己的限位之外。角度会被限制在关节自己的限位以内。

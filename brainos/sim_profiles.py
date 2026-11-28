@@ -11,7 +11,9 @@ from a folder on the build computer) and the app is packaged with them. A profil
 there is listed as not available instead of being offered.
 
 The two simulated robots the app always had (a quadruped and an arm with made-up bodies, no model
-file, no MuJoCo) stay as the brand 「NeuxMind 示例」.
+file, no MuJoCo) were the brand 「NeuxMind 示例」. Issue #66 (the user, 2026-11-28): they are no longer
+offered — ``catalog`` leaves them out, so 「添加仿真机器人」 does not show the brand. Their two entries stay in
+the list for what was made with one before and for the app's own tests, which add one by its id.
 """
 import fnmatch
 import hashlib
@@ -209,6 +211,8 @@ class SimProfiles:
         engine = self._engine()
         rows = []
         for profile in self.profiles:
+            if profile.get('builtin'):              # issue #66: the two example robots are not offered any more
+                continue
             problem = self._problem(profile, engine)
             rows.append({'id': profile['id'], 'vendor': profile['vendor'], 'model': profile['model'], 'type': profile['type'],
                          'image': profile.get('image') or '', 'builtin': bool(profile.get('builtin')),
