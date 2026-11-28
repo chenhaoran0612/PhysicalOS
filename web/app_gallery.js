@@ -333,6 +333,27 @@ async function agAction(type, id) {
   return undefined;
 }
 
+// Issue #83: the waterfall is a grid of 1px rows (web/app_gallery.css); a card spans as many of them as it is high, plus the
+// gap under it. The size is followed, so a card that grows or a page that narrows is packed again without a redraw.
+let agSizes = null;
+
+function agSpan(card) {
+  const fall = card.parentElement;
+  if (!fall) return;                                      // a card of a page that was drawn again
+  const gap = parseFloat(getComputedStyle(fall).columnGap) || 0;
+  card.style.setProperty('--ag-rows', String(Math.ceil(card.getBoundingClientRect().height + gap)));
+}
+
+function agPack() {
+  if (typeof ResizeObserver !== 'function') return;       // without it the cards stay in rows
+  if (agSizes) agSizes.disconnect();
+  agSizes = agSizes || new ResizeObserver(entries => entries.forEach(entry => agSpan(entry.target)));
+  for (const fall of document.querySelectorAll('.ag-waterfall')) {
+    fall.dataset.agPacked = '';
+    for (const card of fall.querySelectorAll(':scope > .ag-card')) { agSpan(card); agSizes.observe(card); }
+  }
+}
+
 function agInstall() {
   views.skills = agGalleryView;
   views.app = agAppView;
@@ -356,6 +377,7 @@ function agInstall() {
     }
     baseRender();
     agChrome();
+    agPack();
   };
   document.addEventListener('change', e => {
     if (e.target.matches?.('form[data-form="application"] [name="robot_id"], form[data-form="revision-preview"] [name="robot_id"]')) agTargetNote();

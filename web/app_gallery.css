@@ -10,10 +10,19 @@
 }
 
 /* ------------------------------------------------------------------ the waterfall */
-.cards.ag-waterfall { display: block; columns: 3 290px; column-gap: var(--ag-gap); margin-bottom: 24px; }
-.ag-card { position: relative; isolation: isolate; display: block; break-inside: avoid; margin: 0 0 var(--ag-gap); padding: 18px 18px 0; border-radius: 12px; overflow: visible;
+/* A grid, not CSS columns (issue #83): in columns WebKit draws the shadow of a lifted card on into the top of the next column.
+   At most three columns, none narrower than 290px. Until the page script has measured the cards (agPack), a row is as high as
+   its highest card; after it every card spans as many 1px rows as it is high, which packs each column. */
+.cards.ag-waterfall { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, max(290px, calc((100% - 2 * var(--ag-gap)) / 3 - 1px))), 1fr));
+  grid-auto-flow: row dense; align-items: start; gap: var(--ag-gap); margin-bottom: 24px; }
+.cards.ag-waterfall[data-ag-packed] { grid-auto-rows: 1px; row-gap: 0; margin-bottom: calc(24px - var(--ag-gap)); }
+.ag-waterfall[data-ag-packed] > .ag-card { grid-row-end: span var(--ag-rows, 1); }
+.ag-card { position: relative; isolation: isolate; display: block; margin: 0; padding: 18px 18px 0; border-radius: 12px; overflow: visible;
   transition: transform var(--duration-fast, 150ms) ease-out, box-shadow var(--duration-fast, 150ms) ease-out; }
 .ag-card:hover, .ag-card:focus-within { transform: translateY(-2px); box-shadow: var(--ag-lift); }
+/* A lifted card still covers the line it left: a pointer resting on its lower edge would otherwise lose the card,
+   which drops back under it, and so on (issue #83). */
+.ag-card:hover::before { content: ''; position: absolute; inset: 0 0 -2px; z-index: -1; }
 .ag-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
 .ag-model { display: inline-block; max-width: 100%; padding: 4px 9px; border-radius: 999px; background: #e6f1dc; color: var(--ag-deep); font-size: 11px; font-weight: 600;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -101,4 +110,5 @@ p.ag-params.none { font-size: 11px; color: #a3aea7; }
 @media (prefers-reduced-motion: reduce) {
   .ag-card { transition: none; }
   .ag-card:hover, .ag-card:focus-within { transform: none; }
+  .ag-card:hover::before { content: none; }
 }
