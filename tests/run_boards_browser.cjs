@@ -50,9 +50,10 @@ let failed = async () => {};
 
   // 1 nothing recorded yet
   await open('harness');
-  await expectText(main, ['验证与测试', '测试记录', '还没有记录', '还没有测试记录']);
-  must(await main.locator('.rb-board .rb-count strong').innerText() === '0', 'an empty board counts 0');
-  must(await main.locator('.empty [data-action="harness-pick"]').count() === 1, 'the empty list offers the way to a first check');
+  // Issue #86: 验证与测试 lists the tasks; the board and the records are on the page of a task (tests/harness_tasks_browser.cjs).
+  await expectText(main, ['验证与测试', '还没有任务']);
+  must(await main.locator('.rb-board').count() === 0, 'with no task 验证与测试 has no board');
+  must(await main.locator('.ht-none [data-action="go-overview"]').count() === 1, 'with no task the page offers the way to make one');
   must(await main.locator('.page-head [data-action]').count() === 3, 'the three actions of the page stay in its head');
   await open('deployment');
   await expectText(main, ['部署与运行', '已发布的应用', '暂无设备操作']);

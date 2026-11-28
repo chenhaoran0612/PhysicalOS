@@ -1,0 +1,15 @@
+/* Issue #86 — 验证与测试 by task. The cards are the ones of 仿真试运行 (web/task_sim.css) without a picture;
+   the board and the list inside a task are web/run_boards.css. */
+.ht-cards{--tsim-gap:clamp(16px,1.2vw + 8px,28px);--tsim-ease:cubic-bezier(.16,1,.3,1)}
+.ht-card .tsim-card-body{padding-top:20px}
+.ht-card-top{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:24px}
+.ht-count{font-size:11.5px;color:var(--muted);white-space:nowrap}
+.ht-count b{margin-right:2px;font-size:20px;font-weight:600;letter-spacing:-.4px;color:var(--ink,inherit);font-variant-numeric:tabular-nums}
+.ht-bar{height:8px;border-radius:4px;margin:2px 0}
+.ht-bar-none{background:repeating-linear-gradient(90deg,#e3eadd 0 8px,transparent 8px 12px)}
+.ht-loose{border-style:dashed;background:transparent}
+.ht-none{margin-top:4px}
+.ht-head{align-items:flex-start}
+.ht-head-side{display:flex;flex-direction:column;align-items:flex-end;gap:12px}
+.ht-head-side .button-row{flex-wrap:wrap;justify-content:flex-end}
+@media (max-width:720px){.ht-head-side{align-items:flex-start;width:100%}.ht-head-side .button-row{justify-content:flex-start}}
