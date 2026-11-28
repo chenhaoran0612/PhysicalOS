@@ -24,6 +24,7 @@ const HUB_ROUND_NAMES = {baseline: '等基线评测', diagnose: '等写下短板
 const HUB_EVAL_NAMES = {running: '正在评测', done: '已完成', stopped: '已停止', interrupted: '被打断', error: '出错'};
 const HUB_STATUS_CLASS = {delivered: 'good', qualified: 'good', candidate: 'warn', below: 'warn', training: 'blue'};
 const HUB_GOOD = ['delivered', 'qualified'];
+const HUB_MOVED = {better: ['good', '变好'], worse: ['bad', '变差'], same: ['flat', '没有变']};      // a round's main measure, candidate against start
 const HUB_PURPOSES = {evaluation: '评测库', training: '训练库'};
 const HUB_DUCK_ADAPTER = 'brainos.duck_body:body';       // ADAPTER of brainos/duck_kit.py: how the state marks a simulated duck
 // What a task's own model record says it is for → the category its card is shown in (first match).
@@ -125,11 +126,26 @@ function hubBoard(label, count, unit, index, figures) {
     `<dl class="mh-figures">${figures.map(([name, value]) => `<div><dt>${h(name)}</dt><dd>${h(value)}</dd></div>`).join('')}</dl></section>`;
 }
 
+// A measured value as the figure of a card: the unit is set smaller than the number (issue #81).
+function hubFigure(measure, value) {
+  if (value === null || value === undefined) return '—';
+  const n = h(hubNumber(value));
+  return measure.unit ? `${n}<small>${measure.unit === '%' ? '%' : ' ' + h(measure.unit)}</small>` : n;
+}
+
+// The figure block of a card (issue #81): what the number is on a line of its own, the number under it,
+// and a verdict next to the number. Nothing shares a line with the caption, so a wide number (起点 → 候选)
+// cannot squeeze it. `caption` is plain text, `row` is markup.
+function hubMetricBox(kind, caption, row) {
+  return `<div class="mh-metric${kind ? ' ' + kind : ''}"><span class="mh-metric-name" title="${h(caption)}">${h(caption)}</span>` +
+    `<div class="mh-metric-row">${row}</div></div>`;
+}
+
 function hubMetric(head, measure) {
-  if (!head) return `<div class="mh-metric none"><strong>—</strong><span>${h(measure.name)} · 还没有评测结果</span></div>`;
+  if (!head) return hubMetricBox('none', `${measure.name} · 还没有评测结果`, '<strong>—</strong>');
   const met = head.met === true ? '<em class="mh-met good">达标</em>' : head.met === false ? '<em class="mh-met bad">未达标</em>' : '';
-  return `<div class="mh-metric${head.met === false ? ' below' : ''}"><strong>${h(hubValue(head.measure, head.value))}</strong>` +
-    `<span>${h(head.measure.name)}${head.set ? ' · ' + h(head.set.name) : ''}</span>${met}</div>`;
+  return hubMetricBox(head.met === false ? 'below' : '', head.measure.name + (head.set ? ' · ' + head.set.name : ''),
+    `<strong>${hubFigure(head.measure, head.value)}</strong>${met}`);
 }
 
 function hubRoundLine(model) {
@@ -158,7 +174,7 @@ function hubLegacyCard(data, item, actions) {
   return `<article class="mh-card legacy" role="listitem" data-legacy="${h(m.id)}" data-cat="${h(cat.id)}">` +
     `<header class="mh-card-top">${hubChip(cat)}${badge('任务选用')}</header><h3>${h(m.name)}</h3>` +
     `<p class="mh-product">${item.task ? '任务「' + h(item.task) + '」' : '任务已经不在了'}</p>` +
-    `<div class="mh-metric none"><strong>—</strong><span>${h(m.task_type || '没有写用途')}</span></div><dl class="mh-holds">` +
+    hubMetricBox('none', m.task_type || '没有写用途', '<strong>—</strong>') + '<dl class="mh-holds">' +
     hubHold('模型引用', h(m.model_ref || ''), !m.model_ref) + hubHold('来自', m.status === 'artifact' ? '训练任务的产物' : m.catalog_model_id ? '平台模型目录' : '自己接入') +
     hubHold('改进', '由任务管理', true) + `</dl><footer class="mh-card-foot">${actions}</footer></article>`;
 }
@@ -309,21 +325,27 @@ function hubRoundMeasure(data, model, round) {
 
 function hubRoundFigures(data, model, round) {
   const {measure, before, after} = hubRoundMeasure(data, model, round);
-  if (before === undefined) return `<div class="mh-metric none"><strong>—</strong><span>${h(measure.name)} · 还没有基线</span></div>`;
+  if (before === undefined) return hubMetricBox('none', `${measure.name} · 还没有基线`, '<strong>—</strong>');
+  if (after === undefined) return hubMetricBox('', `${measure.name} · 基线`, `<strong>${hubFigure(measure, before)}</strong>`);
   const direction = round.comparison ? round.comparison.primary : '';
-  return `<div class="mh-metric mh-delta ${h(direction)}"><strong>${h(hubValue(measure, before))}${after === undefined ? '' : `<i aria-hidden="true">→</i>${h(hubValue(measure, after))}`}</strong>` +
-    `<span>${h(measure.name)}${after === undefined ? ' · 基线' : ' · 起点 → 候选'}</span></div>`;
+  const moved = Object.hasOwn(HUB_MOVED, direction) ? `<em class="mh-met ${HUB_MOVED[direction][0]}">${HUB_MOVED[direction][1]}</em>` : '';
+  return hubMetricBox('mh-delta ' + h(direction), `${measure.name} · 起点 → 候选`,
+    `<strong class="mh-from">${hubFigure(measure, before)}</strong><i class="mh-arrow" aria-hidden="true">→</i><span class="mh-sr">到</span>` +
+    `<strong>${hubFigure(measure, after)}</strong>${moved}`);
 }
 
 function hubTrainCard(data, model) {
   const cat = hubCat(data, model.category), round = hubOpenRound(model) || model.rounds[0] || null;
-  const line = round ? `第 ${round.number} 轮 · ${HUB_ROUND_NAMES[round.status]}` : '还没有改进过';
+  const open = Boolean(round) && HUB_OPEN.includes(round.status);
+  const at = open ? `<b>${HUB_STEPS.findIndex(([key]) => key === round.status) + 1} / ${HUB_STEPS.length}</b>` : '';
+  const line = round ? `<span>第 ${round.number} 轮 · ${HUB_ROUND_NAMES[round.status]}</span>${at}` : '<span>还没有改进过</span>';
   return `<article class="mh-card mh-train" role="listitem" data-model="${h(model.id)}" data-cat="${h(cat.id)}">` +
     `<header class="mh-card-top">${hubChip(cat)}${badge(model.status_name, HUB_STATUS_CLASS[model.status] || '')}</header>` +
     `<h3>${h(model.name)}</h3><p class="mh-product">${model.product ? h(hubProduct(model.product)) : '不限品牌型号'}</p>` +
     (round ? hubRoundFigures(data, model, round) : hubMetric(hubHeadline(data, model), hubPrimary(cat))) +
-    `${hubTrack(round)}<p class="mh-track-text">${h(line)}</p><p class="mh-goal${round ? '' : ' none'}">${round ? h(round.goal) : '选一个版本和一个评测集，开始第一轮。'}</p>` +
-    `<footer class="mh-card-foot">${button(round && HUB_OPEN.includes(round.status) ? '继续这一轮' : '进入', 'hub-improve', 'small', model.id)}</footer></article>`;
+    `<div class="mh-stage"><p class="mh-track-text">${line}</p>${hubTrack(round)}</div>` +
+    `<p class="mh-goal${round ? '' : ' none'}"${round ? ` title="${h(round.goal)}"` : ''}>${round ? h(round.goal) : '选一个版本和一个评测集，开始第一轮。'}</p>` +
+    `<footer class="mh-card-foot">${button(open ? '继续这一轮' : '进入', 'hub-improve', 'small', model.id)}</footer></article>`;
 }
 
 // `jobs` is the old page's table of training jobs (markup), `duck` whether the duck's stage is shown.
@@ -443,7 +465,7 @@ function hubSetCard(data, set) {
   return `<article class="mh-card mh-set" role="listitem" data-set="${h(set.id)}" data-cat="${h(cat.id)}">` +
     `<header class="mh-card-top">${hubChip(cat)}${set.builtin ? badge('随应用带来') : ''}</header><h3>${h(set.name)}</h3>` +
     `<p class="mh-product">${set.product ? h(hubProduct(set.product)) : '不限品牌型号'}</p>` +
-    `<div class="mh-metric"><strong>${h(set.count)}</strong><span>${poses ? '个起姿' : '条'}${set.file ? ' · ' + h(set.file.filename) : ''}</span></div>` +
+    hubMetricBox('', (poses ? '起姿' : '数据') + (set.file ? ' · ' + set.file.filename : ''), `<strong>${h(set.count)}<small> ${poses ? '个' : '条'}</small></strong>`) +
     `<p class="mh-goal">${h(set.description)}</p><p class="mh-set-targets">${targets}</p>` +
     `<footer class="mh-card-foot"><small>${set.purpose === 'evaluation' ? `用于 ${h(set.used)} 次评测` : `用于 ${h(set.used)} 轮改进`}</small>` +
     `<div class="button-row">${button('查看', 'hub-set-open', 'secondary small', set.id)}</div></footer></article>`;
@@ -454,7 +476,7 @@ function hubDatasetCard(st, record) {
   const task = ((st.projects || []).find(p => p.id === record.project_id) || {}).name || '';
   return `<article class="mh-card mh-set legacy" role="listitem" data-legacy="${h(record.id)}"><header class="mh-card-top"><span class="mh-chip" data-cat="other"><i aria-hidden="true"></i>数据版本</span>` +
     `${badge('任务登记')}</header><h3>${h(record.name)}</h3><p class="mh-product">${task ? '任务「' + h(task) + '」' : ''}</p>` +
-    `<div class="mh-metric none"><strong>${h(record.version)}</strong><span>${h(record.format)}</span></div><p class="mh-goal">${h(record.source)}</p><p class="mh-set-targets"></p>` +
+    hubMetricBox('none', record.format, `<strong>${h(record.version)}</strong>`) + `<p class="mh-goal">${h(record.source)}</p><p class="mh-set-targets"></p>` +
     `<footer class="mh-card-foot"><small>只登记地址，数据不上传</small><div class="button-row">${button('详情', 'detail-datasets', 'secondary small', record.id)}</div></footer></article>`;
 }
 

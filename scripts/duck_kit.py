@@ -48,7 +48,7 @@ WHEELS = {'mujoco': duck_kit.ENGINE['mujoco'], 'onnxruntime': duck_kit.ENGINE['o
 DELIVERY = 'reports/training/models'
 SOURCES = {
     'bow_roll': 'reports/training/models/bow_roll', 'water': 'reports/training/models/water',
-    'penalty': 'reports/training/models/penalty', 'drunk': 'reports/training/models/drunk',
+    'penalty': 'reports/training/models/penalty',
     'drunk_circle': 'reports/training/evidence-circle-control',
 }
 # Parts of the wheels the engine never loads (viewers, tests, headers, model converters).

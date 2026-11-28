@@ -72,15 +72,22 @@
 .mh-chip i{flex:none;width:8px;height:8px;border-radius:2px;background:var(--mh-hue)}
 .mh-card h3{margin:10px var(--mh-pad) 0;font-size:17px;line-height:1.45;letter-spacing:-.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mh-product{margin:2px var(--mh-pad) 0;font-size:12px;line-height:1.7;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mh-metric{display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:0 10px;margin:14px var(--mh-pad) 0;min-height:62px}
-.mh-metric strong{grid-row:span 2;font-size:40px;line-height:1.1;font-weight:650;letter-spacing:-1.5px;color:var(--mh-deep);font-variant-numeric:tabular-nums;white-space:nowrap}
-.mh-metric strong i{margin:0 6px;font-style:normal;font-weight:400;font-size:22px;letter-spacing:0;color:#9aa89f}
-.mh-metric span{align-self:end;font-size:11.5px;line-height:1.5;color:var(--mh-soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Issue #81: what the number is has a line of its own above it; nothing sits beside the caption, so a wide
+   number (起点 → 候选) cannot squeeze it. The unit is smaller than the number. */
+.mh-metric{display:grid;align-content:start;gap:6px;min-width:0;min-height:70px;margin:16px var(--mh-pad) 0}
+.mh-metric-name{font-size:11.5px;line-height:1.5;color:var(--mh-soft);overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.mh-metric-row{display:flex;align-items:baseline;gap:8px;min-width:0;min-height:42px;white-space:nowrap}
+.mh-metric strong{min-width:0;font-size:38px;line-height:1.1;font-weight:650;letter-spacing:-1.5px;color:var(--mh-deep);font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis}
+.mh-metric strong small{margin-left:1px;font-size:.45em;font-weight:600;letter-spacing:0}
+.mh-delta strong{font-size:32px}
+.mh-delta .mh-from{color:#76857b;font-weight:500}
+.mh-arrow{flex:none;align-self:center;font-style:normal;font-size:18px;line-height:1;color:#9aa89f}
 .mh-metric.none strong{color:#87938b;font-weight:500}
-.mh-metric.below strong,.mh-delta.worse strong{color:var(--mh-warn)}
-.mh-met{align-self:start;justify-self:start;font-style:normal;font-size:11px;font-weight:600}
-.mh-met.good{color:var(--mh-good)}
-.mh-met.bad{color:var(--mh-warn)}
+.mh-metric.below strong,.mh-delta.worse strong:not(.mh-from){color:var(--mh-warn)}
+.mh-met{flex:none;align-self:center;margin-left:2px;padding:2px 9px;border-radius:20px;font-style:normal;font-size:11px;font-weight:600;line-height:1.6}
+.mh-met.good{background:#e2f0d6;color:var(--mh-good)}
+.mh-met.bad{background:#f6ecd6;color:var(--mh-warn)}
+.mh-met.flat{background:#eef1ea;color:#55655c}
 .mh-holds{display:grid;gap:8px;margin:14px var(--mh-pad) 16px;padding-top:12px;border-top:1px solid #eef1ea}
 .mh-hold{display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px;font-size:12px;line-height:1.6}
 .mh-hold dt{color:var(--muted);white-space:nowrap}
@@ -91,13 +98,17 @@
 .mh-card-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:auto;padding:12px var(--mh-pad);border-top:1px solid #eef1ea;background:#fafbf9;border-radius:0 0 11px 11px}
 .mh-card-foot small{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mh-card-foot .button-row{flex-wrap:wrap;justify-content:flex-end}
-.mh-track{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:14px var(--mh-pad) 0}
+/* Issue #81: where the round stands — the words and the step count on one line, the five steps under it. */
+.mh-stage{margin:16px var(--mh-pad) 0;padding-top:12px;border-top:1px solid #eef1ea}
+.mh-track-text{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0;font-size:12px;line-height:1.6;color:var(--ink)}
+.mh-track-text span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mh-track-text b{flex:none;font-size:11.5px;font-weight:600;color:var(--mh-soft);font-variant-numeric:tabular-nums}
+.mh-track{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:8px 0 0}
 .mh-track i{height:5px;border-radius:3px;background:#e6ebe4}
 .mh-track i.done{background:var(--green)}
 .mh-track i.next{background:#bcd7a5}
 .mh-track i.off{background:#d9dfd9}
-.mh-track-text{margin:7px var(--mh-pad) 0;font-size:11.5px;line-height:1.6;color:var(--mh-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mh-goal{height:3.6em;margin:8px var(--mh-pad) 14px;font-size:13px;line-height:1.8;color:#53625b;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.mh-goal{height:3.6em;margin:10px var(--mh-pad) 14px;font-size:13px;line-height:1.8;color:#53625b;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .mh-goal.none{color:var(--mh-faint)}
 .mh-set-targets{display:flex;flex-wrap:nowrap;gap:6px;height:26px;margin:0 var(--mh-pad) 14px;overflow:hidden}
 .mh-set-targets .tag{flex:none}

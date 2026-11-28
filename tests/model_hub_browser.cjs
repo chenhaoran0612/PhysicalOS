@@ -160,6 +160,29 @@ let failed = async () => {};
   must((await main.locator('.mh-version', {hasText: 'corridor-v2.onnx'}).innerText()).includes('当前版本'), 'The accepted candidate is not the current version');
   must((await main.locator('.mh-side').innerText()).includes('已达标'), 'The model is not shown as meeting its targets');
 
+  // ---- issue #81: on the wall of 训练与改进 a round's two numbers stand under their caption, and at no width
+  //      is a text of a card cut short or outside its card
+  await go('training');
+  const moved = card('走廊导航').locator('.mh-metric.mh-delta');
+  await moved.waitFor();
+  must((await moved.locator('strong').allInnerTexts()).join(' ') === '80% 96%' && (await moved.locator('.mh-met').innerText()) === '变好', 'The card of a closed round does not show where it started and where it got to');
+  must((await moved.locator('.mh-metric-name').innerText()) === '到达成功率 · 起点 → 候选', 'The caption of the two numbers is wrong');
+  for (const width of [1440, 1024, 390]) {
+    await page.setViewportSize({width, height: 900});
+    const cut = await main.locator('.mh-wall .mh-card').evaluateAll(cards => cards.flatMap(one => {
+      const edge = one.getBoundingClientRect().right;
+      return [...one.querySelectorAll('h3, .mh-product, .mh-metric-name, .mh-metric-row, .mh-metric strong, .mh-met, .mh-track-text span')]
+        .filter(el => el.scrollWidth > el.clientWidth + 1 || el.getBoundingClientRect().right > edge + 1)
+        .map(el => `${one.querySelector('h3').textContent}: ${el.className || el.tagName}「${el.textContent.trim().slice(0, 20)}」`);
+    }));
+    must(!cut.length, `At ${width}px a text of a card is cut or outside its card: ` + cut.join('; '));
+    const tall = await main.locator('.mh-wall .mh-card').evaluateAll(cards => [...new Set(cards.map(c => Math.round(c.getBoundingClientRect().height)))]);
+    must(width < 700 || tall.length === 1, `At ${width}px the cards of 训练与改进 are not one size: ` + tall);
+  }
+  await shot('hub-07-training-wall-narrow');
+  await page.setViewportSize({width: 1440, height: 900});
+  await shot('hub-07-training-wall');
+
   // ---- a duck's skill model is evaluated in the simulation, once per start pose
   const evaluate = async (name, passed, verdict) => {
     await go('models');
