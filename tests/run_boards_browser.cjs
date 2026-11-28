@@ -2,6 +2,8 @@
 // the page of that record with the data of the run.
 //   1  with nothing recorded the three pages have an empty board and say what will be listed;
 //   2  a 巡检 run on a simulated robot is followed: its row ends as 已完成 with its time and distance;
+//      the front page of 仿真试运行 counts it on its board and lists no records (issue #85: the records
+//      of simulated runs are listed inside a task and a skill only);
 //   3  the page of the record: the numbers, the five stages, the route, the series, the events;
 //      a reload stays on it, 「←」 goes back to the list it was opened from;
 //   4  部署与运行 lists every request sent to a robot, the newest first; 验证与测试 keeps its actions;
@@ -57,11 +59,14 @@ let failed = async () => {};
   await open('deployment');
   await expectText(main, ['部署与运行', '已发布的应用', '暂无设备操作']);
   await open('simulation');
-  await main.locator('[data-rb-sim]').waitFor();
-  await expectText(main.locator('[data-rb-sim]'), ['仿真运行记录', '还没有仿真记录']);
-  must(await main.locator('[data-rb-sim]').count() === 1 && await main.locator('[data-rb-sim-board]').count() === 1, 'the board and the list are on the page once');
+  await main.locator('[data-rb-sim-board]').waitFor();
+  const noSimList = async when => {
+    must(await main.locator('[data-rb-sim], tr.rb-row, [data-rb-task]').count() === 0, `the front page of 仿真试运行 lists records ${when}`);
+    must(!(await main.innerText()).includes('仿真运行记录'), `the front page of 仿真试运行 has the heading of the record list ${when}`);
+    must(await main.locator('[data-rb-sim-board]').count() === 1, `the board is not on the page once ${when}`);
+  };
+  await noSimList('with nothing recorded');
   must(await main.evaluate(el => el.querySelector('.page-head').nextElementSibling.matches('[data-rb-sim-board]')), 'the board is right under the head of the page');
-  must(await main.evaluate(el => el.lastElementChild.matches('[data-rb-sim]')), 'the list is at the foot of the page');
 
   // 2 a simulated quadruped runs 巡检 and is followed
   const robot = await page.evaluate(async () => {
@@ -79,15 +84,17 @@ let failed = async () => {};
     return op;
   }, robot.id);
   must(run.status === 'accepted', '巡检 was accepted: ' + JSON.stringify(run).slice(0, 400));
-  const row = main.locator(`[data-rb-sim] tr.rb-row[data-id="op:${run.id}"]`);
+  await main.locator('[data-rb-sim-board] .rb-board:has-text("100%")').waitFor({timeout: 240000});
+  await expectText(main.locator('[data-rb-sim-board] .rb-board'), ['1', '100%', '完成 / 通过']);
+  await noSimList('after a run');
+  await shots('simulation');
+  await open('deployment');
+  const row = main.locator(`tr.rb-row[data-id="op:${run.id}"]`);
   await row.waitFor();
   await expectText(row, ['运行技能', 'patrol_places', '仿真']);
-  await row.locator('.status:has-text("运行中")').waitFor({timeout: 30000});
-  await row.locator('.status:has-text("已完成")').waitFor({timeout: 180000});
+  await row.locator('.status:has-text("已完成")').waitFor({timeout: 30000});
   const data = await row.locator('.rb-data').innerText();
   must(/秒|分/.test(data) && /米/.test(data), 'the row has the time and the distance of the run: ' + data);
-  await expectText(main.locator('[data-rb-sim-board] .rb-board'), ['1', '100%', '完成 / 通过']);
-  await shots('simulation');
 
   // 3 the page of the record
   await row.locator('[data-action="rb-open"]').click();
@@ -98,8 +105,8 @@ let failed = async () => {};
   must(await main.locator('.rr-flow li.done').count() === 3, 'a simulated robot with a skill and a run has reached three stages');
   must(await main.locator('.rr-series').count() >= 1, 'at least one series is drawn');
   must(await main.locator('.rr-events li').count() >= 2, 'the events of the run are listed');
-  must(await page.locator('#navigation a[href="#simulation"].active').count() === 1, 'the sidebar marks the list the record was opened from');
-  must((await page.locator('#breadcrumb').innerText()).includes('仿真试运行 / 记录'), 'the breadcrumb names the list and the record');
+  must(await page.locator('#navigation a[href="#deployment"].active').count() === 1, 'the sidebar marks the list the record was opened from');
+  must((await page.locator('#breadcrumb').innerText()).includes('部署与运行 / 记录'), 'the breadcrumb names the list and the record');
   const points = await main.locator('.rr-path polyline').getAttribute('points');
   must(points.split(' ').length >= 5, 'the route has the sampled positions: ' + points.slice(0, 120));
   await shots('record');
@@ -108,8 +115,8 @@ let failed = async () => {};
   await main.locator('.rr-path polyline').waitFor({timeout: 30000});
   must(await page.evaluate(() => location.hash) === '#record', 'a reload stays on the record');
   await main.locator('.tw-back a').click();
-  await page.waitForFunction(() => location.hash === '#simulation');
-  await main.locator('[data-rb-sim] tr.rb-row').first().waitFor();
+  await page.waitForFunction(() => location.hash === '#deployment');
+  await main.locator('tr.rb-row').first().waitFor();
 
   // 4 every request is on 部署与运行; 验证与测试 keeps its actions
   await open('deployment');
