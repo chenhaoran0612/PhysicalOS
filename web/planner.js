@@ -25,7 +25,7 @@ function planEdit(){
  (missing.length?notice('还需要准备：'+missing.map(f=>h(f.label)).join('、')+'。先添加资产，再返回这里选择。',true)+`<div class="button-row">${[...new Set(missing.map(f=>f.asset_kind))].map(k=>button('准备'+planAssets[k][0],'go-'+planAssets[k][1],'secondary small')).join('')}</div><div class="spacer"></div>`:'')+fields+
  (advanced.length?`<details class="page-purpose"><summary>更多参数（已有默认设置）</summary>${advanced.map(planField).join('')}</details>`:'')+
  field('最长运行时间（分钟）',`<input name="max_minutes" type="number" min="1" max="43200" value="${planDraft.max_minutes||60}" required>`)+
- (provider.source==='platform'?field('用量上限（'+h(planUnit(provider.unit))+'）',`<input name="max_units" type="number" min="1" max="1000000" value="${planDraft.max_units||1}" required>`,h(provider.credits_per_unit)+' 点 / '+h(planUnit(provider.unit))+'；下一步查看总预留额度。'):notice('使用自有服务，费用和资源限制由该服务提供方管理。'))+
+ (provider.source==='platform'?field('用量上限（'+h(planUnit(provider.unit))+'）',`<input name="max_units" type="number" min="1" max="1000000" value="${planDraft.max_units||1}" required>`,h(provider.credits_per_unit)+' 点 / '+h(planUnit(provider.unit))+'；下一步查看总预留额度。'):'')+
  `<p class="inline-note">预期得到：${h((recipe.outputs||[]).join('、')||'由服务返回执行结果')}。这是服务声明的产物，不代表任务已经完成。</p>${button('重新选择服务','plan-choose','secondary small',provider.kind)}`,'plan-preview','下一步：确认内容与预算');
  if(missing.length)$('#dialog [type=submit]').disabled=true;
 }
@@ -63,7 +63,7 @@ async function planSubmit(kind,p,f){
   planPreview=await api('jobs/preview',payload);planDraft.payload={...payload,preview_digest:planPreview.preview_digest};planLocked=false;
   const c=planPreview.cost;
   return form('确认'+planKinds[provider.kind]+'任务','3 / 3 · 确认后保存任务并发送到所选执行服务。',`<div class="plan-review"><h3>${h(planPreview.name)}</h3><p>${h(provider.name)} · ${h(recipe.name)} ${h(recipe.version)}</p>${planPreview.input_summary.map(x=>`<div class="check-row"><b>${h(x.label)}</b><span>${h(x.value)}</span></div>`).join('')}<div class="check-row"><b>最长运行</b><span>${planPreview.max_minutes} 分钟</span></div></div>`+
-  (c?notice(`最多预留 <b>${c.reserved_credits} 点</b>（${c.max_units} ${h(planUnit(c.unit))} × ${c.price} 点）。按执行服务的实际用量结算；未提交的草稿取消后释放预留。`):notice('平台不为自有服务扣减额度；该服务可能单独收费。'))+
+  (c?notice(`最多预留 <b>${c.reserved_credits} 点</b>（${c.max_units} ${h(planUnit(c.unit))} × ${c.price} 点）。按执行服务的实际用量结算；未提交的草稿取消后释放预留。`):'')+
   `<details class="page-purpose"><summary>查看发送给服务的配置</summary>${json(planPreview.config)}</details>`+button('返回修改','plan-return','secondary small'),'plan-start','确认并开始'+planKinds[provider.kind]);
  }
  if(kind==='plan-start'){

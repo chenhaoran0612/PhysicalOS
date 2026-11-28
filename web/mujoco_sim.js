@@ -70,7 +70,7 @@ function mjGenerateForm(appId) {
   return `<form class="mj-form" data-mj-form="generate" data-id="${h(appId)}"><div class="form-error" role="alert"></div>` +
     field('补充说明（可选）', '<textarea name="note" maxlength="2000" placeholder="例如：货架靠北墙，门口在西侧，地上有一个要推到墙边的纸箱"></textarea>',
       '工程助手会读这个应用的步骤、任务说明和这个品牌型号已确认的资料。') +
-    '<label class="mj-consent"><input type="checkbox" name="data_authorized" required> 同意把这个应用的步骤、任务说明和这个品牌型号已确认的资料交给工程助手和所选模型，用来生成仿真环境</label>' +
+    '<label class="mj-consent"><input type="checkbox" name="data_authorized" required checked> 同意把这个应用的步骤、任务说明和这个品牌型号已确认的资料交给工程助手和所选模型，用来生成仿真环境</label>' +
     `<div class="button-row">${mjButton('取消', 'form-close', 'secondary small', appId)}<button type="submit" class="button small">开始生成</button></div></form>`;
 }
 
@@ -102,7 +102,7 @@ function mjDraw(force = false) {
   mjShown = html;
   el.innerHTML = html;
   if (note !== undefined && el.querySelector('textarea[name=note]')) el.querySelector('textarea[name=note]').value = note;
-  if (agreed && el.querySelector('input[name=data_authorized]')) el.querySelector('input[name=data_authorized]').checked = true;
+  if (agreed !== undefined && el.querySelector('input[name=data_authorized]')) el.querySelector('input[name=data_authorized]').checked = agreed;   // issue #89: ticked from the start, so an unticked box is kept too
 }
 
 async function mjLoad(appId) {

@@ -1,0 +1,131 @@
+/* Issue #89: one frame for every box that tells or asks a person something.
+ *
+ *   .notice                       a warning, a result, or a next step with its button
+ *   .hardware-confirm             a box to tick before something runs
+ *   .tsim-consent, .mj-consent    the same, on the simulation pages
+ *
+ * Same padding, corner, text size and line height everywhere; the sign or the tick box sits on the
+ * first line of the words. A tick box is green once ticked and amber while it waits for a person,
+ * the colours 「默认允许执行」 already used (web/repair_policy.css). Loaded after the page
+ * stylesheets, so the sizes here are the ones drawn; margins set by a page for its own layout stay.
+ */
+:root {
+  --box-pad: 11px 14px;
+  --box-gap: 10px;
+  --box-radius: 8px;
+  --box-text: 12px;
+  --box-leading: 1.7;
+  --box-stack: 8px;
+  --box-button-line: 34px;
+
+  --box-info-bg: #f3f7ef;
+  --box-info-line: #dfe8d6;
+  --box-info-ink: #56684c;
+  --box-info-strong: #36503a;
+
+  --box-warn-bg: #fcf8ed;
+  --box-warn-line: #ecdfbd;
+  --box-warn-ink: #84703f;
+  --box-warn-strong: #6b5626;
+
+  --box-ok-bg: #f4f9ef;
+  --box-ok-line: #d5e6c8;
+  --box-ok-ink: #56704c;
+
+  --box-stop-bg: #fdf1ee;
+  --box-stop-ink: #8c3d36;
+  --box-focus: #8bbfa0;
+}
+
+/* ---------------------------------------------------------------- the frame */
+.notice,
+.hardware-confirm,
+.tsim-consent,
+.mj-consent {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--box-gap);
+  align-items: start;
+  padding: var(--box-pad);
+  border: 1px solid var(--box-info-line);
+  border-radius: var(--box-radius);
+  background: var(--box-info-bg);
+  color: var(--box-info-ink);
+  font-size: var(--box-text);
+  line-height: var(--box-leading);
+  overflow-wrap: anywhere;
+}
+
+/* ---------------------------------------------------------------- notice */
+.notice > span:first-child {
+  display: grid;
+  place-items: center;
+  /* one line of the words high, so the sign sits on the first line */
+  height: calc(var(--box-text) * var(--box-leading));
+  line-height: 1;
+}
+.notice b { font-weight: 600; color: var(--box-info-strong); }
+.notice.warn {
+  border-color: var(--box-warn-line);
+  background: var(--box-warn-bg);
+  color: var(--box-warn-ink);
+}
+.notice.warn b { color: var(--box-warn-strong); }
+/* a button after the words keeps to their line; a row of buttons gets its own line under them */
+.notice > div > .button,
+.notice > div > .text-link { margin-left: 6px; vertical-align: middle; }
+/* with a button on the words' line that line is as tall as the button: the sign moves to its middle */
+.notice:has(> div > .button) > span:first-child { height: var(--box-button-line); }
+.notice .button-row { margin-top: 8px; gap: 8px; }
+
+/* ---------------------------------------------------------------- tick boxes */
+.hardware-confirm,
+.tsim-consent,
+.mj-consent {
+  border-color: var(--box-warn-line);
+  background: var(--box-warn-bg);
+  color: var(--box-warn-ink);
+  cursor: pointer;
+}
+.hardware-confirm input[type=checkbox],
+.tsim-consent input[type=checkbox],
+.mj-consent input[type=checkbox] {
+  width: 15px;
+  height: 15px;
+  min-height: 0;
+  margin: calc((var(--box-text) * var(--box-leading) - 15px) / 2) 0 0;
+  flex: 0 0 auto;
+  accent-color: var(--green);
+  cursor: pointer;
+}
+.hardware-confirm:has(input:checked),
+.tsim-consent:has(input:checked),
+.mj-consent:has(input:checked) {
+  border-color: var(--box-ok-line);
+  background: var(--box-ok-bg);
+  color: var(--box-ok-ink);
+}
+.hardware-confirm:has(input:disabled) { cursor: default; opacity: .7; }
+.hardware-confirm:has(input:focus-visible),
+.tsim-consent:has(input:focus-visible),
+.mj-consent:has(input:focus-visible) { outline: 3px solid var(--box-focus); outline-offset: 2px; }
+.hardware-confirm.needs-confirm {
+  border-color: var(--red);
+  background: var(--box-stop-bg);
+  color: var(--box-stop-ink);
+}
+
+/* ---------------------------------------------------------------- one after another */
+.notice + .hardware-confirm,
+.hardware-confirm + .hardware-confirm,
+.notice + .notice { margin-top: var(--box-stack); }
+/* a warning and the boxes it belongs to read as one group */
+.notice:has(+ .hardware-confirm) { margin-bottom: 0; }
+.dialog-body > .hardware-confirm:last-child,
+.dialog-body > .notice:last-child { margin-bottom: 0; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .hardware-confirm,
+  .tsim-consent,
+  .mj-consent { transition: background-color .15s, border-color .15s, color .15s; }
+}

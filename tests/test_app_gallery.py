@@ -52,7 +52,8 @@ class PageTests(unittest.TestCase):
         # web/app_gallery.js finds the robot field of the two forms by its markup; a change there must show up here.
         self.assertIn("picker('robots','robot_id','目标机器人')", (ROOT / 'web' / 'delivery.js').read_text(encoding='utf-8'))
         self.assertIn("field('目标机器人',select('robot_id',", (ROOT / 'web' / 'revisions.js').read_text(encoding='utf-8'))
-        self.assertIn('目标选仿真机器人时', (ROOT / 'web' / 'delivery.js').read_text(encoding='utf-8'))
+        # issue #89 took the note under that field out of delivery.js itself; app_gallery.js no longer finds one to drop
+        self.assertNotIn('目标选仿真机器人时', (ROOT / 'web' / 'delivery.js').read_text(encoding='utf-8'))
 
 
 if __name__ == '__main__':

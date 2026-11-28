@@ -248,7 +248,7 @@ function tsimBuildForm(skill) {
   return '<form class="tsim-form" data-tsim-form><div class="form-error" role="alert"></div>' +
     '<label class="tsim-field"><span>补充说明（可选）</span><textarea name="note" maxlength="2000" rows="3" ' +
     'placeholder="例如：巡逻的三个地点在走廊两侧，中间有一根柱子要绕开"></textarea></label>' +
-    '<label class="tsim-consent"><input type="checkbox" name="data_authorized"> 同意把这个任务的说明、用到这个技能的应用步骤和这个品牌型号已确认的资料交给工程助手和所选模型，用来生成仿真环境</label>' +
+    '<label class="tsim-consent"><input type="checkbox" name="data_authorized" checked> 同意把这个任务的说明、用到这个技能的应用步骤和这个品牌型号已确认的资料交给工程助手和所选模型，用来生成仿真环境</label>' +
     '<div class="button-row"><button type="submit" class="button small">让工程助手构建</button>' +
     '<button type="button" class="button small secondary" data-tsim-empty>先用空场地</button>' +
     (skill.environment ? '<button type="button" class="button small secondary" data-tsim-form-close>取消</button>' : '') + '</div></form>';
@@ -356,7 +356,7 @@ function tsimDraw() {
   if (tsimPart('env', tsimEnvironment(view, skill)) && note !== undefined) {   // a form drawn again keeps what was typed
     const area = tsim.root.querySelector('[data-tsim-form] textarea'), box = tsim.root.querySelector('[data-tsim-form] [name=data_authorized]');
     if (area) area.value = note;
-    if (box && agreed) box.checked = true;
+    if (box && agreed !== undefined) box.checked = agreed;   // issue #89: ticked from the start, so an unticked box is kept too
   }
   const facts = tsimFacts(view, skill);
   tsimPart('skill', skill.environment ? tsimSkillPanel(skill, facts) : '');

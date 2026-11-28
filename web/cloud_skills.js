@@ -228,7 +228,6 @@ function cloudSkillPublishForm(value = '') {
     `<form data-cloudskill-form="publish-preview" novalidate><div class="dialog-body"><div class="form-error" role="alert"></div>` +
     field('技能文件夹的完整路径', `<input name="path" placeholder="/Users/you/skills/patrol" value="${h(value || cloudSkills.lastPath)}" autocomplete="off">`,
       '文件夹里需要有 skill.json。在“访达”中选中文件夹后按 ⌥⌘C 可复制完整路径。') +
-    notice('下一步只读取和检查这个文件夹，不会发布。平台只读取文本文件，不跟随符号链接，不包含 tests/ 和隐藏文件。') +
     `</div><div class="dialog-footer">${button('取消', 'close', 'secondary')}<button class="button" type="submit">读取并检查</button></div></form>`);
 }
 
@@ -318,7 +317,6 @@ async function cloudSkillInstallForm(fixed) {
     `<form data-cloudskill-form="install-preview"><div class="dialog-body"><div class="form-error" role="alert"></div>` +
     field('技能和版本', select('release', options, chosen.id + '|' + (fixed.version || chosen.latest.version))) +
     field('安装到哪台机器人', select('robot_id', robots.map(r => [r.id, r.name]), fixed.robotId || '')) +
-    notice('下一步会从云端下载这个版本，在这台电脑上核对内容，并检查它和这台机器人是否兼容。不会安装，也不会让机器人动作。') +
     `</div><div class="dialog-footer">${button('取消', 'close', 'secondary')}<button class="button" type="submit">下载并检查</button></div></form>`);
 }
 
@@ -335,7 +333,6 @@ function cloudSkillInstallShow(r) {
     `<form data-cloudskill-form="install" data-robot="${h(r.robot.id)}" data-skill="${h(r.skill.id)}" data-version="${h(r.skill.version)}" ` +
     `data-digest="${h(r.package_digest)}" data-request="${h(newRequestId())}" data-project="${h(projectId)}"><div class="dialog-body">` +
     `<div class="form-error" role="alert"></div>${body}` +
-    notice('安装只把技能文件写入机器人的运行时，不会启动技能，也不会让机器人动作。') +
     `</div><div class="dialog-footer">${back}<button class="button" type="submit">确认安装到机器人</button></div></form>`);
 }
 

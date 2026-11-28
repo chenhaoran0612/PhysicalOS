@@ -23,7 +23,7 @@ const BLOCKS = '.notice,.hardware-confirm,.field,.inline-note,.step-editor,detai
 const ALWAYS = ['details.page-purpose', 'details.page-purpose>summary'];
 const JUMP = ['#ssh-jump>.inline-note', '.ssh-hop', '#ssh-jump>p:not(.inline-note)', '#ssh-jump>.hardware-confirm'];
 const OPEN_FOLD = ['details.page-purpose[open]>.field'];
-const EDIT = ['.dialog-body>.notice', '.dialog-body>.hardware-confirm', '.dialog-body>.inline-note'];
+const EDIT = ['.dialog-body>.hardware-confirm', '.dialog-body>.inline-note'];   // issue #89: no notice box about saved passwords any more
 const NAMED = ['#ssh-edit-alias>.notice'];
 const SECOND_HOP = ['.ssh-hop[data-hop="2"]>label.inline-note'];
 let failed = async () => {};

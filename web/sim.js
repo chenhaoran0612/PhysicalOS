@@ -48,9 +48,7 @@ function simAddForm() {
     `<span class="agent-avatar">${icon(k.kind === 'arm' ? 'robots' : 'quadruped')}</span>` +
     `<span><b>${h(k.kind === 'arm' ? '机械臂' : '四足')}</b><small>${h(k.summary)}</small></span></label>`).join('');
   return form('添加仿真机器人', '在这台电脑上启动一台虚拟机器人，用来试用技能和观察运行效果',
-    `<div class="sim-kinds">${choices}</div>` +
-    notice('<b>仿真</b> 仿真机器人运行在本机，不连接任何真实硬件；它的测试结果不能作为现场证据。' +
-      '关闭应用时它会停止，下次打开应用会自动恢复，已安装的技能也会保留。'),
+    `<div class="sim-kinds">${choices}</div>`,
     'sim-add', '添加并启动');
 }
 

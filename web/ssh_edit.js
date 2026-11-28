@@ -129,8 +129,7 @@ function sshEditFill(robot, saved) {
   if (jumps.length) sshSetHops(jumps.map(hop => ({host: hop.host, port: hop.port, username: hop.username, auth: hop.auth})));
   sshEditKeepHint('', saved.auth);        // the jump hosts' hints: sshEditSync, below and whenever the rows change
   const body = form.querySelector('.dialog-body');
-  body.querySelector('.form-error').insertAdjacentHTML('afterend', sshEditRunningNote(robot.id) +
-    notice('密码和私钥不会显示在这里。留空就沿用已保存的；已保存的登录信息只会发给指纹和原来一致的那台机器。'));
+  body.querySelector('.form-error').insertAdjacentHTML('afterend', sshEditRunningNote(robot.id));
   form.elements.host.closest('.field-row').insertAdjacentHTML('afterend', sshEditAliasNote(saved));
   body.insertAdjacentHTML('beforeend', sshEditNotes(robot) +
                           `<input type="hidden" name="edit_robot_id" value="${h(robot.id)}">`);

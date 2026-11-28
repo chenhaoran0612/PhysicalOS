@@ -24,7 +24,7 @@ async function deliveryAction(type,id){
  if(type==='deliver-open')return deliveryOpen(id);
  if(type==='deliver-create'){
   if(!rows('robots').length||!rows('skills').length)return dialog('先准备机器人和工作技能','应用用于安排已实现的设备能力，不会自动生成设备程序。',`<div class="dialog-body">${!rows('robots').length?notice('还没有目标机器人。先连接设备，让平台了解它的能力。')+button('连接机器人','journey-connect'):notice('还没有可执行技能。让工程助手开发接入程序与测试，完成设备端安装后登记技能。')+button('让助手准备','journey-prepare')+button('登记已有技能','skill-add','secondary')}</div>`);
-  form('安排机器人的工作步骤','选择目标机器人，按顺序添加已有技能。保存应用不会执行机器人动作。',field('应用名称',input('name','',project()?.name||''))+field('版本',input('version','','1.0'))+picker('robots','robot_id','目标机器人')+(rows('robots').some(isSimRobot)?notice('<b>仿真</b> 目标选仿真机器人时，这个应用只能做仿真测试，不能发布到设备；要部署，请选择真机。'):'')+`<div id="steps-container"></div>${button('添加工作步骤','step-add','secondary small')}`,'application','保存并查看交付清单');return action('step-add');
+  form('安排机器人的工作步骤','选择目标机器人，按顺序添加已有技能。保存应用不会执行机器人动作。',field('应用名称',input('name','',project()?.name||''))+field('版本',input('version','','1.0'))+picker('robots','robot_id','目标机器人')+`<div id="steps-container"></div>${button('添加工作步骤','step-add','secondary small')}`,'application','保存并查看交付清单');return action('step-add');
  }
  if(type==='deliver-pick')return dialog('选择要继续交付的应用','检查、现场测试、发布与运行会始终对应所选应用版本。',`<div class="dialog-body">${rows('applications').map(a=>{const sim=isSimRobot(find('robots',a.robot_id));return `<div class="contract-line"><b>${h(a.name)} · ${h(a.version)}</b><p>${h(named('robots',a.robot_id))}${sim?' '+simBadge()+' 只能做仿真测试，不能发布到设备':''}</p>${button('查看交付清单','deliver-open','small',a.id)}</div>`;}).join('')||empty('还没有机器人应用','先安排机器人需要完成的工作步骤。',button('创建应用','deliver-create'))}</div>`);
  if(type==='deliver-report'){
@@ -35,7 +35,7 @@ async function deliveryAction(type,id){
  const d=await deliveryRead(id);
  if(type==='deliver-onsite'){
   if(!d.can_test)throw Error('先补齐配置或核对未确认的现场请求');
-  return form('确认现场测试','设备可能实际运动。检查现场条件后，再发送本次测试请求。',deliveryIdentity(d)+notice('将测试这份应用的 '+d.application.steps.length+' 个工作步骤。结果会返回到同一份交付清单。')+hardwareConfirm(),'deliver-onsite','确认并发起现场测试',`data-id="${id}" data-project="${h(projectId)}"`);
+  return form('确认现场测试','设备可能实际运动。检查现场条件后，再发送本次测试请求。',deliveryIdentity(d)+hardwareConfirm(),'deliver-onsite','确认并发起现场测试',`data-id="${id}" data-project="${h(projectId)}"`);
  }
  if(type==='deliver-publish'){
   if(!d.can_publish)throw Error('当前版本尚未具备发布条件，请查看交付清单');

@@ -96,8 +96,8 @@ function invFixSection(robotId,st){
  const models=rows('agent_models').length?picker('agent_models','model_id','使用的模型'):notice('还没有可用的工程模型。 '+button('配置模型','engine-models','secondary small'),true);
  return `<section class="inv-fix" aria-labelledby="inv-fix-title">${head}${intro}<form data-form="engine-inv-fix" data-id="${h(robotId)}"><div class="form-error" role="alert"></div>${invIssues(scan)}
  <div class="inv-composer"><label class="field">想让助手修什么<textarea name="message" rows="3" maxlength="4000" placeholder="例如：相机驱动没有加载，帮我装好；机器人连不上外网，帮我看看网络。"></textarea><small>可以只勾选上面的问题，也可以只描述；之后在对话里继续补充。</small></label>${models}
- <label class="hardware-confirm"><input type="checkbox" name="data_authorized" required><span>授权读取本体信息并交给所选模型分析。</span></label>
- <label class="hardware-confirm"><input type="checkbox" name="modify_authorized" required><span>允许助手修改设备（驱动、网络、设备权限）。每条命令和它的结果都留在对话记录里。</span></label>
+ <label class="hardware-confirm"><input type="checkbox" name="data_authorized" required checked><span>授权读取本体信息并交给所选模型分析。</span></label>
+ <label class="hardware-confirm"><input type="checkbox" name="modify_authorized" required checked><span>允许助手修改设备（驱动、网络、设备权限）。每条命令和它的结果都留在对话记录里。</span></label>
  ${rpStartChoice()}
  ${blocked?`<p class="inline-note">${blocked}</p>`:''}<div class="button-row"><button class="button" type="submit" ${blocked||!rows('agent_models').length?'disabled':''}>开始对话修复</button></div></div></form>${history}</section>`;
 }
@@ -114,7 +114,6 @@ function invRerunForm(robotId){
  if(!rows('agent_models').length){enginePendingDiscoveryRobot=robotId;return invBaseAction('engine-models','needed');}
  form('重新调研 · '+h(robot.name),'从只读硬件扫描开始，完整走一遍调研，生成新的档案版本。',
   invStepper('not_started')+invFlow(true)+picker('agent_models','model_id','选择工程模型')+field('目标与要求',textarea('objective','',INV_RERUN_OBJECTIVE))+
-  notice('本次调研不会读取旧档案的结论，以重新读取的证据为准；旧档案保留为历史版本，可以在报告里对比。')+
   engineConsent('授权读取本体信息、在专属工作目录分析资料，并调用所选模型。额外 SSH 命令和新目录将单独显示供我确认。'),'engine-inv-rerun','开始重新调研',`data-id="${h(robotId)}"`);
 }
 

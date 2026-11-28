@@ -81,7 +81,11 @@ let failed = async () => {};
   if (await form.locator('input[type=number]').count()) throw Error('Repair form still has a number field');
   for (const t of REMOVED_LABELS) if (await form.getByText(t).count()) throw Error('Repair form still shows: ' + t);
   if (!(await form.locator('[name=model_id] option:checked').innerText()).includes(MODEL)) throw Error('TokenFans default model not pre-selected');
-  // Both consents are still required before the form can be sent.
+  // Both consents are still required before the form can be sent. Issue #89 ticks them when the form opens.
+  for (const name of ['data_authorized', 'modify_authorized']) {
+    if (!(await form.locator(`[name=${name}]`).isChecked())) throw Error('Repair form opens without the tick: ' + name);
+    await form.locator(`[name=${name}]`).uncheck();
+  }
   if (await form.evaluate(f => f.checkValidity())) throw Error('Repair form can be sent without the consents');
   await form.locator('[name=data_authorized]').check();
   if (await form.evaluate(f => f.checkValidity())) throw Error('Repair form can be sent without allowing device changes');

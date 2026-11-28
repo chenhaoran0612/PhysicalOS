@@ -150,7 +150,7 @@ function rmAssignForm(robot) {
   const mine = (state.applications || []).filter(a => rmProduct(a) && rmSame(rmProduct(a), product)).length;
   const notes = product
     ? notice(`这台机器人现在是「${h(rmLabel(product))}」。改成另一个品牌型号以后，属于「${h(rmLabel(product))}」的 ${mine} 个应用不能再用在它上面。`, true)
-    : notice('这台设备没有上报品牌和型号。填写以后，为它建的应用和技能就属于这个品牌型号，同品牌型号的其他机器人也能使用。');
+    : '';
   return ['品牌型号', h(robot.name), notes + rmInputs(product, true) +
     '<p class="inline-note">之后做连接检查时，设备如果自己上报了品牌和型号，会以设备上报的为准。</p>', RM_FORM, '保存', `data-id="${h(robot.id)}"`];
 }

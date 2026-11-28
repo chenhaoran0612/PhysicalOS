@@ -158,6 +158,8 @@ const PRODUCT = 'Acme Robotics Go-7';
     await sim.locator('[data-mj-action="form-open"]').click();
     const form = sim.locator('form[data-mj-form="generate"]');
     await form.locator('[name=note]').fill('墙在东边');
+    must(await form.locator('[name=data_authorized]').isChecked(), 'The consent is not ticked when the form opens (issue #89)');
+    await form.locator('[name=data_authorized]').uncheck();
     await form.locator('[type=submit]').click();
     must(await form.locator('[name=data_authorized]').evaluate(el => !el.validity.valid), 'The assistant could be started without consent');
     await form.locator('[name=data_authorized]').check();
