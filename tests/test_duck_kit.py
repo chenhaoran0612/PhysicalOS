@@ -191,18 +191,24 @@ class Training(unittest.TestCase):
                        'events': [{'round_number': 9, 'iteration': 8, 'successes': 7, 'episodes': 10, 'report_mtime': 30.0, 'report_url': '/files/x'},
                                   {'round_number': 6, 'iteration': 4, 'successes': 10, 'episodes': 10, 'report_mtime': 20.0},
                                   {'round_number': 5, 'iteration': 8, 'successes': None, 'episodes': 10}, 'junk']}],
-            'archived_tasks': [{'id': 'drunk', 'title': '旧版', 'active': False, 'events': []}],
+            'archived_tasks': [{'id': 'hop', 'title': '旧版', 'active': False, 'events': []}],
             'source': {'last_update': 90.0, 'sync': {'state': 'error', 'last_success': 80.0, 'error': 'ssh: secret host'}}}
 
     def test_the_page_gets_best_latest_and_the_series_in_time_order_and_nothing_else(self):
         out = duck_kit.trim_training(self.DATA)
-        water, drunk = out['tasks']
+        water, old = out['tasks']
         self.assertEqual(water['best'], {'round': 6, 'update': 4, 'successes': 10, 'episodes': 10, 'steps': 8192, 'device': 'GPU'})
         self.assertEqual(water['latest']['device'], 'CPU')
         self.assertEqual(water['series'], [[6, 4, 10, 10, 20.0], [9, 8, 7, 10, 30.0]])
-        self.assertEqual((water['evaluations'], drunk['active'], drunk['best'], out['rounds'], out['sync_state']), (2, False, None, 3, 'error'))
+        self.assertEqual((water['evaluations'], old['active'], old['best'], out['rounds'], out['sync_state']), (2, False, None, 3, 'error'))
         self.assertNotIn('secret', json.dumps(out))
         self.assertNotIn('/files/', json.dumps(out))
+
+    def test_the_progress_of_a_show_that_was_removed_is_left_out(self):
+        # Issue #81: the old short 醉鸭不倒 is gone; the training project still reports it among its archived tasks
+        gone = {'id': 'drunk', 'title': '醉鸭不倒（历史原版）', 'active': False, 'events': []}
+        out = duck_kit.trim_training({**self.DATA, 'tasks': [*self.DATA['tasks'], gone], 'archived_tasks': [gone]})
+        self.assertEqual([t['id'] for t in out['tasks']], ['water'])
 
     def test_figures_that_are_not_whole_numbers_are_left_out_not_passed_on(self):
         data = {'tasks': [{'id': 't', 'best': {'round_number': 1, 'iteration': 2, 'successes': 1, 'episodes': '<img src=x>'},
@@ -238,7 +244,10 @@ class Listed(unittest.TestCase):
         self.assertEqual(len(ids), len(set(ids)))
         # Issue #79: the delivery of 2026-11-27 has all six models; the short drunk show is no longer delivered
         self.assertEqual([s['id'] for s in duck_kit.PACKAGED], ['bow_roll', 'drunk_circle', 'water', 'floor_spin', 'penalty', 'recharge'])
-        self.assertEqual([s['id'] for s in duck_kit.SHOWS if s['status'] == duck_kit.ARCHIVED], ['drunk'])
+        # Issue #81: the old short 醉鸭不倒, archived in issue #79, was removed with what was kept about it
+        self.assertEqual(([s['id'] for s in duck_kit.SHOWS if s['status'] == duck_kit.ARCHIVED], duck_kit.REMOVED), ([], ('drunk',)))
+        self.assertFalse(set(duck_kit.REMOVED) & set(ids))
+        self.assertNotIn('旧版短节目', json.dumps([s['title'] for s in duck_kit.SHOWS], ensure_ascii=False))
         seeds = set()
         for show in duck_kit.SHOWS:
             for version, current in duck_kit.versions(show):
@@ -358,6 +367,12 @@ class Catalog(Case):
         (self.kit / 'training.json').write_text(json.dumps(duck_kit.trim_training(Training.DATA)))
         out = self.app.duck.training()
         self.assertEqual((out['source'], out['tasks'][0]['id']), ('snapshot', 'water'))
+
+    def test_a_kit_built_before_a_show_was_removed_does_not_bring_its_progress_back(self):
+        kept = duck_kit.trim_training(Training.DATA)
+        kept['tasks'].append({**kept['tasks'][0], 'id': 'drunk', 'title': '醉鸭不倒（历史原版）', 'active': False})
+        (self.kit / 'training.json').write_text(json.dumps(kept))
+        self.assertEqual([t['id'] for t in self.app.duck.training()['tasks']], ['water', 'hop'])
 
 
 @unittest.skipUnless(HAVE_MUJOCO, 'needs the mujoco package')

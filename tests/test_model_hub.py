@@ -250,6 +250,36 @@ class Library(Case):
         self.refused('hub_file_unknown', files.path, stale['id'])
         self.assertFalse(left.exists())
 
+    def test_what_was_kept_about_a_removed_show_is_deleted_when_the_workspace_opens(self):
+        # Issue #81: the old short 醉鸭不倒 (duck_kit.REMOVED) is gone, with its rounds, evaluations, versions and binding
+        store, gone, stays = self.app.store, 'hubm-duck-drunk', 'hubm-duck-nod'
+        held = self.upload(b'weights of the removed show')
+        for model in (gone, stays):
+            tail = model[-3:]
+            store.put(model_hub.ROUNDS, {'id': 'hubr-' + tail, 'model_id': model, 'number': 1, 'status': 'rejected', 'version_id': 'v', 'set_id': model_hub.FIXED, 'goal': '站稳'})
+            store.put(model_hub.EVALS, {'id': 'hube-' + tail, 'model_id': model, 'version_id': 'v', 'set_id': model_hub.FIXED, 'status': 'stopped'})
+            store.put(model_hub.LINKS, {'id': model, 'skill_id': 'skill-' + tail})
+        store.put(model_hub.VERSIONS, {'id': 'hubv-unk', 'model_id': gone, 'label': 'v2', 'files': [{'id': held['id']}]})
+        # the skills simulated ducks made of the show: one nothing uses, one an application runs, one of another brand
+        duck = {'vendor': 'Microduck', 'model': 'AD-P102'}
+        store.put('skills', {'id': 'skill-free', 'name': '醉鸭不倒（旧版短节目）', 'entrypoint': 'duck.drunk', 'product': duck})
+        store.put('skills', {'id': 'skill-used', 'name': '醉鸭不倒（旧版短节目）', 'entrypoint': 'duck.drunk', 'product': duck})
+        store.put('skills', {'id': 'skill-else', 'name': '别家的', 'entrypoint': 'duck.drunk', 'product': {'vendor': 'Other', 'model': 'X1'}})
+        store.put('skills', {'id': 'skill-nod', 'name': '点头', 'entrypoint': 'duck.nod', 'product': duck})
+        store.put('applications', {'id': 'app-1', 'name': '表演', 'steps': [{'skill_id': 'skill-used'}]})
+        store.put(model_hub_files.KIND, {**store.get(model_hub_files.KIND, held['id']), 'created_at': '2026-01-01T00:00:00+00:00'})
+        self.app.close()
+        again = Platform(self.tmp.name + '/platform')
+        self.addCleanup(again.close)
+        left = {kind: sorted(r['id'] for r in again.store.list(kind)) for kind in (model_hub.ROUNDS, model_hub.EVALS, model_hub.VERSIONS, model_hub.LINKS)}
+        self.assertEqual(left, {model_hub.ROUNDS: ['hubr-nod'], model_hub.EVALS: ['hube-nod'], model_hub.VERSIONS: [], model_hub.LINKS: [stays]})
+        self.refused('hub_file_unknown', again.model_hub.files.path, held['id'])           # its uploaded file went with it
+        self.assertEqual(sorted(s['id'] for s in again.store.list('skills')), ['skill-else', 'skill-nod', 'skill-used'])
+        self.assertEqual([e['details'] for e in again.store.list('events') if e['action'] == 'hub.removed_show_forgotten'],
+                         [{'shows': ['drunk'], 'records': 5}])
+        self.assertEqual(again.model_hub._forget_removed(), 0)
+        self.assertNotIn(gone, [m['id'] for m in again.model_hub.overview({})['models']])
+
     def test_an_upload_to_a_built_in_model_becomes_its_current_version(self):
         nod = self.model('hubm-duck-nod')
         added = self.hub.add_version({'model_id': nod['id'], 'label': '自己训练的', 'file_ids': [self.upload()['id']]})

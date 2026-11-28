@@ -125,15 +125,13 @@ SHOWS = (
      'sha256': '5fcadd6f17d05398f542300ae10feb58c76e52e6ad6e220c91d034c3601b6688',
      'origin': {'round': 1241, 'update': 3, 'steps': 13824, 'device': 'Mac CPU'},
      'acceptance': {'fixed': [10, 10], 'independent': [10, 10]}, 'independent_from': 3_541_241_000, 'seconds': [24.18, 25.68]},
-    {'id': 'drunk', 'title': '醉鸭不倒（旧版短节目）', 'status': ARCHIVED,
-     'summary': '约 4.5 秒：三次侧倾、补步、站直张望。已被绕场两圈的版本取代。',
-     'note': '训练项目从 2026-11-27 起不再交付这个短节目（新的要求是每段 15–30 秒）；它的模型包不随这个安装带来，也不再是仿真小鸭的技能。',
-     'history': ({'package': 'AD-P102-drunk-round3-u16.zip', 'legacy': True,
-                  'sha256': 'f749db98a877c9d118a77903d35a4f738e0e2790942e3965805397603d580978',
-                  'origin': {'round': 3, 'update': 16, 'steps': 21504, 'device': 'NVIDIA A100'},
-                  'acceptance': {'fixed': [10, 10], 'independent': [10, 10]}, 'independent_from': 1_820_011_900},)},
 )
 BY_ID = {show['id']: show for show in SHOWS}
+# Issue #81: shows that are gone for good (the old 4.5 s 醉鸭不倒, archived by the training project and then
+# removed here on request). Nothing of them is shown: not the model, not the training project's progress for
+# it; what an account kept about the model (rounds, evaluations, uploaded versions) is deleted when its
+# workspace opens (brainos/model_hub.py).
+REMOVED = ('drunk',)
 PACKAGED = tuple(show for show in SHOWS if show.get('package'))
 
 
@@ -279,7 +277,7 @@ def trim_training(data):
         return None
     tasks = []
     for task in [*data['tasks'], *(data.get('archived_tasks') if isinstance(data.get('archived_tasks'), list) else [])]:
-        if not isinstance(task, dict) or not isinstance(task.get('id'), str):
+        if not isinstance(task, dict) or not isinstance(task.get('id'), str) or task['id'] in REMOVED:
             continue
         events = [e for e in (task.get('events') if isinstance(task.get('events'), list) else []) if isinstance(e, dict)]
         series = [[_whole(e.get('round_number')), _whole(e.get('iteration')), e['successes'], e['episodes'],
@@ -775,7 +773,10 @@ class DuckKit:
             data = json.loads(path.read_text(encoding='utf-8'))
         except (OSError, ValueError):
             return None
-        return data if isinstance(data, dict) and isinstance(data.get('tasks'), list) else None
+        if not isinstance(data, dict) or not isinstance(data.get('tasks'), list):
+            return None
+        # a kit built before issue #81 still has the removed show's progress
+        return {**data, 'tasks': [t for t in data['tasks'] if not (isinstance(t, dict) and t.get('id') in REMOVED)]}
 
     def _refresh(self, url):
         live = None

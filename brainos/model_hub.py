@@ -15,6 +15,7 @@ What is kept (all for the account, none for one task):
   accepted or rejected. An accepted candidate is the model's current version.
 * which **skill** a model has become (a skill record of the same brand and model).
 """
+import json
 import re
 import secrets
 import threading
@@ -100,6 +101,7 @@ class ModelHub:
         self.status = lambda p: platform.duck.status(p)
         self.halt = lambda p: platform.duck.stop(p)
         self.poll_s = 0.2
+        self._forget_removed()
         self.files.sweep(self._claimed())
         from .model_hub_history import History
         self.history = History(self)                # issue #76: a round's candidate chosen from the model's history
@@ -110,6 +112,39 @@ class ModelHub:
         return now()
 
     # ------------------------------------------------------------ what came with the app
+    def _forget_removed(self):
+        """Issue #81: delete what this account kept about the models of shows that are gone
+        (``duck_kit.REMOVED``): rounds, evaluations, versions (their files go once nothing holds them) and
+        the skill binding; also the skill a simulated duck made of such a show, unless something still uses
+        it (an application, a task's simulation, a release): that one is kept. Returns how many records went."""
+        gone = {DUCK_MODEL + show for show in duck_kit.REMOVED}
+        count = 0
+        with self.lock:
+            for kind in (ROUNDS, EVALS, VERSIONS):
+                for record in self.store.list(kind):
+                    if record.get('model_id') in gone:
+                        self.store.delete(kind, record['id'])
+                        count += 1
+            for link in self.store.list(LINKS):
+                if link.get('id') in gone:
+                    self.store.delete(LINKS, link['id'])
+                    count += 1
+            names = {'duck.' + show for show in duck_kit.REMOVED}
+            product = (duck_kit.VENDOR.lower(), duck_kit.MODEL.lower())
+            made = [s for s in self.store.list('skills') if s.get('entrypoint') in names and isinstance(s.get('product'), dict)
+                    and (str(s['product'].get('vendor', '')).lower(), str(s['product'].get('model', '')).lower()) == product]
+            if made:
+                # Whatever names the skill's id, in any kind of record but the log, still uses it.
+                others = [json.dumps(r, ensure_ascii=False) for kind in self.store.kinds() if kind != 'events'
+                          for r in self.store.list(kind) if kind != 'skills' or r.get('id') not in {s['id'] for s in made}]
+                for skill in made:
+                    if not any(f'"{skill["id"]}"' in text for text in others):
+                        self.store.delete('skills', skill['id'])
+                        count += 1
+        if count:
+            self.platform.audit('hub.removed_show_forgotten', {'shows': list(duck_kit.REMOVED), 'records': count})
+        return count
+
     def runnable_show(self, show):
         """Whether this installation has the package of a duck's skill model."""
         found = duck_kit.BY_ID.get(show)

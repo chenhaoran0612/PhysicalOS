@@ -18,7 +18,7 @@ const sandbox = {h, button, badge, empty, table, icon: k => `<svg data-icon="${k
 vm.createContext(sandbox);
 const hub = vm.runInContext(readFileSync('web/page_titles.js', 'utf8') + '\n' + readFileSync('web/model_hub.js', 'utf8') +
   '\n;({hubValue, hubTarget, hubTargets, hubHeadline, hubLegacyCategory, hubLibraryFacts, hubDucks, hubRunnable, hubRunning, hubCard, hubLibraryPage,' +
-  ' hubModelPage, hubRuns, hubLive, hubEvalDetail, hubTrainCard, hubTrainingPage, hubImprovePage, hubDataPage, hubSetDetail, HUB_STEPS})', sandbox);
+  ' hubModelPage, hubRuns, hubLive, hubEvalDetail, hubTrainCard, hubTrainingPage, hubImprovePage, hubDataPage, hubSetDetail, hubFigure, HUB_STEPS})', sandbox);
 
 let checks = 0;
 const ok = (condition, what) => { assert.ok(condition, what); checks += 1; };
@@ -91,7 +91,7 @@ same([count(library, 'class="mh-card"'), count(library, 'class="mh-card legacy"'
 ok(library.includes('走廊&lt;导航&gt;') && !library.includes('走廊<导航>'), 'a name is text');
 ok(library.includes('&lt;b&gt;排序&lt;/b&gt;') && !library.includes('<b>排序</b>'), "a task's model's purpose is text");
 ok(library.includes('任务「仓库巡检」') && library.includes('任务已经不在了') && count(library, 'data-old=') === 2, "a task's model keeps its task and its buttons");
-ok(library.includes('<strong>80%</strong>') && library.includes('未达标'), 'a card leads with the main measure and says whether it meets the target');
+ok(library.includes('<strong>80<small>%</small></strong><em class="mh-met bad">未达标</em>'), 'a card leads with the main measure and says whether it meets the target');
 const only = hub.hubLibraryPage(STATE, DATA, 'llm', actions);
 same([count(only, '<section class="mh-group"'), count(only, 'class="mh-card"'), only.includes('aria-pressed="true"'), only.includes('查看全部分类')], [1, 1, true, true], 'a category filters the wall');
 ok(hub.hubLibraryPage(STATE, {...DATA, models: []}, 'navigation', actions).includes('这个分类还没有模型'), 'an empty category says so and offers to add');
@@ -147,7 +147,16 @@ const closed = improve(at('accepted', {base_evaluation_id: 'eb', candidate_versi
 ok(closed.includes('开始第 2 轮') && closed.includes('到达成功率 80% → 96%') && closed.includes('已采纳') && !closed.includes('mh-round"'), 'a closed round is history and the next one can begin');
 ok(improve(bare).includes('先把训练好的模型文件传上来') && !improve(bare).includes('hub-round-add'), 'no round without a model file');
 const card = hub.hubTrainCard(DATA, at('candidate', {base_evaluation_id: 'eb', candidate_version_id: 'v2'}, [base]));
-same([count(card, '<i class="done">'), count(card, '<i class="next">'), card.includes('第 1 轮 · 等候选评测'), card.includes('继续这一轮'), card.includes('<strong>80%</strong>')], [3, 1, true, true, true], 'a card shows the step the round is at');
+same([count(card, '<i class="done">'), count(card, '<i class="next">'), card.includes('第 1 轮 · 等候选评测'), card.includes('继续这一轮'), card.includes('<strong>80<small>%</small></strong>')], [3, 1, true, true, true], 'a card shows the step the round is at');
+// Issue #81: on a card nothing shares a line with the caption of the number, and a round's two numbers are two elements.
+ok(card.includes('<span class="mh-metric-name" title="到达成功率 · 基线">到达成功率 · 基线</span><div class="mh-metric-row"><strong>') && card.includes('<b>4 / 5</b>'), 'the caption has its own line; the card says which of the five steps');
+const moved = hub.hubTrainCard(DATA, at('accepted', {base_evaluation_id: 'eb', candidate_version_id: 'v2', candidate_evaluation_id: 'ec', comparison, goal: '到 <95%>'}, [candidate, base]));
+ok(moved.includes('title="到达成功率 · 起点 → 候选"') && moved.includes('<strong class="mh-from">80<small>%</small></strong><i class="mh-arrow" aria-hidden="true">→</i><span class="mh-sr">到</span><strong>96<small>%</small></strong><em class="mh-met good">变好</em>'),
+  'a round that has both results shows start and candidate as two numbers and says which way it went');
+ok(moved.includes('<span>第 1 轮 · 已采纳</span></p>') && !moved.includes(' / 5</b>') && moved.includes('title="到 &lt;95%&gt;"') && moved.includes('>进入<'), 'a closed round has no step count; its goal is text');
+const flat = hub.hubTrainCard(DATA, at('review', {base_evaluation_id: 'eb', candidate_version_id: 'v2', candidate_evaluation_id: 'ec', comparison: {...comparison, primary: 'same'}}, [candidate, base]));
+ok(flat.includes('<em class="mh-met flat">没有变</em>') && flat.includes('<b>5 / 5</b>'), 'a main measure that did not move says so');
+ok(hub.hubFigure({unit: '秒'}, 4.25) === '4.25<small> 秒</small>' && hub.hubFigure({unit: ''}, 18.3) === '18.3' && hub.hubFigure({unit: '%'}, null) === '—', 'a unit is set smaller; a number without one stands alone');
 const trainingPage = hub.hubTrainingPage(STATE, {...DATA, models: [bare, at('review', {comparison}), at('rejected')]}, '<table id="jobs"></table>', true);
 ok(trainingPage.startsWith('<div class="page-head mh-head"><div><div class="eyebrow">TRAINING &amp; IMPROVEMENT</div><h1>训练与改进</h1></div>'), 'the head of 训练与改进');
 ok(trainingPage.indexOf('继续这一轮') < trainingPage.indexOf('空模型') && trainingPage.includes('data-duck-slot') && trainingPage.includes('<table id="jobs">'), 'models in a round first; the stage and the old jobs are kept');
@@ -158,7 +167,7 @@ ok(!hub.hubTrainingPage(STATE, DATA, '', false).includes('data-duck-slot'), 'no 
 const data = hub.hubDataPage(STATE, DATA);
 ok(data.startsWith('<div class="page-head mh-head"><div><div class="eyebrow">TRAINING &amp; TEST DATA</div><h1>训练与测试数据</h1></div>'), 'the head of 训练与测试数据');
 ok(data.indexOf('id="hub-evaluation"') < data.indexOf('id="hub-training"') && count(data, 'mh-card mh-set"') === 3 && count(data, 'mh-card mh-set legacy"') === 1, 'two libraries; a task\'s data version is in the training library');
-ok(data.includes('到达成功率 ≥ 90%') && data.includes('<strong>10</strong><span>个起姿') && data.includes('tracks.jsonl') && data.includes('任务「仓库巡检」'), 'a set shows its targets, its size and its file');
+ok(data.includes('到达成功率 ≥ 90%') && data.includes('title="起姿">起姿</span><div class="mh-metric-row"><strong>10<small> 个</small></strong>') && data.includes('tracks.jsonl') && data.includes('任务「仓库巡检」'), 'a set shows its targets, its size and its file');
 const posed = hub.hubSetDetail(DATA, DATA.sets[2]);
 ok(count(posed, '<span>') >= 10 && !posed.includes('hub-set-remove'), 'the start poses are listed; a set of the app is not removed');
 ok(hub.hubSetDetail(DATA, {...DATA.sets[1], used: 0}).includes('hub-set-remove') && !hub.hubSetDetail(DATA, DATA.sets[0]).includes('hub-set-remove'), 'only an unused set of one\'s own can be removed');
