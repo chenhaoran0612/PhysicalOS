@@ -105,6 +105,8 @@ const engine = process.env.BRAIN_BROWSER === 'webkit' ? playwright.webkit : play
     must((await root.locator('.tsim-right').innerText()).includes('只为这一个技能布置场地'), 'The build does not say it is for this one skill');
     await runs.waitFor({state: 'attached'});
     must(!(await runs.isVisible()), 'The list of the skill\'s runs shows before it has an environment (issue #74)');
+    must(await form.locator('[name=data_authorized]').isChecked(), 'The consent is not ticked when the form opens (issue #89)');
+    await form.locator('[name=data_authorized]').uncheck();
     await form.locator('[type=submit]').click();                      // the agent needs consent: refused in place
     await eventually(async () => (await form.locator('.form-error').innerText()).includes('同意'), 'Building with the agent without consent is not refused in the form');
     await shot('sim75-03-build-form');
