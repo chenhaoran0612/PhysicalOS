@@ -101,8 +101,7 @@ async function modelComputeAction(type) {
   if (type === 'tkf-login') {
     form('用 TokenFans 账号登录', '登录一次，读取账户的 API Key 与余额',
       field('邮箱', '<input name="email" type="email" autocomplete="username" required>') +
-      field('密码', '<input name="password" type="password" autocomplete="current-password" required>', '密码只用于这一次登录，不会保存；读取 Key 后会立即退出 TokenFans 控制台会话。') +
-      notice('账号登录使用 TokenFans 控制台接口（不在其公开 API 文档中），如果失败请改用“粘贴 API Key”。'), 'tkf-login', '登录并连接');
+      field('密码', '<input name="password" type="password" autocomplete="current-password" required>', '密码只用于这一次登录，不会保存；读取 Key 后会立即退出 TokenFans 控制台会话。'), 'tkf-login', '登录并连接');
     return modelComputeForgetOnClose();
   }
   if (type === 'tkf-refresh') {

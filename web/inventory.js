@@ -37,7 +37,6 @@ function inventoryOpen(robotId,reportId,keep=false){
  <div class="inventory-controls">${field('档案版本',select('inventory-version',options,report.id))}${button(run?'查看正在进行的调查':'补齐未知项 / 继续调查',run?'engine-session':'inventory-continue','small',run?.id||robotId)}</div>
  ${history?notice('正在查看历史档案；不会覆盖当前档案，也不会执行设备操作。 '+button('回到当前档案','inventory-latest','secondary small',robotId)):''}
  <p class="inventory-summary">${h(report.summary)}</p><div class="inventory-metrics"><div><b>${report.components.length}</b><span>有依据的发现</span></div><div><b>${evidenceCount}</b><span>引用证据</span></div><div><b>${unknowns.length}</b><span>待确认项</span></div><div><b>${reports.length}</b><span>档案版本</span></div></div>
- ${notice('档案记录调查时可见的信息；“已发现”不等于已验证可用。控制、部署和现场任务需要各自验证。')}
  <details class="inventory-diff"><summary>基础调查覆盖范围</summary>${report.coverage?engineCoverage(report.coverage):'<p class="subtitle">此历史版本未记录基础调查覆盖统计。</p>'}</details>
  <div class="inventory-controls inventory-search">${field('搜索硬件、软件或配置','<input name="inventory-search" type="search" placeholder="例如：相机、ROS、驱动、控制接口" value="'+h(inventoryView.query)+'">')}${field('类别',select('inventory-category',[['','全部类别'],...Object.entries(engineCategories).map(([k,t])=>[k,t+' · '+report.components.filter(c=>c.category===k).length])],inventoryView.category))}</div>
  <div id="inventory-components">${inventoryCards(report)}</div>

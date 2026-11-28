@@ -15,7 +15,7 @@ async function resultAction(type,id){
  if(type==='result-save'){
   resultPlan=await api('jobs/model-preview',{job_id:id,project_id:projectId});
   if(resultPlan.saved_model_id)return resultAction('result-model',resultPlan.saved_model_id);
-  return form('保存训练结果到模型库','保留来源、训练输入和指标，方便后续使用与追溯。',field('模型名称',input('name','',resultPlan.name.slice(0,100)))+field('模型用途',input('task_type','例如：仓库异常识别'))+`<div class="contract-line"><b>检查点地址</b><p class="output-reference">${h(resultPlan.checkpoint)}</p></div>`+notice('保存的是产物地址和训练记录，不会下载权重、启动服务或部署机器人。'),'result-save','保存到模型库',`data-id="${id}" data-proof="${h(resultPlan.preview_digest)}" data-project="${h(projectId)}"`);
+  return form('保存训练结果到模型库','保留来源、训练输入和指标，方便后续使用与追溯。',field('模型名称',input('name','',resultPlan.name.slice(0,100)))+field('模型用途',input('task_type','例如：仓库异常识别'))+`<div class="contract-line"><b>检查点地址</b><p class="output-reference">${h(resultPlan.checkpoint)}</p></div>`,'result-save','保存到模型库',`data-id="${id}" data-proof="${h(resultPlan.preview_digest)}" data-project="${h(projectId)}"`);
  }
  const m=find('models',id);if(!m||m.project_id!==projectId)throw Error('请在模型所属项目中打开');
  if(type==='result-connect'){

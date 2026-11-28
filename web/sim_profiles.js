@@ -111,8 +111,7 @@ function spCanon(product, table) {
 // ---------------------------------------------------------------- the dialog
 function spAddForm() {
   const catalog = spCatalog();
-  form('添加仿真机器人', '选择类型、品牌和型号，在这台电脑上启动一台虚拟机器人', spBody(catalog, spStart(catalog)) +
-    notice('<b>仿真</b> 仿真机器人运行在本机，不连接任何真实硬件；它的测试结果不能作为现场证据。'), 'sim-add', '添加并启动');
+  form('添加仿真机器人', '选择类型、品牌和型号，在这台电脑上启动一台虚拟机器人', spBody(catalog, spStart(catalog)), 'sim-add', '添加并启动');
   spSync($('#dialog form[data-form="sim-add"]'));
 }
 

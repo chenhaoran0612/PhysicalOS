@@ -27,7 +27,7 @@ async function revisionSubmit(kind,p,f){
  if(kind==='revision-preview'){
   revisionDraft={...revisionDraft,name:p.name,version:p.version,robot_id:p.robot_id,steps:[...f.querySelectorAll('.revision-step')].map((s,i)=>{let parameters;try{parameters=skillParamsCollect(s);}catch(x){throw Error('工作步骤 '+(i+1)+'：'+x.message);}return {skill_id:$('[name=skill_id]',s).value,parameters,timeout_s:Number($('[name=timeout_s]',s).value)};})};
   const plan=await api('applications/revision-preview',revisionDraft);revisionDraft.preview_digest=plan.preview_digest;
-  return form('确认应用变更','保存新版本不会修改原应用，也不会向机器人发送请求。',`<div class="revision-comparison">${plan.changes.map(c=>`<section class="contract-line"><b>${h(c.label)}</b>${c.description?`<p>${h(c.description)}</p>`:''}<div class="purpose-grid"><div><small>原版本</small>${revisionValue(c.before)}</div><div><small>新版本</small>${revisionValue(c.after)}</div></div></section>`).join('')}</div>`+notice('新版本从配置检查开始，不能复用旧版本的现场通过报告。')+button('返回修改','revision-back','secondary small'),'revision-save','确认并保存新版本');
+  return form('确认应用变更','保存新版本不会修改原应用，也不会向机器人发送请求。',`<div class="revision-comparison">${plan.changes.map(c=>`<section class="contract-line"><b>${h(c.label)}</b>${c.description?`<p>${h(c.description)}</p>`:''}<div class="purpose-grid"><div><small>原版本</small>${revisionValue(c.before)}</div><div><small>新版本</small>${revisionValue(c.after)}</div></div></section>`).join('')}</div>`+button('返回修改','revision-back','secondary small'),'revision-save','确认并保存新版本');
  }
  if(kind==='revision-save'){
   const a=await api('applications/revise',revisionDraft);await refresh(true);sessionStorage.setItem('journey-app:'+projectId,a.id);render();return deliveryOpen(a.id);

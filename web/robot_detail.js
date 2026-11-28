@@ -78,7 +78,6 @@ function robotDetailRender(d) {
     (typeof bodyTypeDetail === 'function' ? bodyTypeDetail(robot) : `<div><b>形态</b>${h(familyNames[robot.family] || robot.family)}</div>`) +
     `<div><b>连接</b>${status(robot.status)}${robotEstop(robot).latched ? ' ' + badge('急停已锁存', 'bad') : ''}</div>` +
     `<div><b>厂商 / 型号</b>${h(caps.vendor || '—')} / ${h(caps.model || '—')}</div></div>`;
-  const simNote = simulated ? notice('<b>仿真本体</b> ' + h(SIMULATION_NOTE) + '。', true) : '';
   const cloudLink = `<div class="contract-line"><b>需要模型？</b><p>在云平台账户中查看适合这台机器人能力的模型。</p>` +
     `${button('查看云平台可用模型', 'cloud-models-for', 'secondary small', robot.id)}</div>`;
   const advanced = caps.source === 'v2'
@@ -86,7 +85,7 @@ function robotDetailRender(d) {
       `<p class="inline-note">端侧推理运行时：${h((caps.model_runtimes || []).join('、') || '未声明')}</p>${json(caps.safety)}</details>`
     : '';
   $('#dialog-content').querySelector('.dialog-body').innerHTML =
-    meta + simNote +
+    meta +
     // ux05-fix (Q7-03/Q7-05): e-stop, latch guard, "stop not obeyed" and calibration, for real robots too.
     (typeof safetyDetailSection === 'function' && robot.status === 'connected' ? safetyDetailSection(robot.id) : '') +
     // §6.2: the latest conformance summary sits next to the capability table.
@@ -107,9 +106,7 @@ function skillFolderForm(robotId, value = '') {
   form('安装技能包', h(robot.name) + ' · 第 1 步：选择技能文件夹',
     field('技能文件夹的完整路径',
       `<input name="path" placeholder="/Users/you/skills/patrol" value="${h(value || rememberedSkillPath())}" required autocomplete="off">`,
-      '文件夹里需要有 skill.json。在“访达”中选中文件夹后按 ⌥⌘C 可复制完整路径。') +
-    notice('下一步只检查技能包与这台机器人是否兼容，不会安装，也不会让机器人动作。平台只读取文本文件，' +
-      '不跟随符号链接，不包含 tests/ 和隐藏文件。'),
+      '文件夹里需要有 skill.json。在“访达”中选中文件夹后按 ⌥⌘C 可复制完整路径。'),
     'skillpkg-preview', '检查兼容性', `data-robot="${h(robotId)}" data-project="${h(projectId)}"`);
 }
 
@@ -176,8 +173,7 @@ function skillPreviewShow(r, robotId) {
       `<div class="dialog-footer">${button('返回机器人详情', 'detail-robots', 'secondary', robotId)}` +
       `${button(r.example ? '返回技能列表' : '选择其他文件夹', 'skillpkg-back', '', robotId + '|' + (r.example ? '' : r.path))}</div>`);
   }
-  form(title, sub, skillPreviewBody(r) +
-    notice('安装只把技能文件写入机器人的运行时，不会启动技能，也不会让机器人动作。'),
+  form(title, sub, skillPreviewBody(r),
     'skillpkg-install', '确认安装到机器人',
     `data-robot="${h(robotId)}" data-path="${h(r.path)}" data-example="${h(r.example || '')}" data-digest="${h(r.package_digest)}" ` +
     `data-request="${h(newRequestId())}" data-project="${h(projectId)}"`);

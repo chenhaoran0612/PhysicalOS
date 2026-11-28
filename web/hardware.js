@@ -109,9 +109,8 @@ function hardwareRepairForm(robotId){
  const modelField=models.length?picker('agent_models','model_id','使用的模型')+(tokenfans?.connected?`<p class="inline-note hw-model-note">默认使用“云平台账户”中设置的 TokenFans 默认模型${tokenfans.default_model?'（'+h(tokenfans.default_model)+'）':''}。</p>`:''):notice('还没有可用的模型。工程助手的大模型只对接 TokenFans：先在“云平台账户”连接，再回到这里勾选问题开始修复。 '+button('配置模型','engine-models','secondary small','needed'),true);
  form('让助手修复硬件问题',`${issues.length} 个问题 · 内置 Skill hardware-init`,`<div class="hw-repair-issues">${issues.map(i=>`<label class="extension-choice"><input type="checkbox" name="issue_ids" value="${h(i.id)}" checked><span><b>${h(i.title)}</b><small>${h(i.hint||i.detail)}</small></span></label>`).join('')}</div>
  ${modelField}
- ${notice('助手只做软件层面的修复；软件修不了的问题、需要重启才能生效的改动会在报告里写明并标注，等你现场处理。产品会直接拒绝明显危险的命令（重启、刷写固件、格式化磁盘、修改 SSH 或账号、发布运动指令等）。这些规则无法覆盖所有写法，开启“默认允许执行”后它们就是仅有的检查：想逐条核对命令，就取消下面的勾选。')}
  ${engineConsent('授权读取本体信息并交给所选模型分析，费用由对应模型平台计量。')}
- <label class="hardware-confirm"><input type="checkbox" name="modify_authorized" required><span>允许助手修改设备（加载驱动、安装驱动或固件包、调整网络和设备权限）。每条命令的原命令、风险和回退方法都留在会话记录里。</span></label>
+ <label class="hardware-confirm"><input type="checkbox" name="modify_authorized" required checked><span>允许助手修改设备（加载驱动、安装驱动或固件包、调整网络和设备权限）。每条命令的原命令、风险和回退方法都留在会话记录里。</span></label>
  ${rpStartChoice()}`,
  'hardware-repair','开始修复',`data-id="${h(robotId)}" data-scan="${h(scan.id)}"`);
  if(!models.length)$('#dialog [type=submit]').disabled=true;
@@ -124,7 +123,7 @@ async function hardwareAction(type,id){
  if(type==='hardware-filter'){if(!hardwareView)return;hardwareView.category=id||'';const scan=hwLatest(hardwareView.robotId);if(scan&&$('#hw-table'))$('#hw-table').innerHTML=hwTable(scan);return;}
  if(type==='hardware-repair')return hardwareRepairForm(id);
  if(type==='hardware-raw'){const scan=await api('engineering/hardware/detail',{project_id:projectId,scan_id:id});return dialog('原始扫描输出',date(scan.created_at)+' · 退出码 '+h(scan.raw?.exit_code??'—'),`<div class="dialog-body hardware-init"><div class="button-row">${button('← 返回硬件清单','hardware-open','secondary small',scan.robot_id)}</div>${scan.raw?.truncated||scan.raw?.timed_out?notice('扫描输出被截断或超时，结果可能不完整。',true):''}<h3>采集内容</h3><pre class="json-view hw-raw">${h(scan.raw?.stdout||'（没有输出）')}</pre>${scan.raw?.stderr?'<h3>错误输出</h3><pre class="json-view">'+h(scan.raw.stderr)+'</pre>':''}</div>`);}
- if(type==='hardware-skill'){const skill=await api('engineering/hardware/skill',{project_id:projectId});return dialog('内置 Skill · '+h(skill.name),'v'+h(skill.version)+' · 摘要 '+h(skill.digest.slice(0,12)),`<div class="dialog-body hardware-init">${notice('硬件修复会话会固定加载这个 Skill。它随应用版本发布，项目中不可修改。')}${Object.entries(skill.files).map(([name,text])=>`<details class="hw-report" ${name==='SKILL.md'?'open':''}><summary>${h(name)}</summary><pre class="json-view hw-raw">${h(text)}</pre></details>`).join('')}</div>`);}
+ if(type==='hardware-skill'){const skill=await api('engineering/hardware/skill',{project_id:projectId});return dialog('内置 Skill · '+h(skill.name),'v'+h(skill.version)+' · 摘要 '+h(skill.digest.slice(0,12)),`<div class="dialog-body hardware-init">${Object.entries(skill.files).map(([name,text])=>`<details class="hw-report" ${name==='SKILL.md'?'open':''}><summary>${h(name)}</summary><pre class="json-view hw-raw">${h(text)}</pre></details>`).join('')}</div>`);}
 }
 async function hardwareSubmit(kind,p,f){
  if(kind!=='hardware-repair')return;
