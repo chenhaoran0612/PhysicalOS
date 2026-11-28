@@ -49,6 +49,15 @@ class Pure(unittest.TestCase):
             'tokens': 82192, 'input': 80840, 'cached': 3200, 'output': 1352, 'reasoning': 40, 'sessions': 3,
             'models': [{'model': 'model-b', 'sessions': 1, 'tokens': 50000}, {'model': 'model-a', 'sessions': 2, 'tokens': 32192}]})
 
+    def test_a_continued_session_counts_its_earlier_runs_too(self):
+        earlier = {'totalTokens': 1000, 'inputTokens': 900, 'cachedInputTokens': 100, 'outputTokens': 100, 'reasoningOutputTokens': 10}
+        stats = self.build(sessions=[session('a', usage=USAGE, usage_earlier=earlier), session('b', usage={}, usage_earlier=earlier),
+                                     session('c', usage={'totalTokens': 5}, usage_earlier='a lot'), session('d', usage_earlier={'totalTokens': -3})])
+        self.assertEqual(stats['inference'], {'tokens': 33197, 'input': 32740, 'cached': 3400, 'output': 452, 'reasoning': 60, 'sessions': 3,
+                                              'models': [{'model': 'model-a', 'sessions': 3, 'tokens': 33197}]})
+        self.assertEqual({r['id']: r['tokens'] for r in stats['records']},
+                         {'agent-session-a': 32192, 'agent-session-b': 1000, 'agent-session-c': 5, 'agent-session-d': 0})
+
     def test_usage_that_is_not_a_count_is_not_added(self):
         stats = self.build(sessions=[session('a', usage={'totalTokens': '12', 'inputTokens': True, 'outputTokens': -5}),
                                      session('b', usage=None), session('c', usage='many')])
@@ -176,12 +185,12 @@ class FromTheStore(unittest.TestCase):
 
     def test_a_session_is_read_without_its_events(self):
         events = [{'id': f'event-{i}', 'kind': 'log', 'message': '很长的一行 ' * 400} for i in range(200)]
-        self.app.store.put('agent_sessions', session('a', usage=USAGE, events=events, objective='提示词', name='带"引号"和\n换行的名字'))
+        self.app.store.put('agent_sessions', session('a', usage=USAGE, usage_earlier={'totalTokens': 7}, events=events, objective='提示词', name='带"引号"和\n换行的名字'))
         self.app.store.put('agent_sessions', session('b', created_at='2026-11-28T03:00:00+00:00'))
         read = self.app.compute_stats._sessions()
         self.assertEqual([set(s) for s in read], [set(compute_stats.SESSION_FIELDS)] * 2)
-        self.assertEqual({s['id']: (s['usage'], s['name']) for s in read},
-                         {'agent-session-a': (USAGE, '带"引号"和\n换行的名字'), 'agent-session-b': ({}, '会话 b')})
+        self.assertEqual({s['id']: (s['usage'], s['usage_earlier'], s['name']) for s in read},
+                         {'agent-session-a': (USAGE, {'totalTokens': 7}, '带"引号"和\n换行的名字'), 'agent-session-b': ({}, None, '会话 b')})
         real = self.app.store.db
 
         def without_json(sql, *args):

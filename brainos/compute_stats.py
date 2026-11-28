@@ -31,7 +31,7 @@ USAGE = (('tokens', 'totalTokens'), ('input', 'inputTokens'), ('cached', 'cached
 TEXT_MAX = 200
 # What a row or a figure needs of a session. A session also keeps its events (up to 200, long ones) and its
 # prompt: they are not read, so asking every few seconds does not parse them.
-SESSION_FIELDS = ('id', 'project_id', 'mode', 'model', 'name', 'status', 'usage', 'created_at')
+SESSION_FIELDS = ('id', 'project_id', 'mode', 'model', 'name', 'status', 'usage', 'usage_earlier', 'created_at')
 
 
 def _count(value):
@@ -73,9 +73,12 @@ def _when(record):
 
 
 def _usage(session):
-    usage = session.get('usage')
-    usage = usage if isinstance(usage, dict) else {}
-    return {name: _count(usage.get(key)) for name, key in USAGE}
+    """What a session used: its current run (``usage``) and, once it was continued, its earlier runs.
+
+    Continuing a session starts its ``usage`` again from nothing (brainos.engineering). Issue #93 keeps what the
+    earlier runs used in ``usage_earlier`` (the same keys); a session without it has only its current run."""
+    parts = [part for part in (session.get('usage'), session.get('usage_earlier')) if isinstance(part, dict)]
+    return {name: sum(_count(part.get(key)) for part in parts) for name, key in USAGE}
 
 
 def _inference(sessions):
