@@ -52,8 +52,8 @@ python scripts/robot_models.py --private DIR   # 不公开的模型在哪个文�
 
 - **公开的**：用 `git` 从各自的 GitHub 仓库按固定的提交取（稀疏检出，只取用到的目录），缓存在 `.build/robot-model-sources/`。取到的提交号和指定的不一致就不用。
 - **MJCF 模型**（issue #78，WonderDuck）：档案的来源写 `mjcf`（主文件），`robot_models.pack_mjcf` 把主文件、它 include 的文件和文件夹里不是 `.xml` 的文件（网格、许可证）原样打包；文件夹里别的 `.xml`（厂家的场景、变体）不打进去，否则就是第二个模型。应用解包和资料库里的 MJCF 模型一样（`mujoco_model.prepare`，issue #77）。
-- **不公开的**（智身 L2-U、星玑 CS1、幻尔 WonderDuck）：从打包电脑上的一个文件夹读，默认 `~/code/PhysicalOS-private/robot-models/`（可以用 `--private` 或环境变量 `NEUXMIND_PRIVATE_ROBOT_MODELS` 指到别处），里面是 `zsibot-l2u/`（`urdf/`、`meshes/`）和 `xingji-cs1/`（`robot_description.urdf`）。这个文件夹不在任何 git 仓库里。**没有这个文件夹的电脑上打出的安装包没有这两款**，对话框里它们显示为不能添加并写明原因，其余型号照常。
-- 每个包里有 `model.urdf`、`meshes/…`、来源的 `LICENSE.txt`、`SOURCE.json`（来源仓库和提交号、许可、做过哪些改动、每个文件的 SHA-256）。`NOTICE.txt` 汇总每个包的来源和许可，随包一起进安装包。同样的输入打出的包逐字节相同。
+- **不公开的**（智身 L2-U、星玑 CS1、幻尔 WonderDuck）：从打包电脑上的一个文件夹读，默认 `~/code/PhysicalOS-private/robot-models/`（可以用 `--private` 或环境变量 `NEUXMIND_PRIVATE_ROBOT_MODELS` 指到别处），里面是 `zsibot-l2u/`（`urdf/`、`meshes/`）、`xingji-cs1/`（`robot_description.urdf`）和 `hiwonder-wonderduck/`（`robot_groundcontact.xml`、`assets/` 网格和许可证）。这个文件夹不在任何 git 仓库里。**没有这个文件夹的电脑上打出的安装包没有这三款**，对话框里它们显示为不能添加并写明原因，其余型号照常。
+- 每个 URDF 包里有 `model.urdf`、`meshes/…`、来源的 `LICENSE.txt`、`SOURCE.json`（来源仓库和提交号、许可、做过哪些改动、每个文件的 SHA-256）；MJCF 包（WonderDuck）里是原来的文件名加 `SOURCE.json`。`NOTICE.txt` 汇总每个包的来源和许可，随包一起进安装包。同样的输入打出的包逐字节相同。
 - 打包时做的改动：COLLADA 网格转成二进制 STL（仿真只读 STL / OBJ / MSH）；一个 `<visual>` 里重复的 `<material>` 只留第一个（MuJoCo 的 URDF 读取器不接受两个）；去掉 `<gazebo>`、`<transmission>`；`stand_in_shapes` 的型号（只有 CS1）给没有网格文件的连杆画上简单形状。没有声明 `stand_in_shapes` 的型号缺了网格就不打这个包。
 - 只在这个型号自己的目录里找网格（一个仓库的检出由几个型号共用）；是符号链接的文件、指到来源目录之外的文件不读。
 - 这一次打不出来的型号（没有网络又没有取过、不公开的文件夹不在、文件有问题），连它以前打出的包也一并去掉：安装包里不会留着不是这次要的旧包。
