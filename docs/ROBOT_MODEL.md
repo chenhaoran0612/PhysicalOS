@@ -17,7 +17,7 @@
 - 记在机器人上的 `product`：`{vendor, model, source, updated_at}`，`source` 是 `device`（设备上报）或 `manual`（人填的）。
 - 设备上报指能力清单（`/v1/manifest`、`/v2/manifest`）里的 `vendor` 和 `model`。两项都要有；空着或写着 `unknown`、`待确认` 之类的不算上报。
 - 添加机器人：
-  - 按服务地址添加（“连接已在运行的机器人”）：品牌和型号可以留空，这时控制台向填的地址读一次能力清单，设备上报了就用上报的；没上报、连不上或没填地址，就拒绝（`robot_model_required`），要求填写。
+  - 按服务地址添加（issue #91 起从真机表单底部的“改用服务地址连接”进入，原来叫“连接已在运行的机器人”）：品牌和型号可以留空，这时控制台向填的地址读一次能力清单，设备上报了就用上报的；没上报、连不上或没填地址，就拒绝（`robot_model_required`），要求填写。
   - 通过 SSH 添加：只靠 SSH 的设备没有上报的途径，表单里品牌和型号必填。
   - 仿真机器人：启动后自己上报（`neuxmind-sim` / `sim-quadruped` 等）。
 - 之后每次连接检查，设备上报了品牌型号就以上报的为准，会替换人填的（记一条 `robot.model_changed`）。设备上报的不能手工改（`robot_model_from_device`）。

@@ -70,7 +70,7 @@ let failed = async () => {};
   await main.locator('.robot-entry').waitFor();
   await noTask('by signing up');
 
-  // 1 · The three ways to add a robot each open their own form.
+  // 1 · The ways to add a robot each open their own form (issue #91: the third is reached through the form of a real robot).
   await addRobotWay(page, 'engine-ssh');
   await opened('form[data-form="engine-ssh"]', '通过 SSH 调查真机');
   await close();

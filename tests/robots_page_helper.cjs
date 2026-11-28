@@ -3,7 +3,7 @@
 // are behind 「添加机器人」. These helpers do what a person does: open the list, or the dialog, first.
 //
 //   await robotAction(card, 'engine-ssh-edit').click()   a control of the card, wherever it is now
-//   await addRobotWay(page, 'engine-ssh')                 「通过 SSH 调查真机」, on the page or in the dialog
+//   await addRobotWay(page, 'engine-ssh')                 「真机」, on the page or in the dialog
 
 // Opens the 「更多功能」 list of a card (a Playwright locator of the card). Does nothing when it is open.
 async function openRobotMenu(card) {
@@ -35,15 +35,21 @@ function robotAction(card, action) {
   };
 }
 
-// One of the three ways to add a robot ('sim-add' | 'engine-ssh' | 'robot-add'): on the page while
-// there is no robot, behind 「添加机器人」 afterwards.
+// A way to add a robot: on the page while there is no robot, behind 「添加机器人」 afterwards. Since issue
+// #91 there are two, 'sim-add' and 'engine-ssh' (a real robot starts with SSH); 'robot-add', the form of
+// a robot that already runs its service, is one line in the form of a real robot.
 async function addRobotWay(page, action) {
-  const onPage = page.locator(`#main .robot-entry [data-action="${action}"]`), add = page.locator('#main [data-action="engine-robots-add"]');
+  const way = action === 'robot-add' ? 'engine-ssh' : action;
+  const onPage = page.locator(`#main .robot-entry [data-action="${way}"]`), add = page.locator('#main [data-action="engine-robots-add"]');
   await onPage.or(add).first().waitFor();
-  if (await onPage.count()) return onPage.click();
-  await add.click();
-  await page.locator(`#dialog .rp-add [data-action="${action}"]`).click();
+  if (await onPage.count()) await onPage.click();
+  else {
+    await add.click();
+    await page.locator(`#dialog .rp-add [data-action="${way}"]`).click();
+  }
+  if (action === 'robot-add') await page.locator(SERVICE_LINK).click();
 }
+const SERVICE_LINK = '#dialog form[data-form="engine-ssh"] .rp-other-way [data-action="robot-add"]';
 
 // For the scripts written before issue #41, which click a card's control or one of the three ways by
 // its selector: one line after the page is created,
@@ -68,8 +74,21 @@ function throughRobotsPage(page) {
       // and a data-id): where the page has 「添加机器人」, the way is in that button's dialog.
       const way = ADD_WAY.exec(String(this));
       if (way && !/data-id|#dialog|\.card\b/.test(String(this))) {
-        await target.or(add).first().waitFor({state: 'attached', timeout});
-        if (await add.count() && !(await owner.locator('#dialog[open]').count())) {
+        // Issue #91: the form of a running service is reached through the form of a real robot.
+        const first = way[1] === 'robot-add' ? 'engine-ssh' : way[1];
+        const there = way[1] === 'robot-add' ? owner.locator(`#main .robot-entry [data-action="${first}"]`) : target;
+        await target.or(there).or(add).first().waitFor({state: 'attached', timeout});
+        const dialogOpen = await owner.locator('#dialog[open]').count();
+        const waysOpen = await owner.locator('#dialog[open] .rp-add').count();           // 「添加机器人」 is already open
+        if (way[1] === 'robot-add' && !(await target.count()) && (!dialogOpen || waysOpen)) {
+          if (!waysOpen && await there.count()) await proto.clickBeforeRobotsPage.call(there, {timeout});
+          else {
+            if (!waysOpen) await proto.clickBeforeRobotsPage.call(add, {timeout});
+            await proto.clickBeforeRobotsPage.call(owner.locator(`#dialog .rp-add [data-action="${first}"]`), {timeout});
+          }
+          return await proto.clickBeforeRobotsPage.call(owner.locator(SERVICE_LINK), options);
+        }
+        if (way[1] !== 'robot-add' && await add.count() && !dialogOpen) {
           await proto.clickBeforeRobotsPage.call(add, {timeout});
           return await proto.clickBeforeRobotsPage.call(owner.locator(`#dialog .rp-add [data-action="${way[1]}"]`), options);
         }

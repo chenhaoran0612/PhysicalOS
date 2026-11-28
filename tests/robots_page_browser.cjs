@@ -31,6 +31,11 @@ const ROBOT = '巡检机器人';
   const card = name => main.locator('article.card', {hasText: name});
   const menu = name => card(name).locator('details.robot-menu');
   const inSight = name => card(name).locator('button:visible, summary:visible').evaluateAll(els => els.map(el => el.innerText.trim()));
+  // Issue #91: the two ways are tall cards (taller than wide), on one line, of one size, not overlapping.
+  const tallSideBySide = async scope => {
+    const [a, b] = await scope.locator('.rp-way').evaluateAll(els => els.map(el => { const r = el.getBoundingClientRect(); return {x: r.x, y: r.y, w: r.width, h: r.height}; }));
+    return Boolean(a && b) && Math.abs(a.y - b.y) < 1 && b.x >= a.x + a.w && a.h > a.w && b.h > b.w && Math.abs(a.w - b.w) < 1 && Math.abs(a.h - b.h) < 1;
+  };
   const noSidewaysScroll = () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth &&
     document.querySelector('main').scrollWidth <= document.querySelector('main').clientWidth);
   // Issue #64: where the open list of a card is, against the part of the window the page has (not the sidebar, not the top bar).
@@ -54,7 +59,8 @@ const ROBOT = '巡检机器人';
   // 1. No robot yet: the three ways to add one are the page. Nothing else asks for attention.
   await page.goto(cfg.url + '/#robots');
   await main.locator('.robot-entry').waitFor();
-  check(await main.locator('.robot-entry .journey-option').count() === 3, 'An empty page does not show the three ways to add a robot');
+  check(await main.locator('.robot-entry .rp-way').count() === 2, 'An empty page does not show the two ways to add a robot (issue #91)');
+  check(await main.locator('[data-action="robot-add"]').count() === 0, 'The form of a running service is still one of the ways (issue #91)');
   check(await main.locator('.page-head button:visible').count() === 0, 'The empty page repeats the three ways as buttons in its head');
   check(await main.locator('article.card').count() === 0, 'A card is shown without a robot');
   check(await main.locator('details[open]').count() === 0, 'Something is open before anyone opened it');
@@ -66,8 +72,9 @@ const ROBOT = '巡检机器人';
   // Issue #53: nothing describes anything. A way to add a robot is its title and its button.
   check(await main.locator('.page-head .eyebrow').innerText() === 'MY ROBOTS' && await main.locator('.page-head .rp-count').count() === 0,
         'The empty page is not titled as every page is (issue #57), or counts robots it does not have');
-  check(await main.locator('.robot-entry .journey-option p, .robot-entry .entry-eyebrow').count() === 0, 'A way to add a robot is still described');
-  check(await main.locator('.robot-entry .journey-option .button:visible').count() === 3, 'A way to add a robot lost its button');
+  check(await main.locator('.robot-entry p, .robot-entry .entry-eyebrow, .robot-entry .journey-option, .robot-entry h3').count() === 0, 'A way to add a robot is still described');
+  check(await main.locator('.robot-entry button.rp-way:visible').count() === 2, 'A way to add a robot is not a button');
+  check(await tallSideBySide(main), 'The two ways are not two tall cards side by side (issue #91)');
   check(await noSidewaysScroll(), 'The empty page scrolls sideways');
   await shot('1-empty');
 
@@ -196,9 +203,22 @@ const ROBOT = '巡检机器人';
 
   // 4. 「添加机器人」: the three ways, in a dialog. A simulated robot gets a card of the same shape.
   await main.locator('[data-action="engine-robots-add"]').click();
-  check(await dialog.locator('.journey-option').count() === 3, 'The dialog of 添加机器人 does not offer the three ways');
-  check(await dialog.locator('.journey-option p, .entry-eyebrow').count() === 0 && !(await dialog.locator('.dialog-head p').innerText()).trim(), 'The dialog of 添加机器人 still describes the ways');
+  check(await dialog.locator('.rp-way').count() === 2 && await dialog.locator('[data-action="robot-add"]').count() === 0, 'The dialog of 添加机器人 does not offer the two ways (issue #91)');
+  check(await dialog.locator('.rp-add p, .entry-eyebrow, .journey-option').count() === 0 && !(await dialog.locator('.dialog-head p').innerText()).trim(), 'The dialog of 添加机器人 still describes the ways');
+  check(await tallSideBySide(dialog), 'In the dialog the two ways are not two tall cards side by side (issue #91)');
   await shot('4-add-dialog');
+  // Issue #91: a real robot starts with SSH; the form of a robot that already runs its service is one line away.
+  await dialog.locator('.rp-way[data-action="engine-ssh"]').click();
+  await dialog.locator('form[data-form="engine-ssh"]').waitFor();
+  check(await dialog.locator('form[data-form="engine-ssh"] .rp-other-way [data-action="robot-add"]').count() === 1, 'The form of a real robot does not lead to the form of a running service');
+  await dialog.locator('.rp-other-way').scrollIntoViewIfNeeded();
+  check((await dialog.locator('.rp-other-way').boundingBox()).height < 26, 'The line that leads to the form of a running service is taller than a line of small text');
+  await shot('4b-real-form');
+  await dialog.locator('.rp-other-way [data-action="robot-add"]').click();
+  await dialog.locator('form[data-form="robot"]').waitFor();
+  check(await dialog.locator('.rp-other-way').count() === 0, 'The form of a running service leads to itself');
+  await dialog.locator('[data-action="close"]').first().click();
+  await main.locator('[data-action="engine-robots-add"]').click();
   await dialog.locator('[data-action="sim-add"]').click();
   await require('./sim_profiles_helper.cjs').pickSimProfile(page, 'quadruped');   // issue #54: type, brand and model
   await dialog.locator('button[type=submit]').click();
