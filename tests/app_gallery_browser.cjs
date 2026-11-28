@@ -119,6 +119,32 @@ let failed = async () => {};
   let seen = await boxes();
   must(new Set(seen.map(b => b[0])).size >= 2, `the cards are not in several columns at 1440px: ${JSON.stringify(seen)}`);
   must(new Set(seen.map(b => b[1])).size >= 2, `the cards all have one height: ${JSON.stringify(seen)}`);
+  // issue #83: a card under the pointer lifts, and nothing else on the page changes with it
+  same(await page.evaluate(() => getComputedStyle(document.querySelector('.ag-waterfall')).columnCount), 'auto',
+       'the waterfall is laid out in CSS columns again: WebKit paints a lifted card\'s shadow into the next column');
+  const tops = () => cards.evaluateAll(list => list.map(el => Math.round(el.getBoundingClientRect().top)));
+  must(new Set(await tops()).size === 1, `the first card of every column does not start on one line: ${await tops()}`);
+  const lift = wanted => page.waitForFunction(y => new DOMMatrix(getComputedStyle(document.querySelector('.ag-card')).transform).m42 === y, wanted);
+  const first = await cards.nth(0).boundingBox(), next = await cards.nth(1).boundingBox();
+  const beside = {x: next.x + 40, y: next.y - 24, width: next.width - 40, height: next.height + 48};      // the next column, clear of the shadow's side
+  await page.mouse.move(5, 5);
+  await lift(0);
+  const calm = await page.screenshot({clip: beside});
+  await page.mouse.move(first.x + first.width / 2, first.y + first.height / 2, {steps: 3});
+  await lift(-2);
+  must(calm.equals(await page.screenshot({clip: beside})), 'the next column is drawn differently while the first card is under the pointer');
+  await page.mouse.move(5, 5);
+  await lift(0);
+  await page.mouse.move(first.x + first.width / 2, first.y + first.height - 1, {steps: 3});            // the lowest line of the card
+  const flips = await page.evaluate(() => new Promise(done => {
+    const card = document.querySelector('.ag-card'), seen = [];
+    const look = () => { seen.push(card.matches(':hover')); if (seen.length < 90) requestAnimationFrame(look); else done(seen.filter((x, i) => i && x !== seen[i - 1]).length); };
+    requestAnimationFrame(look);
+  }));
+  same(flips, 0, 'times the card went up and down under a pointer resting on its lower edge');
+  must(await cards.nth(0).evaluate(el => el.matches(':hover')), 'the card is not lifted under a pointer on its lower edge');
+  await page.mouse.move(5, 5);
+  await lift(0);
   await eachWidth('1-waterfall', async width => {
     if (width > 375) return;
     seen = await boxes();
