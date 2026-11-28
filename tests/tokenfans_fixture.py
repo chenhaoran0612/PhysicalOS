@@ -53,6 +53,7 @@ class TokenFansFixture:
         self.requests = []
         self.routes = dict(routes or {})
         self.models = list(self.routes) or list(MODELS)
+        self.down = set()                     # models answered with TokenFans' 503 routing error
         self.deep_logout = False
         fixture = self
 
@@ -103,6 +104,8 @@ class TokenFansFixture:
                     self._record({'model': body.get('model')})
                     if self._bearer() != API_KEY:
                         return self._send(401, {'error': {'message': 'unauthorized', 'type': 'unauthorized'}})
+                    if body.get('model') in fixture.down:          # issue #74: what TokenFans said on 2026-11-28
+                        return self._send(503, {'error': {'message': 'no healthy provider keys available for codex model ' + body['model'], 'type': 'routing_error'}})
                     upstream = fixture.routes.get(body.get('model'))
                     if not upstream:
                         return self._send(404, {'error': {'message': 'model not available', 'type': 'not_found'}})

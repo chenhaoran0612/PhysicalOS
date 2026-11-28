@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const sandbox = {};
 vm.createContext(sandbox);
 const t = vm.runInContext(readFileSync('web/task_sim.js', 'utf8') +
-  '\n;({tsimStatus, tsimCardAction, tsimSkillStatus, tsimSkillAction, tsimBuilt, tsimValue, tsimUseLine, tsimRunBlock, tsimSkillPanel, tsimEsc})', sandbox);
+  '\n;({tsimStatus, tsimCardAction, tsimSkillStatus, tsimSkillAction, tsimBuilt, tsimValue, tsimUseLine, tsimRunBlock, tsimSkillPanel, tsimEnvironment, tsimEsc})', sandbox);
 
 let checks = 0;
 const ok = (condition, what) => { assert.ok(condition, what); checks += 1; };
@@ -97,5 +97,12 @@ const extra = t.tsimSkillPanel({...skill, uses: [], origin_name: '这个品牌�
 ok(extra.includes('任务的应用没有用到它') && extra.includes('这个品牌型号的技能') && extra.includes('>运行<'), 'a skill the task does not use can still be run');
 const hostile = t.tsimSkillPanel({...skill, id: '"><img src=x>', title: '<b>x</b>', summary: '<script>', uses: [{application: '<i>', step: 1, parameters: {a: '<u>'}}]}, on);
 ok(!/<img|<b>x|<script>|<i>|<u>/.test(hostile), 'names and values are never markup');
+
+// ---- issue #74: a build that left the default TokenFans model says so while it runs
+const switched = '默认模型 gpt-6.2-astra 在 TokenFans 用不了，这次改用 gpt-6.1-sol';
+ok(t.tsimEnvironment({problem: null}, {id: 'goto_place', build: {busy: true, status: 'generating', model_note: switched}, environment: null}).includes(switched),
+  'the building panel names the model the build switched to');
+ok(!t.tsimEnvironment({problem: null}, {id: 'goto_place', build: {busy: true, status: 'generating'}, environment: null}).includes('TokenFans'),
+  'a build on the default model says nothing about models');
 
 console.log(`task_sim_logic: ${checks} checks passed`);

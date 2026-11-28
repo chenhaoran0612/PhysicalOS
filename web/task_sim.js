@@ -264,6 +264,7 @@ function tsimEnvironment(view, skill) {
   let html = '';
   if (build && build.busy) {
     html += `<section class="tsim-panel tsim-building" aria-live="polite"><h2>正在构建这个技能的仿真环境</h2><p class="tsim-busy">${tsimEsc(TSIM_BUILD[build.status] || '')}</p>` +
+      (build.model_note ? `<p class="tsim-quiet">${tsimEsc(build.model_note)}</p>` : '') +     // issue #74
       `<div class="button-row">${build.session_id ? `<button type="button" class="button small secondary" data-action="engine-session" data-id="${tsimEsc(build.session_id)}">查看过程</button>` : ''}` +
       '<button type="button" class="button small secondary" data-tsim-cancel>取消这次构建</button></div></section>';
   } else if (build && build.status === 'failed') {

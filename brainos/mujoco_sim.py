@@ -22,6 +22,7 @@ Records (kind ``mujoco_scenes``, the task's): ``status`` is ``preparing`` (fetch
 import importlib.util
 import json
 import os
+import re
 import secrets
 import shutil
 import subprocess
@@ -48,6 +49,11 @@ AGENT_MINUTES = 12
 # each) and was stopped before it had written scene.json. The 12 minutes above stay the real bound; a cloud
 # model needs at least engineering.CLOUD_MIN_TOKENS.
 AGENT_TOKENS = 400000
+# Issue #74 (second report): TokenFans answers 503 when it has no working provider for a model (2026-11-28: four of
+# its Codex models, the workspace's default among them). Such a run spends nothing, so a build then asks other models
+# of the TokenFans list, newest first, at most this many more, and says which one it used.
+MODEL_SWITCHES = 4
+UNAVAILABLE = '503 Service Unavailable'          # how the engine reports the HTTP status
 MATERIAL_LIMIT = 8
 MATERIAL_CHARS = 3000
 MAX_FRAME_BYTES = 4 * 1024 * 1024
@@ -85,6 +91,24 @@ FORMAT = {
 def now():
     from .service import now as _now
     return _now()
+
+
+def _version(name):
+    found = re.search(r'\d+(?:\.\d+)*', name)
+    return tuple(int(x) for x in found.group().split('.')) if found else ()
+
+
+def next_model(catalogue, tried):
+    """Issue #74: the TokenFans model to ask after ``tried``: the newest left in the list (in the list's own order among
+    equals), never an image model. ``None`` when none is left."""
+    left = [m for m in catalogue if m not in tried and 'image' not in m]
+    return sorted(left, key=_version, reverse=True)[0] if left else None
+
+
+def switch_note(tried):
+    """What the page says about a build that left the default model."""
+    others = f'（{"、".join(tried[1:-1])} 也用不了）' if len(tried) > 2 else ''
+    return f'默认模型 {tried[0]} 在 TokenFans 用不了{others}，这次改用 {tried[-1]}'
 
 
 def uid(prefix):
@@ -397,28 +421,24 @@ class MujocoSim:
             (work / CONTEXT_FILE).write_text(json.dumps(context, ensure_ascii=False, indent=1), encoding='utf-8')
             s['mujoco_scene_id'] = record['id']
 
-        started = engine.start_work({'project_id': task.get('project_id') or application['project_id'], 'model_id': session.get('model_id'),
-                                     'data_authorized': True, 'name': f'生成仿真环境：{task.get("name") or application.get("name") or ""}'[:150],
-                                     'objective': (task.get('objective') or OBJECTIVE).format(note=note), 'max_minutes': AGENT_MINUTES,
-                                     'max_tokens': AGENT_TOKENS},
-                                    prepare=prepare, extensions={'skills': [], 'mcp': []})
-        update(record['id'], status='generating', session_id=started['id'])
-        deadline = time.monotonic() + AGENT_MINUTES * 60 + 120
+        tried, pinned = [], None                        # issue #74: the models asked so far; the next one to ask
         while True:
-            state = self.store.get('agent_sessions', started['id'])
-            if state.get('status') in ('completed', 'failed', 'interrupted', 'needs_followup'):
+            started = engine.start_work({'project_id': task.get('project_id') or application['project_id'], 'model_id': session.get('model_id'),
+                                         'data_authorized': True, 'name': f'生成仿真环境：{task.get("name") or application.get("name") or ""}'[:150],
+                                         'objective': (task.get('objective') or OBJECTIVE).format(note=note), 'max_minutes': AGENT_MINUTES,
+                                         'max_tokens': AGENT_TOKENS},
+                                        prepare=prepare, extensions={'skills': [], 'mcp': []}, pinned_model=pinned)
+            tried.append(started['model'])
+            switched = {'model_note': switch_note(tried)} if len(tried) > 1 else {}
+            update(record['id'], status='generating', session_id=started['id'], **switched)
+            state = self._wait_for_agent(engine, started['id'], record['id'], exists)
+            if state.get('status') == 'completed':
                 break
-            if self.closing or time.monotonic() > deadline:
-                raise CodedError('工程助手没有在限定时间内写完环境描述', 'sim_agent_failed')
+            pinned = self._switch_to(state, tried)
+            if pinned is None:
+                raise CodedError(f'工程助手没有写出环境描述：{self._failure(state, tried)}', 'sim_agent_failed')
             if not exists(record['id']):
-                engine.stop({'session_id': started['id']})
                 raise CodedError('这个环境已被删除', 'sim_agent_failed')
-            time.sleep(0.5)
-        if state.get('status') != 'completed':
-            reason = state.get('error') or {'interrupted': '会话被停止了', 'failed': '会话失败了'}.get(state.get('status'), '会话没有完成')
-            if any(e.get('kind') == 'budget' for e in state.get('events') or []):      # issue #74: say which limit stopped it
-                reason = f'用完了这次构建的 Token 额度（{state.get("max_tokens")}）'
-            raise CodedError(f'工程助手没有写出环境描述：{reason}', 'sim_agent_failed')
         path = Path(self.store.root) / 'engineering' / started['id'] / 'workspace' / SCENE_FILE
         if path.is_symlink() or not path.is_file():
             raise CodedError(f'工程助手结束了，但没有写出 {SCENE_FILE}；可以重新生成', 'sim_agent_failed')
@@ -428,6 +448,43 @@ class MujocoSim:
             return mujoco_scene.parse(path.read_bytes())
         except mujoco_scene.SceneError as exc:
             raise CodedError(f'工程助手写出的环境描述不符合格式：{exc}', 'sim_scene_invalid') from None
+
+    def _wait_for_agent(self, engine, session_id, scene_id, exists):
+        """The agent session once it has ended."""
+        deadline = time.monotonic() + AGENT_MINUTES * 60 + 120
+        while True:
+            state = self.store.get('agent_sessions', session_id)
+            if state.get('status') in ('completed', 'failed', 'interrupted', 'needs_followup'):
+                return state
+            if self.closing or time.monotonic() > deadline:
+                raise CodedError('工程助手没有在限定时间内写完环境描述', 'sim_agent_failed')
+            if not exists(scene_id):
+                engine.stop({'session_id': session_id})
+                raise CodedError('这个环境已被删除', 'sim_agent_failed')
+            time.sleep(0.5)
+
+    @staticmethod
+    def _unavailable(state):
+        """The model service would not take the run (HTTP 503), before anything was spent."""
+        return (state.get('status') == 'failed' and not (state.get('usage') or {}).get('totalTokens')
+                and UNAVAILABLE in str(state.get('error_details') or ''))
+
+    def _switch_to(self, state, tried):
+        """Issue #74: the TokenFans model to ask next when the last one could not be served; ``None`` = give up."""
+        if state.get('billing') != 'tokenfans' or not self._unavailable(state) or len(tried) > MODEL_SWITCHES:
+            return None
+        return next_model(self.platform.model_compute.settings().get('models', []), tried)
+
+    def _failure(self, state, tried):
+        """Why the agent wrote nothing, as the page shows it after 「工程助手没有写出环境描述：」."""
+        if any(e.get('kind') == 'budget' for e in state.get('events') or []):      # issue #74: say which limit stopped it
+            return f'用完了这次构建的 Token 额度（{state.get("max_tokens")}）'
+        if self._unavailable(state) and state.get('billing') == 'tokenfans':
+            asked = f'试过 {"、".join(tried)}，都返回 503 服务不可用' if len(tried) > 1 else f'{tried[0]} 返回 503 服务不可用，列表里没有别的模型可换'
+            return f'TokenFans 现在给不出可用的模型（{asked}）。稍后重新构建，或在「云平台账户」换一个默认模型'
+        if self._unavailable(state):
+            return '模型服务暂时不可用（返回 503）；稍后重新构建'
+        return state.get('error') or {'interrupted': '会话被停止了', 'failed': '会话失败了'}.get(state.get('status'), '会话没有完成')
 
     # ------------------------------------------------------------ a person decides
     def review(self, p):
