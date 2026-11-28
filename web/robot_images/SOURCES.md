@@ -48,9 +48,22 @@
 | deeprobotics-m20 | 云深处科技 山猫 M20（issue #54）。本项目用 [deep_robotics_model](https://github.com/DeepRoboticsLab/deep_robotics_model)（BSD-3-Clause，提交 `d1a3900e7faf7eda9e28f20715b42e871dbfd295`）的 URDF 模型在 MuJoCo 里渲染的图，不是厂商的产品照片；模型文件本身不在本仓库里 |
 | agibot-a3 | 智元机器人 A3（issue #54）。本项目用 [A3-A3U-robot-model](https://github.com/AgibotTech/A3-A3U-robot-model)（木兰宽松许可证第 2 版，提交 `589f508ff357447c610a3f3004419035ddc8f153`）的 URDF 模型在 MuJoCo 里渲染的图，不是厂商的产品照片；模型文件本身不在本仓库里 |
 | xingji-cs1 | 星玑科技 CS1（四足）。取自厂商《四足机器人二次开发版本开发手册》（2025-12-27）里的整机图，去掉背景和标注后缩到 360×360；手册和 CAD 文件不在本仓库里 |
-| microduck-adp102 | Microduck AD-P102（双足小鸭，issue #63）。本项目用它的第二版仿真模型在 MuJoCo 里渲染的图，不是产品照片；模型文件（供应商的打印件网格和 Pollen Robotics 的署名非商用占位网格）不在本仓库里 |
+| microduck-adp102 | Microduck AD-P102（双足小鸭，issue #63）。本项目用它的第二版仿真模型在 MuJoCo 里渲染的图，不是产品照片；模型文件（供应商的打印件网格和 Pollen Robotics 的署名非商用占位网格）不在本仓库里。issue #82 起只留机器人本身，没有仿真场景的地面和天空（做法见下面「图片不带背景」） |
 
 同系列里没有单独图片的型号用了同系列的图（FR3 用 Panda，xArm 6 用 xArm 7，iiwa 7 用 iiwa 14，CRX-10iA 用 CRX-5iA，Rizon 4s 用 Rizon 4）。
+
+## 图片不带背景
+
+这里的型号图片只有机器人本身，周围是透明的：没有地面、天空，也没有落在地面上的影子（issue #82）。卡片和页面的底色由页面自己画。`tests/test_robot_picture_background.py` 检查每一张：必须带透明通道；装了 Pillow 时还会读像素，四条边必须全透明。
+
+用 MuJoCo 模型出图用 `scripts/robot_picture.py`。它不靠事后抠图：向 MuJoCo 问清画面上每个采样点属于哪个物体，只留机器人的，所以地面的格子、天空的渐变一点都不会留下，边缘也不带背景的颜色。小鸭这张是这样出的（场景文件在它的技能模型包里，`--root` 只留小鸭这棵 body，`--key` 是站立姿态）：
+
+```
+python scripts/robot_picture.py <模型包>/reports/adp102/scene.xml duck.png --root trunk_base --key home --azimuth 150 --elevation -12
+cwebp -q 90 -alpha_q 100 -m 6 -exact duck.png -o web/robot_images/microduck-adp102.webp
+```
+
+新加一张 MuJoCo 渲染的图也这样做；别处来的图（厂商手册、装配预览）先去掉背景再放进来。
 
 ## 本体类型示意图（`type-*.svg`）
 
