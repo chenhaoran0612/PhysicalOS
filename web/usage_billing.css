@@ -1,0 +1,38 @@
+/* Issue #93 — 用量与账单 (web/usage_billing.js). One large figure, who charges next to it, then two tables. */
+.ub{--ub-fresh:#28674f;--ub-cached:#9cc7a4;--ub-output:#c9a24a;--ub-rule:#e9ede4}
+.ub-top{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:15px;margin-bottom:30px;align-items:stretch}
+.ub-total,.ub-account{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:24px 26px;min-width:0}
+.ub-account{background:#f8faf4;border-color:#dfe8d5;display:flex;flex-direction:column}
+.ub-label{font-size:10px;color:#7d8b7c;letter-spacing:.3px}
+.ub-figure{font-size:44px;line-height:1.05;letter-spacing:-1.8px;font-weight:550;font-variant-numeric:tabular-nums;margin:14px 0 9px;color:var(--ink);overflow-wrap:anywhere}
+.ub-account .ub-figure{font-size:29px;letter-spacing:-1px;margin-top:16px}
+.ub-figure-quiet{color:#8a968a;font-weight:500}
+.ub-note{font-size:10.5px;line-height:1.75;color:#7b8780}
+.ub-others{margin-top:8px;padding-top:9px;border-top:1px solid #e3ead9}
+.ub-next{margin-top:auto;padding-top:16px}
+.ub-bar{display:flex;gap:2px;height:8px;margin:22px 0 13px;border-radius:4px;overflow:hidden;background:#eef1eb}
+.ub-part{display:block;flex:0 0 2px;min-width:2px}
+.ub-other{background:#b9c2ba}.ub-stale{display:flex;align-items:center;gap:12px;margin:0 0 15px;font-size:11px;color:var(--amber)}
+.ub-fresh{background:var(--ub-fresh)}.ub-cached{background:var(--ub-cached)}.ub-output{background:var(--ub-output)}
+.ub-legend{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px 28px}
+.ub-legend li{display:flex;align-items:baseline;gap:7px;font-size:10.5px;color:#7b8780}
+.ub-legend b{font-size:12px;color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.ub-legend small{font-size:10px;color:#97a091;font-variant-numeric:tabular-nums}
+.ub-dot{width:8px;height:8px;border-radius:2px;flex:none;align-self:center}
+.ub .section-head{margin-top:4px}
+.ub .panel{margin-bottom:30px}
+.ub th,.ub td{white-space:nowrap}
+.ub td.ub-num,.ub-models th:nth-child(3),.ub-models th:nth-child(4),.ub-records th:nth-child(4),.ub-records th:nth-child(5),.ub-records th:nth-child(6){text-align:right;font-variant-numeric:tabular-nums}
+.ub td.ub-num b{color:var(--ink);font-weight:600}
+.ub td .ub-name{display:block;color:var(--ink);font-weight:550;font-size:11.5px;white-space:normal;overflow-wrap:anywhere;max-width:34ch}
+.ub td .ub-sub{display:block;margin-top:3px;font-size:10px;color:#97a091;white-space:normal}
+.ub-when{font-variant-numeric:tabular-nums}
+.ub-share{font-variant-numeric:tabular-nums;min-width:150px}
+.ub-meter{display:inline-block;vertical-align:middle;width:88px;height:5px;margin-right:10px;border-radius:3px;background:#eef1eb;overflow:hidden}
+.ub-meter i{display:block;height:100%;background:var(--ub-fresh);border-radius:3px}
+.ub tbody tr{transition:background-color .15s}
+.ub tbody tr:hover{background:#fafbf7}
+.ub-reading{margin:0;padding:44px 20px;text-align:center;font-size:11px;color:#8a968a}
+@media(max-width:1150px){.ub-top{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}.ub-figure{font-size:36px}}
+@media(max-width:850px){.ub-top{grid-template-columns:1fr}.ub-total,.ub-account{padding:20px}}
+@media(max-width:600px){.ub-figure{font-size:31px;letter-spacing:-1.2px}.ub-legend{gap:6px 18px}}
