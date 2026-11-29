@@ -60,16 +60,22 @@ class Library:
 
 
 class SceneModel(ResponsesFixture):
-    """The scripted model: its first answer runs one command in the workspace, its second ends the turn."""
+    """The scripted model: its first answer of a turn runs one command in the workspace, its second ends the turn.
+    Told that the scene did not pass the check (issue #96), it runs ``fix`` when there is one."""
     requests = []
     command = 'true'
+    fix = None
 
     def select_item(self, data, _fallback):
-        if any(x.get('type') == 'function_call_output' for x in data.get('input', [])):
+        items = data.get('input', [])
+        asked = max((i for i, x in enumerate(items) if x.get('role') == 'user'), default=-1)
+        if any(x.get('type') == 'function_call_output' for x in items[asked + 1:]):
             return {'id': 'msg_done', 'type': 'message', 'role': 'assistant', 'status': 'completed',
                     'content': [{'type': 'output_text', 'text': '环境描述已写好。', 'annotations': []}]}
+        told = asked >= 0 and '没有通过' in json.dumps(items[asked], ensure_ascii=False)
+        command = type(self).fix if told and type(self).fix else 'true' if told else type(self).command
         return {'id': 'fc_scene', 'type': 'function_call', 'call_id': 'call_scene', 'name': 'exec_command',
-                'arguments': json.dumps({'cmd': type(self).command})}
+                'arguments': json.dumps({'cmd': command})}
 
 
 def writes(scene):
@@ -281,7 +287,7 @@ class WrittenByTheAgent(Case):
         if not agent_runtime.binary_path():
             stack.enter_context(mock.patch.object(agent_runtime, 'AgentProcess', CodexStandIn))
             stack.enter_context(mock.patch.object(agent_runtime, 'available', lambda: {**REAL_AVAILABLE(), 'available': True}))
-        SceneModel.requests = []
+        SceneModel.requests, SceneModel.fix = [], None
         self.server = Server(SceneModel)
         self.addCleanup(self.server.close)
         self.agent_model = self.app.engineering.model_add({'project_id': self.pid, 'name': 'Fixture', 'model': 'fixture-agent',
@@ -331,6 +337,19 @@ class WrittenByTheAgent(Case):
         self.assertEqual(self.sim.overview(self.ask)['scenes'], [])
         self.assertEqual(SceneModel.requests, [])
 
+    def test_a_scene_the_check_refuses_goes_back_to_the_agent_and_the_corrected_one_is_built(self):
+        # Issue #96, the build that failed on 2026-11-29: one number outside the format threw a whole scene away.
+        wall = {'name': '长墙', 'shape': 'box', 'size': [0.2, 320, 3], 'pos': [4, 0, 1.5]}
+        SceneModel.command = writes(ms.scene(objects=[wall]))
+        SceneModel.fix = writes(ms.scene(objects=[{**wall, 'size': [0.2, 32, 3]}]))          # as long as the real agent's wall
+        scene = self.ended(self.sim.generate(self.generate)['id'])
+        self.assertEqual((scene['status'], scene.get('error') or ''), ('awaiting_review', ''))
+        self.assertIn('长墙', json.dumps(scene['lines'], ensure_ascii=False))
+        told = [text for text in (json.dumps(r.get('input', []), ensure_ascii=False) for r in SceneModel.requests) if '没有通过' in text]
+        self.assertTrue(told and '长墙' in told[0] and '100' in told[0], told[:1])                # what was wrong, in the check's words
+        session = self.app.store.get('agent_sessions', scene['session_id'])
+        self.assertEqual(session['status'], 'completed')
+
     def test_what_the_agent_wrote_is_data_and_a_scene_outside_the_format_is_refused(self):
         cases = [(writes({**ms.scene(), 'include': '/etc/passwd'}), 'sim_scene_invalid', 'include'),
                  ('printf %s \'<mujoco><include file="/etc/passwd"/></mujoco>\' > scene.json', 'sim_scene_invalid', 'JSON'),
@@ -347,6 +366,7 @@ class WrittenByTheAgent(Case):
                     continue
                 self.assertEqual((scene['status'], scene['error_code']), ('failed', code))
                 self.assertIn(word, scene['error'])
+                self.assertEqual('让它改了 3 次' in scene['error'], code == 'sim_scene_invalid')     # issue #96: asked to correct it first
                 self.assertNotIn('scene', {k for k in scene if k == 'scene'})
 
 

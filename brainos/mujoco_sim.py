@@ -54,6 +54,12 @@ AGENT_TOKENS = 1000000         # issue #96 (was 400 000, issue #74): a detailed 
 # its Codex models, the workspace's default among them). Such a run spends nothing, so a build then asks other models
 # of the TokenFans list, newest first, at most this many more, and says which one it used.
 MODEL_SWITCHES = 4
+# Issue #96 (the build that failed on 2026-11-29): the real agent wrote a good scene with one number outside the format
+# and the whole build was thrown away. What the check refuses now goes back to the same session, at most this many times.
+REPAIRS = 3
+REPAIR = '''应用检查了你写的 scene.json，没有通过：{problem}
+
+请只改 scene.json 里不符合的地方，别的保持不变；同样的问题在别处也有的话一并改掉（数值的范围见 SIMULATION.json 里 format 的 limits）。改完用 jq empty scene.json 确认它是合法的 JSON。不需要写别的文件。'''
 UNAVAILABLE = '503 Service Unavailable'          # how the engine reports the HTTP status
 MATERIAL_LIMIT = 8
 MATERIAL_CHARS = 3000
@@ -74,7 +80,7 @@ REALISM = '''然后在当前工作目录写一个文件 scene.json，严格按 f
 
 先想清楚这件事发生在什么地方（仓库、车间、办公室、走廊、家里、街边、院子、工地……按任务说明和技能来定），再布置：
 1. sky：选一个和地点相符的全景（室外的地点选关键词里有 outdoor 的，室内选 indoor）。
-2. floor：size 按地点的大小定；surface 选地面材质（沥青、混凝土、木地板、瓷砖、草地……）。
+2. floor：size 是半长和半宽，按真实的大小定，**宁小勿大**：一间办公室、一个房间或一段走廊一般 6–12 米见方（size 3–6），仓库、车间、院子 15–25 米。画面要把整块地面都拍进去，地方越大，里面的东西和机器人就越小；摆满了仍然空的话把地方改小，不要留大片空地。surface 选地面材质（沥青、混凝土、木地板、瓷砖、草地……）。
 3. 用 objects 搭出这个地方的结构：墙（box，高 2.5–4 米，厚 0.15–0.3 米）、矮墙、平台、台阶、坡道、柱子、路沿，每个都用 surface 写上材质（砖、混凝土、灰泥、木板、金属板、瓷砖……）。室内围上北、东、西三面墙并留出门洞；**南面（y 负方向）不要围墙**，也不要加天花板和屋顶：画面是从南面斜上方看过来的。高的东西（货架、柜子）靠北、东、西三面放，不要挡在南边。
 4. 用 props 摆上这个地方真实会有的东西，一般 20–60 件（桌面、货架上的小东西可以更多）：货架、桌椅、柜子、箱子、桶、推车、工具、路障、盆栽、灯、家电……沿墙和角落多放，成组摆（同一种东西两三件挨着，朝向稍有不同），不要均匀撒开。props 的 pos 是 [x, y]，模型自己站在地面上；要放在台面或平台上时写 [x, y, z]，z 是它底面离地的高度（等于那张桌子或平台的高度）。每个模型在仿真里是实心的一整块：东西只能放在它的顶面上，不能放进货架的格子里或桌子底下。模型按真实大小，一般不用 scale。
 5. 这个应用或技能要用到的东西：要去的地点写进 places（名称用步骤、技能参数和任务说明里出现的地点名）；要推或要抓的物体优先用 props 里的真实模型（纸箱、周转箱、瓶子、工具），movable 为 true 并给出合理的质量；找不到合适的模型时才用 objects 的基本形状（box / sphere / cylinder / capsule）。
@@ -104,7 +110,7 @@ FORMAT = {
     'floor': {'size': ['半长（米，0.5–50）', '半宽'], 'surface': '可选，ASSETS/surfaces.tsv 里的编号'},
     'robot': {'x': '起点 x', 'y': '起点 y', 'yaw': '朝向（弧度）'},
     'objects': [{'name': '1–40 个字，和 props 一起不重复', 'shape': 'box | sphere | cylinder | capsule',
-                 'size': 'box: [长, 宽, 高]；sphere: [半径]；cylinder / capsule: [半径, 高]',
+                 'size': f'box: [长, 宽, 高]；sphere: [半径]；cylinder / capsule: [半径, 高]（每个数 {mujoco_scene.MIN_SIZE:g}–{mujoco_scene.MAX_SIZE:g} 米）',
                  'pos': ['x', 'y', 'z（中心离地高度，≥0）'], 'yaw': '可选，弧度', 'color': '可选，#rrggbb（没有 surface 时的颜色）',
                  'surface': '可选，ASSETS/surfaces.tsv 里的编号（墙、平台、台阶的材质）',
                  'movable': '可选，true 表示可以被推动或抓起', 'mass': 'movable 为 true 时的质量（千克）'}],
@@ -114,7 +120,9 @@ FORMAT = {
                'movable': '可选，true 表示可以被推动或抓起', 'mass': 'movable 为 true 时的质量（千克）'}],
     'places': [{'name': '地点名', 'x': 0, 'y': 0}],
     'limits': {'objects': mujoco_scene.MAX_OBJECTS, 'props': mujoco_scene.MAX_PROPS, 'different_props': mujoco_scene.MAX_PROP_KINDS,
-               'different_surfaces': mujoco_scene.MAX_SURFACES, 'places': mujoco_scene.MAX_PLACES},
+               'different_surfaces': mujoco_scene.MAX_SURFACES, 'places': mujoco_scene.MAX_PLACES,
+               'size_m': [mujoco_scene.MIN_SIZE, mujoco_scene.MAX_SIZE], 'x_y_m': [-mujoco_scene.MAX_COORD, mujoco_scene.MAX_COORD],
+               'z_m': [0, mujoco_scene.MAX_HEIGHT], 'mass_kg': [0.001, mujoco_scene.MAX_MASS]},
 }
 
 
@@ -522,18 +530,38 @@ class MujocoSim:
                 raise CodedError(f'工程助手没有写出环境描述：{self._failure(state, tried)}', 'sim_agent_failed')
             if not exists(record['id']):
                 raise CodedError('这个环境已被删除', 'sim_agent_failed')
-        path = Path(self.store.root) / 'engineering' / started['id'] / 'workspace' / SCENE_FILE
+        for round_ in range(REPAIRS + 1):
+            try:
+                return self._written(started['id'], record['id'])
+            except CodedError as exc:
+                if exc.code != 'sim_scene_invalid' or not exists(record['id']):
+                    raise
+                if round_ == REPAIRS or not self._repair(engine, started['id'], record['id'], exc.extra['problem'], exists):
+                    again = f'（让它改了 {round_} 次）' if round_ else ''
+                    raise CodedError(f'工程助手写出的环境描述不符合格式{again}：{exc.extra["problem"]}', 'sim_scene_invalid') from None
+
+    def _written(self, session_id, scene_id):
+        """The scene the agent left in its workspace, checked; what is wrong with it is in the error's ``problem``."""
+        path = Path(self.store.root) / 'engineering' / session_id / 'workspace' / SCENE_FILE
         if path.is_symlink() or not path.is_file():
             raise CodedError(f'工程助手结束了，但没有写出 {SCENE_FILE}；可以重新生成', 'sim_agent_failed')
         if path.stat().st_size > mujoco_scene.MAX_BYTES:
-            raise CodedError('工程助手写出的环境描述太大', 'sim_scene_invalid')
+            raise CodedError('工程助手写出的环境描述太大', 'sim_scene_invalid', problem=f'文件超过 {mujoco_scene.MAX_BYTES // 1024} KB')
         try:
             notes = []
             scene = mujoco_scene.clear_start(mujoco_scene.parse(path.read_bytes(), notes), notes)
-            self.scene_notes[record['id']] = notes
+            self.scene_notes[scene_id] = notes
             return scene
         except mujoco_scene.SceneError as exc:
-            raise CodedError(f'工程助手写出的环境描述不符合格式：{exc}', 'sim_scene_invalid') from None
+            raise CodedError(f'工程助手写出的环境描述不符合格式：{exc}', 'sim_scene_invalid', problem=str(exc)) from None
+
+    def _repair(self, engine, session_id, scene_id, problem, exists):
+        """Tells the same session what the check refused; true when it ended a run of its own after that."""
+        try:
+            engine.resume({'session_id': session_id, 'data_authorized': True, 'message': REPAIR.format(problem=problem)[:5000]})
+        except ValueError:              # no room for a session, the model gone, the app closing: the build fails with `problem`
+            return False
+        return self._wait_for_agent(engine, session_id, scene_id, exists).get('status') == 'completed'
 
     def _wait_for_agent(self, engine, session_id, scene_id, exists):
         """The agent session once it has ended."""
