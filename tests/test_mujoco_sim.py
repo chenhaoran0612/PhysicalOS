@@ -316,7 +316,7 @@ class WrittenByTheAgent(Case):
         self.assertEqual((seen['robot']['brand'], seen['robot']['body_type']), ('Acme Robotics', 'quadruped'))
         self.assertAlmostEqual(seen['robot']['standing_height_m'], 0.4, delta=0.01)
         self.assertIn('demo_motion_driver', seen['materials'][0]['confirmed_values'])
-        self.assertEqual((seen['extra_note'], seen['format']['schema']), ('货架靠北墙', 'neuxmind.mujoco-scene.v1'))
+        self.assertEqual((seen['extra_note'], seen['format']['schema']), ('货架靠北墙', 'neuxmind.mujoco-scene.v2'))      # issue #96
         session = self.app.store.get('agent_sessions', scene['session_id'])
         self.assertEqual((session['status'], session['mode'], session['mujoco_scene_id']), ('completed', 'engineering', scene['id']))
         self.assertNotIn('SIMULATION.json', [a['path'] for a in session['artifacts']])

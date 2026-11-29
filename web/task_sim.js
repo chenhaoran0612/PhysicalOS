@@ -20,7 +20,8 @@ const TSIM_ROUTE = 'simulation';
 const TSIM_KEY = 'brain-sim-task';
 const TSIM_SKILL_KEY = 'brain-sim-skill';
 const TSIM_LIST_MS = 5000, TSIM_VIEW_MS = 2500, TSIM_BUSY_MS = 1200, TSIM_LIVE_MS = 1000, TSIM_FRAME_MS = 500;
-const TSIM_BUILD = {preparing: '正在准备机器人模型…', generating: '工程助手正在为这个技能写仿真环境，一般一两分钟…', checking: '正在检查环境并生成预览…'};
+const TSIM_BUILD = {preparing: '正在准备机器人模型…', generating: '工程助手正在为这个技能布置一个真实的环境（天空、地面和墙的材质、模型），细致的要十几分钟，最长 30 分钟…',
+  fetching: '正在下载这个环境用到的模型、材质和天空（只下载这台电脑上还没有的）…', checking: '正在建立环境并生成预览…'};     // issue #96
 const TSIM_ROBOT = {starting: '正在启动', running: '运行中', stopped: '已关闭', failed: '启动失败', exited: '进程已退出'};
 const TSIM_ACTIVE = ['queued', 'running'];
 const TSIM_NONE = {skills: 0, ready: 0, building: 0, failed: 0};
@@ -247,7 +248,7 @@ function tsimSkillHead(view, skill) {
 function tsimBuildForm(skill) {
   return '<form class="tsim-form" data-tsim-form><div class="form-error" role="alert"></div>' +
     '<label class="tsim-field"><span>补充说明（可选）</span><textarea name="note" maxlength="2000" rows="3" ' +
-    'placeholder="例如：巡逻的三个地点在走廊两侧，中间有一根柱子要绕开"></textarea></label>' +
+    'placeholder="例如：在仓库的装卸区，巡逻的三个地点在货架之间，中间有一根柱子要绕开"></textarea></label>' +
     '<label class="tsim-consent"><input type="checkbox" name="data_authorized" checked> 同意把这个任务的说明、用到这个技能的应用步骤和这个品牌型号已确认的资料交给工程助手和所选模型，用来生成仿真环境</label>' +
     '<div class="button-row"><button type="submit" class="button small">让工程助手构建</button>' +
     '<button type="button" class="button small secondary" data-tsim-empty>先用空场地</button>' +
@@ -263,7 +264,7 @@ function tsimEnvironment(view, skill) {
   }
   let html = '';
   if (build && build.busy) {
-    html += `<section class="tsim-panel tsim-building" aria-live="polite"><h2>正在构建这个技能的仿真环境</h2><p class="tsim-busy">${tsimEsc(TSIM_BUILD[build.status] || '')}</p>` +
+    html += `<section class="tsim-panel tsim-building" aria-live="polite"><h2>正在构建这个技能的仿真环境</h2><p class="tsim-busy">${tsimEsc(TSIM_BUILD[build.status] || '')}${build.status === 'fetching' && build.progress ? ' ' + tsimEsc(build.progress) : ''}</p>` +
       (build.model_note ? `<p class="tsim-quiet">${tsimEsc(build.model_note)}</p>` : '') +     // issue #74
       `<div class="button-row">${build.session_id ? `<button type="button" class="button small secondary" data-action="engine-session" data-id="${tsimEsc(build.session_id)}">查看过程</button>` : ''}` +
       '<button type="button" class="button small secondary" data-tsim-cancel>取消这次构建</button></div></section>';

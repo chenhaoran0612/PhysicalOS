@@ -40,61 +40,16 @@ class BuildError(ValueError):
     """The model could not be built; the message is MuJoCo's own or says what is missing."""
 
 
-def _rgba(color):
-    return [int(color[i:i + 2], 16) / 255.0 for i in (1, 3, 5)] + [1.0]
-
-
-def _object_geom(body, item, bits):
-    half = [v / 2.0 for v in item['size']]
-    shape = item['shape']
-    if shape == 'box':
-        kind, size = mujoco.mjtGeom.mjGEOM_BOX, half
-    elif shape == 'sphere':
-        kind, size = mujoco.mjtGeom.mjGEOM_SPHERE, [item['size'][0], 0, 0]
-    else:
-        kind = mujoco.mjtGeom.mjGEOM_CYLINDER if shape == 'cylinder' else mujoco.mjtGeom.mjGEOM_CAPSULE
-        size = [item['size'][0], half[1], 0]
-    geom = body.add_geom(type=kind, size=size, name='object/' + item['name'], rgba=_rgba(item['color']),
-                         contype=bits[0], conaffinity=bits[1])
-    geom.friction = [1.0, 0.01, 0.001]
-    return geom
-
-
 def _yaw_quat(yaw):
     return [math.cos(yaw / 2.0), 0.0, 0.0, math.sin(yaw / 2.0)]
 
 
-def _add_scene(spec, scene):
-    world = spec.worldbody
-    fx, fy = scene['floor']['size']
-    floor = world.add_geom(type=mujoco.mjtGeom.mjGEOM_PLANE, size=[fx, fy, 0.1], name='floor', rgba=[0.86, 0.87, 0.89, 1.0],
-                           contype=FLOOR_BITS[0], conaffinity=FLOOR_BITS[1])
-    try:                                    # looks only: a sky and a one-metre grid, so distances can be read off the picture
-        spec.add_texture(name='sky', type=mujoco.mjtTexture.mjTEXTURE_SKYBOX, builtin=mujoco.mjtBuiltin.mjBUILTIN_GRADIENT,
-                         rgb1=[0.93, 0.95, 0.96], rgb2=[0.70, 0.78, 0.82], width=128, height=768)
-        spec.add_texture(name='grid', type=mujoco.mjtTexture.mjTEXTURE_2D, builtin=mujoco.mjtBuiltin.mjBUILTIN_CHECKER,
-                         rgb1=[0.90, 0.91, 0.90], rgb2=[0.84, 0.86, 0.85], width=256, height=256)
-        material = spec.add_material(name='grid', texrepeat=[fx, fy], reflectance=0.0)
-        material.textures[mujoco.mjtTextureRole.mjTEXROLE_RGB] = 'grid'
-        floor.material, floor.rgba = 'grid', [1.0, 1.0, 1.0, 1.0]
-    except (AttributeError, TypeError, ValueError):
-        pass                                # a MuJoCo without these: the plain floor stays
-    sun = world.add_light(pos=[0, 0, 8], dir=[-0.3, 0.25, -1], diffuse=[0.55, 0.55, 0.55])
-    try:                                    # an even daylight instead of a spot: the whole floor is lit
-        sun.type = mujoco.mjtLightType.mjLIGHT_DIRECTIONAL
-        spec.visual.headlight.ambient = [0.42, 0.42, 0.42]
-        spec.visual.headlight.diffuse = [0.35, 0.35, 0.35]
-    except (AttributeError, TypeError, ValueError):
-        pass
-    for item in scene['objects']:
-        body = world.add_body(name='object/' + item['name'], pos=item['pos'], quat=_yaw_quat(item['yaw']))
-        geom = _object_geom(body, item, OBJECT_BITS)
-        if item['movable']:
-            body.add_freejoint()
-            geom.mass = item['mass']
-    for place in scene['places']:
-        world.add_site(name='place/' + place['name'], pos=[place['x'], place['y'], 0.005], size=[0.12, 0.12, 0.002],
-                       type=mujoco.mjtGeom.mjGEOM_CYLINDER, rgba=[0.15, 0.55, 0.95, 0.6])
+def _add_scene(spec, scene, assets=None):
+    """The scene's sky, light, floor, objects, props and places. Issue #96: ``mujoco_look`` draws them with the
+    real assets the scene names when they are on this computer (``assets``: ``<workspace>/sim-assets``), and with
+    plain stand-ins when not. Returns what was replaced."""
+    from . import mujoco_look
+    return mujoco_look.Look(spec, assets).add(scene)
 
 
 def _gain(effort):
@@ -131,6 +86,8 @@ class World:
         self.stand_height = 0.0
         self._owed = 0.0
         self.movable = set()
+        self.view = {}                             # issue #96: how the scene wants to be looked at ({'azimuth', 'elevation'})
+        self.missing = []
 
     # ------------------------------------------------------------ base
     def base_pose(self):
@@ -211,7 +168,8 @@ class World:
                 'gripper_joints': [j['name'] for j in self.joints if j['gripper']],
                 'objects': sorted(self.object_of_geom.values()), 'places': [p['name'] for p in self.places],
                 'stand_height': round(self.stand_height, 4), 'fixed_base': self.fixed_base,
-                'extent': round(float(self.model.stat.extent), 3)}
+                'extent': round(float(self.model.stat.extent), 3),
+                'assets_missing': [dict(m) for m in self.missing][:60]}
 
 
 def _is_gripper(joint, joints):
@@ -222,11 +180,13 @@ def _is_gripper(joint, joints):
     return any(word in master for word in GRIPPER_WORDS)
 
 
-def build(model_dir, scene, family, pose=None):
+def build(model_dir, scene, family, pose=None, assets=None):
     """Compile the simulation of ``scene`` with the robot in ``model_dir``. Raises :class:`BuildError`.
 
     ``pose`` (issue #54): ``{joint name: angle}`` the robot starts and is held in, for a robot whose URDF zero is
-    not how it stands (a dog with straight legs). Angles are kept inside the joint's own limits."""
+    not how it stands (a dog with straight legs). Angles are kept inside the joint's own limits.
+
+    ``assets`` (issue #96): the folder with the real assets of this computer; ``None`` draws stand-ins."""
     pose = pose if isinstance(pose, dict) else {}
     model_dir = Path(model_dir)
     if family not in FAMILIES:
@@ -260,7 +220,10 @@ def build(model_dir, scene, family, pose=None):
     spec.option.integrator = mujoco.mjtIntegrator.mjINT_IMPLICITFAST
     spec.compiler.balanceinertia = True
     spec.compiler.boundmass, spec.compiler.boundinertia = 0.001, 1e-6
-    _add_scene(spec, scene)
+    try:
+        missing = _add_scene(spec, scene, assets)
+    except (OSError, ValueError, RuntimeError, TypeError, KeyError) as exc:
+        raise BuildError(f'环境里的素材没有建出来：{str(exc)[:400]}') from None
     start = scene['robot']
     fixed = family in FIXED_BASE
     try:
@@ -304,6 +267,7 @@ def build(model_dir, scene, family, pose=None):
         raise BuildError(f'MuJoCo 没能建立这个模型：{str(exc)[:600]}') from None
     data = mujoco.MjData(model)
     world = World(model, data, family=family, joints=joints, places=scene['places'], start=start)
+    world.missing = missing                     # issue #96: assets the scene names that were drawn as stand-ins
     for index, joint in enumerate(joints):
         lower, upper = joint.get('lower'), joint.get('upper')
         wanted = pose.get(joint['name'])

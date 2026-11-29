@@ -293,7 +293,9 @@ class SimProfiles:
                  'created_at': now()}
         state_dir = sims.root / robot['id']
         state_dir.mkdir(parents=True, exist_ok=True)
-        config = {'model_dir': str(model_dir), 'scene': mujoco_scene.validate(mujoco_scene.EMPTY), 'family': family,
+        scene = self.platform.mujoco.empty_scene(at_once=True)      # issue #96: under a real sky, on a real floor, once they are on this computer
+        config = {'model_dir': str(model_dir), 'scene': scene, 'family': family,
+                  'assets_dir': str(self.platform.mujoco.assets_dir),
                   'vendor': profile['vendor'], 'model': profile['model'], 'name': name,
                   'pose': pose_of(profile, [j['name'] for j in meta.get('joints', [])]),
                   'instance_id': 'mujoco-' + robot['id'][-12:], 'view_dir': str(state_dir / 'view')}

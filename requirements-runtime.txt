@@ -8,3 +8,9 @@ pycparser==3.11
 # Issue #51: MuJoCo simulation (the engine without its viewer and studio) and what it needs.
 mujoco-core==4.0.1
 numpy==2.5.5
+# Issue #96: MuJoCo's physically based renderer (Filament) for the simulation's pictures, and what it asks for;
+# Pillow reads the JPEG maps of downloaded simulation assets (MuJoCo itself reads only PNG).
+mujoco-studio==4.0.1
+mujoco-studio-wasm==4.0.1
+websockets==17.4
+pillow==13.0.0
