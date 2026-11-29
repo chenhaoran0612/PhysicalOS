@@ -556,6 +556,7 @@ def main():
     app=Application(args.state_dir,args.operator_email)
     app.cloud_auto_login=cloud_auto_login.enabled_by_environment()     # issue #36
     run_records.FOLLOW=run_records.enabled_by_environment()            # issue #70: runs are followed in the app, not in a test's Platform
+    from . import sim_assets; sim_assets.ONLINE=True                    # issue #96: the app fetches simulation assets; a test's Platform never does
     server=FastBindHTTPServer(('127.0.0.1',args.port),make_handler(app))
     server.daemon_threads=True
     print(f'NeuxMind Physical OS http://127.0.0.1:{server.server_port}',flush=True)

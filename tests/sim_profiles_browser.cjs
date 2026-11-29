@@ -113,7 +113,7 @@ const engine = process.env.BRAIN_BROWSER === 'webkit' ? playwright.webkit : play
     await page.evaluate(id => action('sim-live', id), added.id);
     const frame = page.locator('#dialog[open] #mj-frame');
     await frame.waitFor({state: 'attached', timeout: 90000});
-    await eventually(() => frame.evaluate(img => !img.hidden && img.complete && img.naturalWidth === 480), `the live picture of ${profile.id} did not appear`, 60000);
+    await eventually(() => frame.evaluate(img => !img.hidden && img.complete && [960, 480].includes(img.naturalWidth)), `the live picture of ${profile.id} did not appear`, 60000);
     const mode = await page.evaluate(async id => (await api('robots/live', {robot_id: id, project_id: state.robot_home})).state?.mode, added.id);
     must(mode === 'sim:stand' || profile.type === 'manipulator', `${profile.id} is not standing: ${mode}`);
     await shot('sim54-live-' + profile.id);

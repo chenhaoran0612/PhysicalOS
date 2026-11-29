@@ -56,6 +56,15 @@ HIDDEN+=['brainos.mujoco_body','brainos.mujoco_tool','mujoco','mujoco.renderer',
 BINARIES=['mujoco']
 # Issue #63: the simulated duck's body (--adapter brainos.duck_body:body) and its physics child (--nx-duck-engine).
 HIDDEN+=['brainos.duck_body','brainos.duck_engine','brainos.duck_policy','brainos.duck_paths']
+# Issue #96: the physically based renderer (mujoco-studio: one extension module with the Filament engine, found by name at
+# run time, and the folder of materials it reads next to itself), the reader of downloaded assets (Pillow for their
+# JPEG maps) and the catalogue of what may be downloaded. The studio's viewer, web server and their packages are not
+# imported and so not packed.
+HIDDEN+=['brainos.mujoco_render','brainos.mujoco_look','brainos.mujoco_view','brainos.sim_asset_prepare','mujoco.studio','mujoco.studio._studio',
+         'mujoco.mjrf','mujoco.rendering.filament.renderer','PIL.Image','PIL.JpegImagePlugin','PIL.PngImagePlugin']
+import importlib.util as _util
+_MUJOCO=pathlib.Path((_util.find_spec('mujoco').submodule_search_locations or [''])[0]) if _util.find_spec('mujoco') else pathlib.Path('mujoco-not-installed')
+DATA+=[(_MUJOCO/'studio'/'assets','mujoco/studio/assets'),(ROOT/'brainos'/'sim_asset_data','brainos/sim_asset_data')]
 
 
 def run(args):
@@ -226,7 +235,58 @@ def mujoco_smoke(backend,work):
     result=json.loads(lines[-1])
     assert result.get('ok') is True and result['summary']['joints']==['hip'],result
     # The picture needs OpenGL, which a build machine without a display may lack: reported, not required.
-    return {'mujoco':'ok','mujoco_preview':result.get('preview') is True,'mujoco_render_error':result.get('render_error','')}
+    report={'mujoco':'ok','mujoco_preview':result.get('preview') is True,'mujoco_render_error':result.get('render_error','')}
+    report.update(realism_smoke(backend,work,env))   # issue #96
+    return report
+
+
+def realism_smoke(backend,work,env):
+    """Issue #96: the frozen backend converts downloaded assets (a glTF model, JPEG maps, an HDR sky: made-up ones),
+    builds a scene with them, draws it with the physically based renderer, and its view child draws a live frame."""
+    sys.path.insert(0,str(ROOT/'tests'))
+    import sim_assets_fixture
+    from brainos import mujoco_build,mujoco_scene,mujoco_view,sim_assets
+    catalog=sim_assets_fixture.make(work/'host')
+    sim_assets.use_catalog(catalog)
+    try:
+        sim_assets_fixture.place(work/'host',work/'assets')
+        scene=mujoco_scene.validate(sim_assets_fixture.SCENE)
+    finally:
+        sim_assets.use_catalog(None)
+    config={'model_dir':str(work/'model'),'scene':scene,'family':'quadruped','assets_dir':str(work/'assets'),'view_dir':str(work/'view')}
+    (work/'real.json').write_text(json.dumps(config,ensure_ascii=False));(work/'view').mkdir()
+    env={**env,sim_assets.CATALOG_ENV:str(catalog)}
+    done=subprocess.run([str(backend),'--nx-mujoco-tool','check',str(work/'real.json'),str(work/'real')],capture_output=True,text=True,timeout=300,env=env,cwd=str(work))
+    lines=done.stdout.strip().splitlines()
+    assert done.returncode==0 and lines,(done.returncode,done.stderr[-800:])
+    result=json.loads(lines[-1])
+    assert result.get('ok') is True and result['summary']['assets_missing']==[],result
+    report={'realism':'ok','realism_renderer':result.get('renderer',''),'realism_renderer_note':result.get('renderer_note','')}
+    if result.get('preview'):      # a build machine with graphics: the picture must come from the new renderer, and so must a live frame
+        assert result['renderer']=='filament',result
+        os.environ[sim_assets.CATALOG_ENV]=str(catalog)
+        try:
+            world=mujoco_build.build(work/'model',scene,'quadruped',None,work/'assets')
+            with mock_command(mujoco_view,lambda path:[str(backend),'--nx-mujoco-tool','view',str(path)]):
+                painter=mujoco_view.Painter(work/'real.json')
+                try:
+                    painter.paint(world.data.qpos,world.base_pose())
+                    report['realism_live']=painter.renderer
+                finally:
+                    painter.close()
+        finally:
+            os.environ.pop(sim_assets.CATALOG_ENV,None)
+        assert report['realism_live']=='filament' and (work/'view'/'frame.png').read_bytes().startswith(b'\x89PNG'),report
+    return report
+
+
+class mock_command:
+    def __init__(self,module,command):
+        self.module,self.command=module,command
+    def __enter__(self):
+        self.old,self.module.command=self.module.command,self.command
+    def __exit__(self,*_):
+        self.module.command=self.old
 
 
 def duck_smoke(backend,work):

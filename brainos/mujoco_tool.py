@@ -16,13 +16,15 @@ import json
 import sys
 from pathlib import Path
 
-PREVIEW_SIZE = (480, 640)
+PREVIEW_SIZE = (720, 1280)      # height, width (issue #96: was 480 × 640)
 
 
 def _preview(world, out_dir):
+    """Writes ``preview.png``; returns which renderer drew it and, for the classic one, why (issue #96)."""
     import mujoco
+    from . import mujoco_render
     from .mujoco_body import png
-    renderer = mujoco.Renderer(world.model, PREVIEW_SIZE[0], PREVIEW_SIZE[1])
+    picture = mujoco_render.Picture(world.model, PREVIEW_SIZE[0], PREVIEW_SIZE[1])
     camera = mujoco.MjvCamera()
     camera.type = mujoco.mjtCamera.mjCAMERA_FREE
     x, y, _yaw, height = world.base_pose()
@@ -32,10 +34,9 @@ def _preview(world, out_dir):
     cy = (min(p[1] for p in points) + max(p[1] for p in points)) / 2.0
     spread = max(max(abs(p[0] - cx), abs(p[1] - cy)) for p in points)
     camera.lookat[:] = [cx, cy, max(0.3, height)]
-    camera.distance = max(2.5, 2.6 * spread + 1.5)
-    camera.azimuth, camera.elevation = 135.0, -35.0
-    renderer.update_scene(world.data, camera)
-    (out_dir / 'preview.png').write_bytes(png(renderer.render()))
+    mujoco_render.aim(world.model, world.data, camera, max(2.5, 1.7 * spread + 1.8))      # from the south, not from behind a wall
+    (out_dir / 'preview.png').write_bytes(png(picture.render(world.data, camera)))
+    return picture.kind, picture.note
 
 
 def check(config_path, out_dir):
@@ -63,7 +64,7 @@ def check(config_path, out_dir):
         return {'ok': False, 'error': f'这个机器人模型不能作为仿真机器人：{exc}'}
     result = {'ok': True, 'summary': summary, 'preview': False, 'render_error': ''}
     try:
-        _preview(world, out_dir)
+        result['renderer'], result['renderer_note'] = _preview(world, out_dir)
         result['preview'] = True
     except Exception as exc:                # no OpenGL on this computer: the scene is still valid
         result['render_error'] = str(exc)[:300]
@@ -72,6 +73,9 @@ def check(config_path, out_dir):
 
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
+    if len(argv) == 2 and argv[0] == 'view':           # issue #96: the live picture of a simulated robot (mujoco_view)
+        from . import mujoco_view
+        return mujoco_view.serve(argv[1])
     if len(argv) != 3 or argv[0] != 'check':
         print(json.dumps({'ok': False, 'error': '用法：mujoco_tool check CONFIG.json OUT_DIR'}, ensure_ascii=False))
         return 2

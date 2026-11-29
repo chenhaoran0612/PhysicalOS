@@ -1,0 +1,13 @@
+Simulation assets (issue #96)
+=============================
+
+The application does not contain 3D models, surface materials or sky panoramas for its simulation
+environments. When an environment is built, the ones it names are downloaded from Poly Haven
+(https://polyhaven.com) and kept on this computer under <workspace>/sim-assets/.
+
+Everything Poly Haven publishes is dedicated to the public domain under CC0 1.0
+(https://creativecommons.org/publicdomain/zero/1.0/): free to use for any purpose, without attribution.
+The application's list of what it may download (brainos/sim_asset_data/catalog.json: names, sizes,
+checksums) was written from Poly Haven's public API by scripts/sim_assets_catalog.py.
+
+Thank you to Poly Haven and its artists.

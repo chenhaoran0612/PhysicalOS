@@ -37,7 +37,7 @@ from neuxmind_runtime.adapters.sim_quadruped import MAX_VX, NAV_SPEED, SimQuadru
 from neuxmind_runtime.clock import RealClock
 from neuxmind_runtime.hal import FAILED
 
-from . import mujoco_build
+from . import mujoco_build, mujoco_render, mujoco_view
 
 CONFIG_NAME = 'mujoco.json'
 CONFIG_ENV = 'NEUXMIND_MUJOCO_CONFIG'
@@ -49,9 +49,9 @@ POSTURE_HEIGHT = {'stand': 1.0, 'sit': 0.65, 'lie': 0.35}     # share of the sta
 SETTLE_S = 2.0
 JOINT_ARRIVED = 0.03
 JOINT_AT_REST = 0.1            # rad/s (m/s): a joint swinging through its target has not arrived
-FRAME_PERIOD_S = 0.4
+FRAME_PERIOD_S = 0.25         # issue #96: the Filament renderer draws a frame in milliseconds; the PNG is the cost
 WATCH_FRESH_S = 6.0
-FRAME_SIZE = (360, 480)       # height, width
+FRAME_SIZE = (540, 960)       # height, width (issue #96: was 360 × 480)
 TICK_S = 0.02
 
 
@@ -81,7 +81,8 @@ class _Physics:
 
     def _init_physics(self, config):
         self.config = config
-        self.world = mujoco_build.build(config['model_dir'], config['scene'], config['family'], config.get('pose'))
+        self.world = mujoco_build.build(config['model_dir'], config['scene'], config['family'], config.get('pose'),
+                                        config.get('assets_dir'))          # issue #96
         self.fault = ''
         self.touch = []
         self._viewer = None
@@ -419,6 +420,9 @@ class Viewer(threading.Thread):
         super().__init__(name='nx-mujoco-view', daemon=True)
         self.body, self.dir, self.closed = body, view_dir, closed
         self.error = ''
+        self.renderer = ''          # issue #96: which renderer draws the frames, once one does
+        self.note = ''              # why the classic renderer draws them, when the other one was wanted
+        self.config_path = Path(os.environ.get(CONFIG_ENV) or CONFIG_NAME).resolve()
 
     def _watched(self):
         try:
@@ -432,37 +436,57 @@ class Viewer(threading.Thread):
         os.replace(part, self.dir / name)
 
     def run(self):
+        """Issue #96: the pictures come from a child process (``mujoco_view``: the physically based renderer needs a
+        process's main thread). When the child cannot be had, this thread draws them itself with the classic
+        renderer, as it did before."""
         import mujoco
         self.dir.mkdir(parents=True, exist_ok=True)
         world = self.body.world
-        renderer = camera = data = None
+        painter = renderer = camera = data = far = None
+        own = os.environ.get(mujoco_render.RENDERER_ENV) == mujoco_render.CLASSIC or not mujoco_render.available()
         first = True
-        while not self.closed.is_set():
-            if first or self._watched():
-                qpos, base, touching, objects, at = self.body.snapshot()
-                state = {'t': at, 'touching': touching, 'objects': objects, 'fault': self.body.fault,
-                         'pose': [round(v, 4) for v in base], 'render_error': self.error}
-                try:
-                    if renderer is None and not self.error:
-                        renderer = mujoco.Renderer(world.model, FRAME_SIZE[0], FRAME_SIZE[1])
-                        data = mujoco.MjData(world.model)
-                        camera = mujoco.MjvCamera()
-                        camera.type = mujoco.mjtCamera.mjCAMERA_FREE
-                        camera.azimuth, camera.elevation = 135.0, -28.0
-                        reach = 1.2 if world.fixed_base else max(world.stand_height * 2.0, 0.6)
-                        camera.distance = max(2.2, 4.0 * reach)
-                    if renderer is not None:
-                        data.qpos[:] = qpos
-                        mujoco.mj_forward(world.model, data)
-                        camera.lookat[:] = [base[0], base[1], 0.4 if world.fixed_base else base[3]]
-                        renderer.update_scene(data, camera)
-                        self._write('frame.png', png(renderer.render()))
-                except Exception as exc:        # no OpenGL here: the state is still worth showing
-                    self.error = state['render_error'] = f'画面渲染不可用：{str(exc)[:200]}'
-                    renderer = None
-                self._write('state.json', json.dumps(state, ensure_ascii=False).encode())
-                first = False
-            self.closed.wait(FRAME_PERIOD_S)
+        try:
+            while not self.closed.is_set():
+                if first or self._watched():
+                    qpos, base, touching, objects, at = self.body.snapshot()
+                    state = {'t': at, 'touching': touching, 'objects': objects, 'fault': self.body.fault,
+                             'pose': [round(v, 4) for v in base], 'render_error': self.error, 'renderer': self.renderer}
+                    if first:                       # what the robot touches is known at once; the first picture may take a while
+                        self._write('state.json', json.dumps(state, ensure_ascii=False).encode())
+                    if not own:
+                        try:
+                            if painter is None:
+                                painter = mujoco_view.Painter(self.config_path)
+                            painter.paint(qpos, base)
+                            self.renderer = state['renderer'] = painter.renderer
+                            self.note = painter.note    # the child itself fell back to the classic renderer, and why
+                        except Exception as exc:        # whatever went wrong with the child: this thread draws from here on
+                            if painter is not None:
+                                painter.close()
+                            own, painter, self.note = True, None, str(exc)[:240]
+                    if own:
+                        try:
+                            if renderer is None and not self.error:
+                                renderer = mujoco_render.Picture(world.model, FRAME_SIZE[0], FRAME_SIZE[1], prefer=mujoco_render.CLASSIC)
+                                self.renderer = state['renderer'] = renderer.kind
+                                data = mujoco.MjData(world.model)
+                                camera, far = mujoco_view.camera_for(world)
+                            if renderer is not None:
+                                data.qpos[:] = qpos
+                                mujoco.mj_forward(world.model, data)
+                                mujoco_view.look_at(world, data, camera, far, base)
+                                self._write('frame.png', png(renderer.render(data, camera)))
+                        except Exception as exc:        # no OpenGL here: the state is still worth showing
+                            self.error = state['render_error'] = f'画面渲染不可用：{str(exc)[:200]}'
+                            renderer = None
+                    if self.note:
+                        state['renderer_note'] = self.note
+                    self._write('state.json', json.dumps(state, ensure_ascii=False).encode())
+                    first = False
+                self.closed.wait(FRAME_PERIOD_S)
+        finally:
+            if painter is not None:
+                painter.close()
 
 
 def body(time_scale=1.0):

@@ -141,7 +141,7 @@ const PRODUCT = 'Acme Robotics Go-7';
     await scene.locator('[data-mj-action="start"]').click();
     await dialog.locator('#mj-frame').waitFor({state: 'attached', timeout: 90000});
     await eventually(() => loaded(dialog.locator('#mj-frame')), 'the live picture of the simulation did not appear', 40000);
-    must(await dialog.locator('#mj-frame').evaluate(img => img.naturalWidth === 480 && img.naturalHeight === 360), 'The live picture has an unexpected size');
+    must(await dialog.locator('#mj-frame').evaluate(img => img.naturalWidth === 960 && img.naturalHeight === 540), 'The live picture has an unexpected size');
     await eventually(async () => (await dialog.locator('#mj-touch').innerText()).includes('没有碰到环境里的东西'), 'the simulation does not say what the robot touches');
     must((await dialog.innerText()).includes('仿真'), 'The live dialog does not mark the robot as simulated');
     await shot('4-live');

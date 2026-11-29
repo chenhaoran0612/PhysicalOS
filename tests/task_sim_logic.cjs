@@ -104,5 +104,11 @@ ok(t.tsimEnvironment({problem: null}, {id: 'goto_place', build: {busy: true, sta
   'the building panel names the model the build switched to');
 ok(!t.tsimEnvironment({problem: null}, {id: 'goto_place', build: {busy: true, status: 'generating'}, environment: null}).includes('TokenFans'),
   'a build on the default model says nothing about models');
+// Issue #96: while assets are downloaded the page says which one, and only then.
+ok(t.tsimEnvironment({problem: null}, {id: 'goto_place', build: {busy: true, status: 'fetching', progress: '3 / 28：模型 Barrel 01'}, environment: null}).includes('3 / 28：模型 Barrel 01'),
+  'the download in progress is named');
+ok(!t.tsimEnvironment({problem: null}, {id: 'goto_place', build: {busy: true, status: 'checking', progress: '3 / 28：模型 Barrel 01'}, environment: null}).includes('3 / 28'),
+  'a stale progress line is not shown once the check has begun');
+ok(t.tsimEnvironment({problem: null}, {id: 'goto_place', build: {busy: true, status: 'generating'}, environment: null}).includes('30 分钟'), 'the wait for the agent is said honestly');
 
 console.log(`task_sim_logic: ${checks} checks passed`);

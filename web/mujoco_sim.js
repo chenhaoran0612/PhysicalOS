@@ -8,10 +8,11 @@
 // Loaded after delivery.js, sim.js and robot_model.js; it wraps deliveryOpen and simLiveOpen and listens
 // for its own data-mj-* attributes. Rules: brainos/mujoco_sim.py, docs/MUJOCO_SIM.md.
 
-const MJ_STATES = {preparing: ['正在取机器人模型', 'blue'], generating: ['工程助手正在写环境', 'blue'], checking: ['正在检查并生成预览', 'blue'],
+const MJ_STATES = {preparing: ['正在取机器人模型', 'blue'], generating: ['工程助手正在写环境', 'blue'], fetching: ['正在下载素材', 'blue'], checking: ['正在检查并生成预览', 'blue'],
   awaiting_review: ['等你确认', 'warn'], confirmed: ['已确认', 'good'], rejected: ['不用', ''], failed: ['没有做成', 'bad']};
 const MJ_BUSY_TEXT = {preparing: '正在从资料库取机器人模型并解开；模型大时要等一会儿。',
-  generating: '工程助手正在按应用的步骤写环境描述，一般一两分钟。它可能会请你批准一条本地命令：点“查看过程”。',
+  generating: '工程助手正在按应用的步骤布置一个真实的环境：选天空、地面和墙的材质，摆上模型。细致的环境要十几分钟，最长 30 分钟。它可能会请你批准一条本地命令：点“查看过程”。',
+  fetching: '正在从 Poly Haven 下载这个环境用到的模型、材质和天空（只下载这台电脑上还没有的，以后重复使用）。',
   checking: '正在用 MuJoCo 试着建立这个环境，并生成预览。'};
 const MJ_SOURCES = {agent: '工程助手生成', empty: '空场地'};
 const MJ_POLL_MS = 2000, MJ_FRAME_MS = 500, MJ_VIEW_EVERY = 3;
@@ -57,7 +58,7 @@ function mjSceneCard(scene, view) {
   return `<article class="mj-scene" data-mj-scene="${h(scene.id)}" data-mj-status="${h(scene.status)}"><div class="mj-scene-head">` +
     `${badge(name, tone)}<span class="cell-sub">${h(MJ_SOURCES[scene.source] || scene.source)} · ${date(scene.created_at)} · ` +
     `机器人模型 ${h(scene.material?.filename || '')}（版本 ${h(scene.material?.version || '')}）</span></div>` +
-    (scene.busy ? `<p class="mj-busy" aria-live="polite">${h(MJ_BUSY_TEXT[scene.status] || '')}</p>` : '') +
+    (scene.busy ? `<p class="mj-busy" aria-live="polite">${h(MJ_BUSY_TEXT[scene.status] || '')}${scene.status === 'fetching' && scene.progress ? ' ' + h(scene.progress) : ''}</p>` : '') +
     (scene.error ? notice(h(scene.error), true) : '') + (scene.notes || []).map(note => notice(h(note), true)).join('') +
     (scene.scene?.summary ? `<p class="mj-summary">${h(scene.scene.summary)}</p>` : '') +
     (picture || lines ? `<div class="mj-scene-body">${picture}${lines}</div>` : '') +
