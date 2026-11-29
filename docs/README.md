@@ -58,10 +58,15 @@
 | [MODEL_HUB_HISTORY.md](MODEL_HUB_HISTORY.md) | 一轮改进的候选版本从历史中选：模型已有的版本，小鸭的技能模型还有训练看板评估过的模型文件（只从本机的看板取，按 SHA-256 核对后收进模型库）（issue #76） |
 | [ICONS.md](ICONS.md) | 图标表：全部图标一种画法（24 网格、线宽 1.75、圆角、不填色），侧栏每页有自己的图标；按钮和提示里的符号（← ↗ ✓ × ☰ …）在页面渲染后画成图标，原字符留在页面里；标志 A（N 加箭头），侧栏、登录页和安装包图标是同一个；新增侧栏页面要在 `NX_ICON_PATHS` 里加同名图标（issue #72） |
 | [SKILL_PRODUCTS.md](SKILL_PRODUCTS.md) | 技能包按品牌型号归属：「安装技能包」只列出这台机器人品牌型号的技能包和通用技能包，别的品牌型号的包不显示也装不上；归属表 `runtime/examples/skills/products.json`（issue #69） |
-| [RUN_RECORDS.md](RUN_RECORDS.md) | 运行数据：每次运行跟到结束并保存结果、事件和采样；「验证与测试」「部署与运行」是数字板加记录列表，「仿真试运行」加了仿真运行记录；点一行看这次运行的路线、曲线、步骤和事件（issue #70） |
+| [RUN_RECORDS.md](RUN_RECORDS.md) | 运行数据：每次运行跟到结束并保存结果、事件和采样；「验证与测试」「部署与运行」是数字板加记录列表（issue #86、#87 起在任务里），「仿真试运行」外面只有数字板、记录在任务和技能里（issue #85）；点一行看这次运行的路线、曲线、步骤和事件（issue #70） |
+| [HARNESS_TASKS.md](HARNESS_TASKS.md) | 验证与测试外面只列任务卡片；数字板、三个操作和全部记录在任务里；不属于任何任务的记录单独一张卡片（issue #86） |
+| [DEPLOY_TASKS.md](DEPLOY_TASKS.md) | 部署与运行按任务看：外面只列任务卡片，发布版本和运行与操作记录在任务里（issue #87） |
 | [TASK_SIM.md](TASK_SIM.md) | 仿真试运行按任务来做：页面只列任务；任务的品牌型号决定仿真哪一种机器人，进入任务后按技能列出，每个技能有自己的环境，由工程助手构建一次、保存在任务上（构建有 400000 Token 的额度），进入仿真时装上用到的技能（issue #66、#74、#75） |
 | [BRAND_MODEL_INPUT.md](BRAND_MODEL_INPUT.md) | 品牌、型号各一个可下拉可输入的框，添加机器人和资料库上传都用它（issue #61） |
 | [COMPUTE_STATS.md](COMPUTE_STATS.md) | 「平台模型与算力」的四个数字和「使用记录」来自账户实际记录的用量：工程助手的 Tokens 和会话、仿真运行和评测、模型改进和训练出处（issue #88） |
+| [USAGE_BILLING.md](USAGE_BILLING.md) | 「用量与账单」显示真实用量：已用 Tokens 及其构成、按模型、按会话，计费方与 TokenFans 余额（issue #93） |
+| [PROMPT_BOXES.md](PROMPT_BOXES.md) | 提示框和勾选框：只留警告、结果和下一步；交给助手的授权默认勾上，真机和不可撤销的操作由人来勾；统一排版（issue #89） |
+| [ROBOT_ADD.md](ROBOT_ADD.md) | 添加机器人只有仿真和真机两项：两张卡片，真机默认 SSH，按服务地址连接在真机表单底部（issue #91） |
 | [PAGE_TITLES.md](PAGE_TITLES.md) | 侧栏页面的标题统一按「工作台」的写法（issue #57） |
 | [SIM_PROFILES.md](SIM_PROFILES.md) | 仿真机器人按类型、品牌、型号添加：内置档案、模型包怎么打、同一品牌型号的不同写法、旧仿真机器人删除一次（issue #54） |
 | [MUJOCO_SIM.md](MUJOCO_SIM.md) | 用 MuJoCo 仿真机器人应用：交付清单里的「仿真环境」、工程助手写环境和人确认、仿真里有什么没有什么（不模拟步态）、结果不算现场证据、验证范围（只用编造的模型）（issue #51） |
