@@ -114,6 +114,9 @@
 .thesis li { padding: 40px 0 0 34px; border-left: 2px solid var(--hair); font-size: 92px; font-weight: 600; line-height: 1.2; letter-spacing: .02em; }
 .thesis li:nth-child(even) { margin-top: 120px; color: var(--lime); }
 .thesis b { display: block; margin-bottom: 26px; font: 500 22px/1 var(--mono); letter-spacing: .24em; color: var(--mint); }
+.motto { position: absolute; left: var(--pad); right: var(--pad); top: 730px; font-size: 64px; font-weight: 600; letter-spacing: .02em; }
+.motto em { color: var(--lime); font-style: normal; }
+.motto small { display: block; margin-top: 22px; font-size: 34px; font-weight: 400; color: var(--dim); letter-spacing: .08em; }
 .finale { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding-bottom: 40px; }
 .finale .mark { width: 132px; height: 132px; }
 .brand-big { margin-top: 34px; font: 500 58px/1 var(--latin); }
