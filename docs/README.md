@@ -65,6 +65,7 @@
 | [BRAND_MODEL_INPUT.md](BRAND_MODEL_INPUT.md) | 品牌、型号各一个可下拉可输入的框，添加机器人和资料库上传都用它（issue #61） |
 | [COMPUTE_STATS.md](COMPUTE_STATS.md) | 「平台模型与算力」的四个数字和「使用记录」来自账户实际记录的用量：工程助手的 Tokens 和会话、仿真运行和评测、模型改进和训练出处（issue #88） |
 | [USAGE_BILLING.md](USAGE_BILLING.md) | 「用量与账单」显示真实用量：已用 Tokens 及其构成、按模型、按会话，计费方与 TokenFans 余额（issue #93） |
+| [OPEN_PLATFORM.md](OPEN_PLATFORM.md) | 开放平台与使用说明：第三方用 API Key 经云平台读全部功能，写只有调用技能、停止和发布技能包；应用共享摘要到云端（默认关）；侧栏「开放平台」「使用说明」两页（issue #94） |
 | [PROMPT_BOXES.md](PROMPT_BOXES.md) | 提示框和勾选框：只留警告、结果和下一步；交给助手的授权默认勾上，真机和不可撤销的操作由人来勾；统一排版（issue #89） |
 | [ROBOT_ADD.md](ROBOT_ADD.md) | 添加机器人只有仿真和真机两项：两张卡片，真机默认 SSH，按服务地址连接在真机表单底部（issue #91） |
 | [PAGE_TITLES.md](PAGE_TITLES.md) | 侧栏页面的标题统一按「工作台」的写法（issue #57） |
