@@ -31,7 +31,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import agent_runtime, body_types, mujoco_model, mujoco_scene, package_fetch, robot_model, robot_scope, runtime_bridge, sim_assets
+from . import agent_runtime, body_types, mujoco_model, mujoco_scene, package_fetch, robot_model, robot_scope, runtime_bridge, sim_assets, sim_camera
 from .contracts import required_text
 from .errors import CodedError
 
@@ -64,6 +64,94 @@ UNAVAILABLE = '503 Service Unavailable'          # how the engine reports the HT
 MATERIAL_LIMIT = 8
 MATERIAL_CHARS = 3000
 MAX_FRAME_BYTES = 12 * 1024 * 1024       # issue #96 (was 4 MiB): a 1280 × 720 picture full of detail
+ORBIT_IDLE_S = 120                       # an environment nobody has turned for this long is no longer kept drawn
+ORBIT_BUSY_WAIT_S = 30                   # a movement waits this long for the one before it (the first one builds the place)
+ORBIT_CLOSE_WAIT_S = 5
+LIVE_CAMERA = {'azimuth': 110.0, 'elevation': -20.0, 'zoom': 1.0}      # until the drawer has said where its camera stands
+SCENE_ID = re.compile(r'[A-Za-z0-9_-]{1,80}')
+
+
+class Orbit:
+    """Issue #96: an environment turned with the mouse. The preview of an environment is one picture, drawn when it
+    was checked. To look at it from elsewhere the place is built once more, in a drawing child of its own
+    (``mujoco_view``, started with ``still``), which then draws a picture for every movement of the mouse. One
+    environment at a time; the child ends when nobody has turned it for ORBIT_IDLE_S, and with the app."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.painter = self.scene_id = self.view = self.timer = None
+        self.closed = False
+
+    def _end(self):
+        if self.timer is not None:
+            self.timer.cancel()
+        if self.painter is not None:
+            self.painter.close()
+        self.painter = self.scene_id = self.view = self.timer = None
+
+    def _idle(self, timer):
+        with self.lock:
+            if self.timer is timer:                 # not one that a later movement replaced while this waited for the lock
+                self._end()
+
+    def close(self):
+        """For good: the child is ended at once, also one that is still starting for a request."""
+        self.closed = True
+        painter = self.painter
+        if painter is not None:
+            painter.close()                         # whoever waits for it gets its refusal
+        if self.lock.acquire(timeout=ORBIT_CLOSE_WAIT_S):
+            try:
+                self._end()
+            finally:
+                self.lock.release()
+
+    def turn(self, scene_id, scene_dir, change):
+        """Draw ``scene_id`` after this movement of the mouse (``sim_camera.turned``; ``{'reset': True}``: as its
+        preview shows it); returns where the camera stands. The first movement starts the child, which takes as
+        long as building the environment did."""
+        from . import mujoco_view
+        reset = change.get('reset') is True
+        if not reset:
+            sim_camera.turned(LIVE_CAMERA, change)          # refused before anything is started for it
+        if self.closed or not self.lock.acquire(timeout=ORBIT_BUSY_WAIT_S):
+            raise ValueError('三维视图正在准备另一个画面，请稍等再转')
+        try:
+            if self.scene_id != scene_id or self.painter is None:
+                self._end()
+                view = scene_dir / 'orbit'
+                view.mkdir(parents=True, exist_ok=True, mode=0o700)
+                sim_camera.save(view, None)
+                try:
+                    config = json.loads((scene_dir / 'check.json').read_text(encoding='utf-8'))
+                except (OSError, ValueError):
+                    raise ValueError('这个环境是旧版本留下的，不能转动查看；「重新构建」后可以') from None
+                (scene_dir / 'orbit.json').write_text(json.dumps({**config, 'view_dir': str(view), 'still': True}, ensure_ascii=False),
+                                                      encoding='utf-8')
+                self.scene_id, self.view = scene_id, view
+                self.painter = mujoco_view.Painter(scene_dir / 'orbit.json', env=runtime_bridge.child_env(), cwd=str(scene_dir))
+                if self.closed:
+                    raise mujoco_view.PainterError('应用正在关闭')
+                self.painter.paint_still()                  # as the preview shows it: where the turning starts from
+            sim_camera.save(self.view, None if reset else sim_camera.turned(sim_camera.load(self.view) or self.painter.camera, change))
+            self.painter.paint_still()
+            if self.timer is not None:
+                self.timer.cancel()
+            self.timer = threading.Timer(ORBIT_IDLE_S, lambda: self._idle(timer))
+            timer = self.timer
+            timer.daemon = True
+            timer.start()
+            return {'camera': self.painter.camera, 'renderer': self.painter.renderer}
+        except mujoco_view.PainterError as exc:
+            self._end()
+            raise ValueError(f'这个环境的三维视图没有画出来：{exc}') from None
+        except BaseException:
+            self._end()                                     # nothing is left drawing for a movement that failed
+            raise
+        finally:
+            self.lock.release()
+
+
 SUPPORTED = ('manipulator', 'quadruped', 'mobile', 'humanoid')
 INTERRUPTED = '应用在生成或检查这个环境时退出了；请重新生成'
 STATUS_NAMES = {'usable': '可用', 'parsed': '待确认', 'parsing': '解析中', 'failed': '没解析出来', 'stored': '已入库'}
@@ -186,6 +274,8 @@ class MujocoSim:
         self.scene_notes = {}                                       # what was left out of a scene an agent wrote, by scene id
         self.lock = threading.RLock()
         self.threads = {}
+        self.orbiting = Orbit()                                     # issue #96
+        self.camera_lock = threading.Lock()
         self.model_locks = {}
         self.closing = False
         for record in self.store.list(KIND):           # nothing is resumed after the app was closed
@@ -647,6 +737,56 @@ class MujocoSim:
             return None
         return self._picture(self.scenes_dir / record['id'] / 'preview.png')
 
+    # ------------------------------------------------------------ issue #96: turning the pictures with the mouse
+    def _scene_dir(self, scene_id):
+        if not isinstance(scene_id, str) or not SCENE_ID.fullmatch(scene_id):
+            raise ValueError('没有这个仿真环境')
+        try:
+            self.store.get(KIND, scene_id)
+        except ValueError:
+            if not self.platform.task_sim._named(scene_id):         # issue #66: a task's environment
+                raise ValueError('没有这个仿真环境') from None
+        path = self.scenes_dir / scene_id
+        if path.is_symlink() or not path.is_dir():
+            raise ValueError('这个仿真环境的文件不在了')
+        return path
+
+    def orbit(self, p):
+        """Turn an environment's picture (route ``sim/mujoco/orbit``): ``{'scene_id', 'turn', 'tilt', 'zoom'}`` in
+        degrees and a factor, or ``'reset': True``. The picture is then at ``/api/sim/mujoco/orbit?id=``."""
+        self._require_engine()
+        return self.orbiting.turn(p.get('scene_id'), self._scene_dir(p.get('scene_id')), p)
+
+    def orbit_frame(self, scene_id):
+        """The picture of the environment being turned (PNG bytes) or ``None``."""
+        try:
+            return self._picture(self._scene_dir(scene_id) / 'orbit' / 'frame.png')
+        except ValueError:
+            return None
+
+    def camera(self, p):
+        """Turn the live picture of a simulated robot (route ``sims/camera``): ``{'robot_id', 'turn', 'tilt',
+        'zoom'}``, or ``'reset': True`` for the camera that follows the robot by itself. Whoever draws the robot's
+        pictures reads the result before its next one."""
+        robot = self._robot(p.get('robot_id'))
+        if robot_scope.elsewhere(robot, p.get('project_id')):
+            raise ValueError('该机器人不属于当前项目')
+        view = self._watch(robot)
+        with self.camera_lock:
+            if p.get('reset') is True:
+                sim_camera.save(view, None)
+                return {'camera': None}
+            now = sim_camera.load(view)
+            if now is None:
+                try:
+                    raw = (view / 'state.json').read_bytes()
+                    now = sim_camera.clean((json.loads(raw) if len(raw) <= 1_000_000 else {}).get('camera'))
+                except (OSError, ValueError, AttributeError):
+                    now = None
+            camera = sim_camera.turned(now or LIVE_CAMERA, p)
+            sim_camera.save(view, camera)
+        return {'camera': camera}
+
     # ------------------------------------------------------------ the simulated robot
     def add_robot(self, p):
         """Start a simulated robot in a confirmed environment (route ``sims/mujoco``, the robots' home)."""
@@ -753,5 +893,6 @@ class MujocoSim:
     def close(self):
         """Stop waiting; what was being made is marked failed when the workspace is opened again."""
         self.closing = True
+        self.orbiting.close()
         for worker in list(self.threads.values()):
             worker.join(3)

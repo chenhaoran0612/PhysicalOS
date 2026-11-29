@@ -1,0 +1,6 @@
+/* Issue #96: a simulation picture that can be turned with the mouse (web/sim_orbit.js). */
+img[data-orbit]{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-user-drag:none}
+.orbiting,.orbiting img[data-orbit]{cursor:grabbing}
+.orbiting{user-select:none;-webkit-user-select:none}
+img[data-orbit].orbit-wait{cursor:progress;opacity:.72;transition:opacity .2s}
+@media (prefers-reduced-motion:reduce){img[data-orbit].orbit-wait{transition:none}}

@@ -175,6 +175,41 @@ class RobotModelOfTheBrandAndModel(Case):
 
 
 class EmptyEnvironment(Case):
+    def turned_with_the_mouse(self, scene):
+        """Issue #96: the environment's picture from wherever the mouse turned it to, drawn by a child that ends with the app."""
+        ask = {'project_id': self.pid, 'scene_id': scene['id']}
+        self.assertIsNone(self.sim.orbit_frame(scene['id']))
+        for wrong in ('mujoco-scene-missing', '../' + scene['id'], '', None):
+            with self.assertRaises(ValueError):
+                self.sim.orbit({**ask, 'scene_id': wrong, 'turn': 10})
+            self.assertIsNone(self.sim.orbit_frame(wrong))
+        if not scene['preview']:
+            return                                              # no off-screen graphics on this computer
+        first = self.sim.orbit({**ask, 'turn': 0})
+        child = self.sim.orbiting.painter._child
+        start, before = first['camera'], self.sim.orbit_frame(scene['id'])
+        self.assertEqual(before[:8], b'\x89PNG\r\n\x1a\n')
+        turned = self.sim.orbit({**ask, 'turn': -60, 'tilt': -15, 'zoom': 0.8})['camera']
+        self.assertAlmostEqual(turned['azimuth'], (start['azimuth'] - 60 + 180) % 360 - 180, places=1)
+        self.assertAlmostEqual(turned['elevation'], max(start['elevation'] - 15, -88), places=1)
+        self.assertAlmostEqual(turned['zoom'], start['zoom'] * 0.8, places=3)
+        after = self.sim.orbit_frame(scene['id'])
+        self.assertNotEqual(after, before)                      # another picture
+        self.assertIs(self.sim.orbiting.painter._child, child)  # from the same child
+        with self.assertRaises(ValueError):
+            self.sim.orbit({**ask, 'turn': 'left'})
+        self.assertEqual(self.sim.orbit({**ask, 'reset': True})['camera'], start)
+        self.assertNotEqual(self.sim.orbit_frame(scene['id']), after)     # as its preview shows it again
+        self.assertEqual(self.sim.preview(scene['id'])[:8], b'\x89PNG\r\n\x1a\n')      # the saved preview is untouched
+        with self.assertRaises(ValueError):
+            self.sim.orbit({**ask, 'zoom': 0})
+        self.assertIs(self.sim.orbiting.painter._child, child)  # a movement that is refused costs nothing
+        self.sim.orbiting.close()                               # what closing the app does to it (MujocoSim.close)
+        self.assertIsNotNone(child.poll())                      # nothing is left drawing
+        with self.assertRaises(ValueError):
+            self.sim.orbit({**ask, 'turn': 10})                 # and nothing is started after the app closed
+        self.assertIsNone(self.sim.orbiting.painter)
+
     def test_it_is_fetched_unpacked_built_once_and_waits_for_a_person(self):
         material = self.model()
         started = self.sim.empty(self.ask)
@@ -187,6 +222,7 @@ class EmptyEnvironment(Case):
         if scene['preview']:
             self.assertEqual(self.sim.preview(scene['id'])[:8], b'\x89PNG\r\n\x1a\n')
         self.assertNotIn('model_dir', scene)
+        self.turned_with_the_mouse(scene)
         model_dir = Path(self.app.store.root) / 'robot-models' / material['sha256']
         self.assertEqual(sorted(p.name for p in model_dir.iterdir()), ['meshes', 'model.json', 'model.urdf'])
         self.assertEqual(list((Path(self.app.store.root) / 'robot-model-cache').glob('*')), [])       # the download is not kept
@@ -380,6 +416,35 @@ class WrittenByTheAgent(Case):
 
 
 class RobotInTheEnvironment(Case):
+    def turned_with_the_mouse(self, robot, frame):
+        """Issue #96: the live picture from wherever the mouse turned it to; the robot's own process draws it."""
+        ask = {'project_id': robot_model.robot_scope.HOME, 'robot_id': robot['id']}
+        state = Path(self.app.sims.root) / robot['id'] / 'view' / 'state.json'
+        with self.assertRaises(ValueError):
+            self.sim.camera({**ask, 'turn': 'left'})
+        if not frame:
+            return                                              # no off-screen graphics on this computer
+        start = json.loads(state.read_text())['camera']         # where the camera that follows the robot stands by itself
+        self.assertEqual(start['azimuth'], 110.0)
+        turned = self.sim.camera({**ask, 'turn': -90, 'tilt': -20})['camera']
+        self.assertEqual((turned['azimuth'], turned['elevation']), (20.0, start['elevation'] - 20))
+        deadline, seen = time.monotonic() + 20, None
+        while seen != turned and time.monotonic() < deadline:
+            self.sim.frame(robot['id'])                         # asking keeps it drawing
+            seen = json.loads(state.read_text()).get('camera')
+            time.sleep(0.1)
+        self.assertEqual(seen, turned)                          # the next picture was drawn from there
+        self.assertNotEqual(self.sim.frame(robot['id']), frame)
+        again = self.sim.camera({**ask, 'zoom': 2})['camera']   # a second movement goes on from the first
+        self.assertEqual((again['azimuth'], again['zoom']), (20.0, round(turned['zoom'] * 2, 4)))
+        self.assertEqual(self.sim.camera({**ask, 'reset': True}), {'camera': None})
+        deadline = time.monotonic() + 20
+        while seen.get('azimuth') != 110.0 and time.monotonic() < deadline:
+            self.sim.frame(robot['id'])
+            seen = json.loads(state.read_text()).get('camera')
+            time.sleep(0.1)
+        self.assertEqual(seen['azimuth'], 110.0)                # it follows the robot by itself again
+
     def test_a_robot_of_the_applications_brand_and_model_runs_in_a_confirmed_environment(self):
         scene = self.confirmed()
         robot = self.sim.add_robot({'project_id': self.pid, 'scene_id': scene['id']})
@@ -402,6 +467,7 @@ class RobotInTheEnvironment(Case):
         if frame:
             self.assertEqual(frame[:8], b'\x89PNG\r\n\x1a\n')
         self.assertEqual((view['touching'], view['fault'], view['scene']['application_name']), ([], '', '送货'))
+        self.turned_with_the_mouse(robot, frame)
         self.refused('sim_scene_in_use', self.sim.remove, {'project_id': self.pid, 'scene_id': scene['id']})
         self.refused('sim_scene_in_use', self.sim.review, {'project_id': self.pid, 'scene_id': scene['id'], 'decision': 'reject'})
         self.app.sims.remove({'robot_id': robot['id']})

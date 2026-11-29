@@ -300,14 +300,16 @@ function tsimStage(view, skill) {
     return `<div class="tsim-stage" data-running=""><div class="tsim-screen">${tsimPicture({product: view.product}, null)}<div class="tsim-cover"><b>${busy ? '正在构建仿真环境…' : '这个技能还没有仿真环境'}</b>` +
       `<span>${busy ? '构建好就保存在这个技能上。' : '在旁边构建一次，保存后从这里进入。'}</span></div></div></div>`;
   }
-  const preview = saved.preview ? `<img class="tsim-preview" alt="环境预览" src="/api/sim/mujoco/preview?id=${encodeURIComponent(saved.scene_id)}">` : '';
+  // Issue #96: turned with the mouse (web/sim_orbit.js).
+  const preview = saved.preview ? `<img class="tsim-preview" alt="环境预览" draggable="false" data-orbit="scene:${tsimEsc(saved.scene_id)}" ` +
+    `src="${tsimEsc((typeof orbitSrc === 'function' ? orbitSrc : (_key, url) => url)('scene:' + saved.scene_id, `/api/sim/mujoco/preview?id=${encodeURIComponent(saved.scene_id)}`))}">` : '';
   const elsewhere = robot && robot.connected && !facts.here;
   const title = tsim.entering ? '正在启动仿真机器人…' : elsewhere ? `仿真机器人在「${tsimSkillTitle(view, robot.skill)}」的环境里`
     : robot ? '仿真机器人' + (TSIM_ROBOT[robot.state] || '没有在运行') : saved.staged ? '自带场地' : '环境已经保存';
   const note = tsim.entering ? '第一次启动要建立模型，可能要一两分钟。' : elsewhere ? '进入后它会换到这个技能的环境里。' : (robot && robot.error ? robot.error : '');
   const cover = facts.here ? '' : `<div class="tsim-cover"><b>${tsimEsc(title)}</b>${note ? `<span>${tsimEsc(note)}</span>` : ''}` +
     `<button type="button" class="button" data-tsim-enter ${tsim.entering || saved.stale ? 'disabled' : ''}>进入仿真</button></div>`;
-  return `<div class="tsim-stage" data-running="${facts.here ? '1' : ''}"><div class="tsim-screen">${preview}<img class="tsim-frame" alt="仿真的实时画面" hidden>` +
+  return `<div class="tsim-stage" data-running="${facts.here ? '1' : ''}"><div class="tsim-screen">${preview}<img class="tsim-frame" alt="仿真的实时画面" draggable="false"${facts.here && robot ? ` data-orbit="robot:${tsimEsc(robot.id)}"` : ''} hidden>` +
     `<div class="tsim-map" hidden></div>${cover}</div><div class="tsim-bar"><p class="tsim-line" role="status"></p><div class="tsim-bar-actions">` +
     (facts.here ? `<button type="button" class="button small danger" data-action="simlive-stop" data-id="${tsimEsc(robot.id)}">停止</button>` +
       `<button type="button" class="button small secondary" data-action="robot-reset" data-id="${tsimEsc(robot.id)}" data-tsim-reset hidden>解除急停</button>` +

@@ -209,6 +209,8 @@ def make_handler(application):
             extra=extra or {'/combo.js':('combo.js','text/javascript; charset=utf-8'),'/combo.css':('combo.css','text/css; charset=utf-8')}.get(urlparse(self.path).path)
             # Issue #93: 用量与账单 drawn from what the sessions really used, likewise.
             extra=extra or {'/usage_billing.js':('usage_billing.js','text/javascript; charset=utf-8'),'/usage_billing.css':('usage_billing.css','text/css; charset=utf-8')}.get(urlparse(self.path).path)
+            # Issue #96: a simulation picture turned with the mouse, likewise.
+            extra=extra or {'/sim_orbit.js':('sim_orbit.js','text/javascript; charset=utf-8'),'/sim_orbit.css':('sim_orbit.css','text/css; charset=utf-8')}.get(urlparse(self.path).path)
             # Issue #54: adding a simulated robot by type, brand and model, likewise.
             extra=extra or {'/sim_profiles.js':('sim_profiles.js','text/javascript; charset=utf-8'),'/sim_profiles.css':('sim_profiles.css','text/css; charset=utf-8')}.get(urlparse(self.path).path)
             # Issue #66: 仿真试运行 by task, likewise.
@@ -258,11 +260,14 @@ def make_handler(application):
             user=self.user()
             if not user:
                 return
-            if path in ('/api/sims/frame','/api/sim/mujoco/preview'):       # issue #51: the picture of a simulation (PNG)
+            if path in ('/api/sims/frame','/api/sim/mujoco/preview','/api/sim/mujoco/orbit'):       # issue #51: the picture of a simulation (PNG)
                 wanted=parse_qs(urlparse(self.path).query).get('id',[''])[0]
                 mujoco=application.workspace(user).mujoco
-                picture=mujoco.frame(wanted) if path=='/api/sims/frame' else mujoco.preview(wanted)
-                picture=picture or (application.workspace(user).task_sim.preview(wanted) if path!='/api/sims/frame' else None)     # issue #66: a task's environment
+                if path=='/api/sim/mujoco/orbit':                           # issue #96: the environment being turned with the mouse
+                    picture=mujoco.orbit_frame(wanted)
+                else:
+                    picture=mujoco.frame(wanted) if path=='/api/sims/frame' else mujoco.preview(wanted)
+                    picture=picture or (application.workspace(user).task_sim.preview(wanted) if path!='/api/sims/frame' else None)     # issue #66: a task's environment
                 if picture is None:
                     return self.respond({'error':'还没有画面'},404)
                 return self.respond(picture,mime='image/png')
@@ -452,6 +457,8 @@ def make_handler(application):
                         'sim/mujoco/empty':service.mujoco.empty,'sim/mujoco/scene':service.mujoco.scene,
                         'sim/mujoco/review':service.mujoco.review,'sim/mujoco/remove':service.mujoco.remove,
                         'sims/mujoco':service.mujoco.add_robot,'sims/view':service.mujoco.view,
+                        'sims/camera':service.mujoco.camera,'sim/mujoco/orbit':service.mujoco.orbit,      # issue #96: turned with the mouse
+
                         # issue #66: 仿真试运行 by task (requests for a task; its simulated robot is kept with the robots)
                         'task-sim/list':service.task_sim.list,'task-sim/view':service.task_sim.view,'task-sim/build':service.task_sim.build,
                         'task-sim/cancel':service.task_sim.cancel,'task-sim/remove':service.task_sim.remove,

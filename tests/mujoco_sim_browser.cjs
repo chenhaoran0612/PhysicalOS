@@ -12,6 +12,7 @@
 // Usage: node tests/mujoco_sim_browser.cjs CONFIG.json [screenshot dir]
 // BRAIN_BROWSER=webkit runs it on WebKit, the engine of the desktop app (WKWebView); default Chromium.
 const {gateSignIn} = require('./gate_helper.cjs');
+const {turnPicture} = require('./sim_orbit_helper.cjs');
 const engine = require(process.env.BRAIN_PLAYWRIGHT_MODULE || 'playwright')[process.env.BRAIN_BROWSER || 'chromium'];
 const fs = require('fs');
 const path = require('path');
@@ -134,6 +135,7 @@ const PRODUCT = 'Acme Robotics Go-7';
     const scene = sim.locator('.mj-scene').first();
     await sim.locator('.mj-scene[data-mj-status="awaiting_review"]').waitFor({timeout: 90000});
     await eventually(() => loaded(scene.locator('.mj-preview')), 'the preview picture did not load');
+    await turnPicture(page, scene.locator('.mj-preview'), 'scene', eventually);          // issue #96: turned with the mouse
     must((await scene.innerText()).includes('机器人从 (0, 0) 出发'), 'The environment does not say what is in it: ' + await scene.innerText());
     await shot('4-scene-to-confirm');
     await scene.locator('[data-mj-action="confirm"]').click();
@@ -144,6 +146,8 @@ const PRODUCT = 'Acme Robotics Go-7';
     must(await dialog.locator('#mj-frame').evaluate(img => img.naturalWidth === 960 && img.naturalHeight === 540), 'The live picture has an unexpected size');
     await eventually(async () => (await dialog.locator('#mj-touch').innerText()).includes('没有碰到环境里的东西'), 'the simulation does not say what the robot touches');
     must((await dialog.innerText()).includes('仿真'), 'The live dialog does not mark the robot as simulated');
+    await turnPicture(page, dialog.locator('#mj-frame'), 'robot', eventually);           // issue #96
+    await eventually(() => loaded(dialog.locator('#mj-frame')), 'the live picture did not come back after it was turned');
     await shot('4-live');
     const robots = await page.evaluate(() => state.robots.filter(r => r.sim?.kind === 'mujoco').map(r => ({name: r.name, product: r.product, status: r.status})));
     must(robots.length === 1 && robots[0].status === 'connected' && robots[0].product.vendor === 'Acme Robotics' && robots[0].product.model === 'Go-7',

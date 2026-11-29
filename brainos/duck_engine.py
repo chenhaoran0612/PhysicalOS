@@ -26,12 +26,17 @@ import types
 import zlib
 from pathlib import Path
 
+from . import sim_camera      # only the standard library
+
 CONTROL_DT = 0.02
 HOLD_SIM_STEPS = 4            # physics steps per control step while standing (the packages' own SIM_STEPS)
 REST_AFTER_S = 3.0            # standing still this long: the physics is not stepped until something is asked
 STATE_EVERY = 5               # a `state` event every this many control steps of a show
 FRAME_PERIOD_S = 0.1
 REST_FRAME_PERIOD_S = 1.0
+TURNING_PERIOD_S = 0.07       # issue #96: while somebody is turning the picture with the mouse
+DUCK_CAMERA = {'azimuth': 150.0, 'elevation': -12.0, 'zoom': 1.0}      # where the camera stands until somebody turns it
+DUCK_DISTANCE_M = 0.62
 WATCH_FRESH_S = 6.0
 FRAME_SIZE = (360, 480)       # height, width
 DEFAULT_SEED = 1_700_003_000  # the first seed of the acceptance set: the run of the delivered replay
@@ -115,6 +120,9 @@ class Frames:
         self.next = 0.0
         self.first = True
         self._watched = (0.0, False)
+        self.used = None            # issue #96: where the camera stood for the last picture
+        if self.dir is not None:
+            sim_camera.save(self.dir, None)         # a duck that starts is looked at as always; where it was turned to before is gone
         try:
             self.base = int(env.model.joint(BASE_JOINT).qposadr[0])
         except Exception:
@@ -138,7 +146,8 @@ class Frames:
     def maybe(self, now, moving, sim_time):
         if self.dir is None or now < self.next or not (self.first or self.watched(now)):
             return
-        self.next = now + (FRAME_PERIOD_S if moving else REST_FRAME_PERIOD_S)
+        turning = sim_camera.fresh(self.dir, time.time())      # issue #96: somebody is turning the picture with the mouse
+        self.next = now + (TURNING_PERIOD_S if turning else FRAME_PERIOD_S if moving else REST_FRAME_PERIOD_S)
         env = self.env
         pose = [float(v) for v in env.data.qpos[self.base:self.base + 3]] if self.base is not None else [0.0, 0.0, 0.1]
         try:
@@ -148,8 +157,11 @@ class Frames:
                 self.renderer = mujoco.Renderer(env.model, FRAME_SIZE[0], FRAME_SIZE[1])
                 self.camera = mujoco.MjvCamera()
                 self.camera.type = mujoco.mjtCamera.mjCAMERA_FREE
-                self.camera.azimuth, self.camera.elevation, self.camera.distance = 150.0, -12.0, 0.62
             if self.renderer is not None:
+                wish = sim_camera.load(self.dir) or DUCK_CAMERA
+                self.camera.azimuth, self.camera.elevation = wish['azimuth'], wish['elevation']
+                self.camera.distance = DUCK_DISTANCE_M * wish['zoom']
+                self.used = dict(wish)
                 self.camera.lookat[:] = [pose[0], pose[1], 0.11]
                 self.renderer.update_scene(env.data, self.camera)
                 self._write('frame.png', png(self.renderer.render()))
@@ -158,7 +170,8 @@ class Frames:
             self.renderer = None
         try:
             self._write('state.json', json.dumps({'t': round(sim_time, 2), 'touching': [], 'objects': {}, 'fault': '',
-                                                  'pose': [round(v, 4) for v in pose], 'render_error': self.error},
+                                                  'pose': [round(v, 4) for v in pose], 'render_error': self.error,
+                                                  'camera': self.used},
                                                  ensure_ascii=False).encode())
         except OSError:
             pass

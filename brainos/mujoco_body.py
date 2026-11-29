@@ -39,7 +39,7 @@ from neuxmind_runtime.adapters.sim_quadruped import MAX_VX, NAV_SPEED, SimQuadru
 from neuxmind_runtime.clock import RealClock
 from neuxmind_runtime.hal import FAILED
 
-from . import mujoco_build, mujoco_path, mujoco_render, mujoco_view
+from . import mujoco_build, mujoco_path, mujoco_render, mujoco_view, sim_camera
 
 CONFIG_NAME = 'mujoco.json'
 CONFIG_ENV = 'NEUXMIND_MUJOCO_CONFIG'
@@ -52,6 +52,7 @@ SETTLE_S = 2.0
 JOINT_ARRIVED = 0.03
 JOINT_AT_REST = 0.1            # rad/s (m/s): a joint swinging through its target has not arrived
 FRAME_PERIOD_S = 0.25         # issue #96: the Filament renderer draws a frame in milliseconds; the PNG is the cost
+TURNING_PERIOD_S = 0.07       # while somebody is turning the picture with the mouse (sim_camera.FRESH_S)
 WATCH_FRESH_S = 6.0
 FRAME_SIZE = (540, 960)       # height, width (issue #96: was 360 × 480)
 TICK_S = 0.02
@@ -518,6 +519,7 @@ class Viewer(threading.Thread):
         renderer, as it did before."""
         import mujoco
         self.dir.mkdir(parents=True, exist_ok=True)
+        sim_camera.save(self.dir, None)             # issue #96: a robot that starts follows itself; where it was turned to before is gone
         world = self.body.world
         painter = renderer = camera = data = far = None
         own = os.environ.get(mujoco_render.RENDERER_ENV) == mujoco_render.CLASSIC or not mujoco_render.available()
@@ -536,6 +538,7 @@ class Viewer(threading.Thread):
                                 painter = mujoco_view.Painter(self.config_path)
                             painter.paint(qpos, base)
                             self.renderer = state['renderer'] = painter.renderer
+                            state['camera'] = painter.camera
                             self.note = painter.note    # the child itself fell back to the classic renderer, and why
                         except Exception as exc:        # whatever went wrong with the child: this thread draws from here on
                             if painter is not None:
@@ -551,7 +554,7 @@ class Viewer(threading.Thread):
                             if renderer is not None:
                                 data.qpos[:] = qpos
                                 mujoco.mj_forward(world.model, data)
-                                mujoco_view.look_at(world, data, camera, far, base)
+                                state['camera'] = mujoco_view.look_at(world, data, camera, far, base, sim_camera.load(self.dir))
                                 self._write('frame.png', png(renderer.render(data, camera)))
                         except Exception as exc:        # no OpenGL here: the state is still worth showing
                             self.error = state['render_error'] = f'画面渲染不可用：{str(exc)[:200]}'
@@ -560,7 +563,7 @@ class Viewer(threading.Thread):
                         state['renderer_note'] = self.note
                     self._write('state.json', json.dumps(state, ensure_ascii=False).encode())
                     first = False
-                self.closed.wait(FRAME_PERIOD_S)
+                self.closed.wait(TURNING_PERIOD_S if sim_camera.fresh(self.dir, time.time()) else FRAME_PERIOD_S)
         finally:
             if painter is not None:
                 painter.close()

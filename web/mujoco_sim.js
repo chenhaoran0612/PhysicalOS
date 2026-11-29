@@ -50,8 +50,10 @@ function mjSceneCard(scene, view) {
     start: ['启动仿真机器人', ''], session: ['查看过程', 'secondary']};
   const buttons = mjSceneActions(scene, robots).map(type => mjButton(labels[type][0], type, labels[type][1] + ' small',
     type === 'session' ? scene.session_id : scene.id)).join('');
-  const picture = scene.preview ? `<img class="mj-preview" alt="环境预览" width="640" height="480" loading="lazy" ` +
-    `src="/api/sim/mujoco/preview?id=${encodeURIComponent(scene.id)}&t=${encodeURIComponent(scene.updated_at || '')}">` : '';
+  // Issue #96: turned with the mouse (web/sim_orbit.js).
+  const picture = scene.preview ? `<img class="mj-preview" alt="环境预览" width="640" height="480" loading="lazy" draggable="false" ` +
+    `data-orbit="scene:${h(scene.id)}" ` +
+    `src="${h((typeof orbitSrc === 'function' ? orbitSrc : (_key, url) => url)('scene:' + scene.id, `/api/sim/mujoco/preview?id=${encodeURIComponent(scene.id)}&t=${encodeURIComponent(scene.updated_at || '')}`))}">` : '';
   const lines = (scene.lines || []).length ? `<ul class="mj-lines">${scene.lines.map(line => `<li>${h(line)}</li>`).join('')}</ul>` : '';
   const running = robots.map(r => `<div class="mj-robot"><b>${h(r.name)}</b>${badge((simStateNames[r.state] || [r.state])[0], (simStateNames[r.state] || [])[1] || '')}` +
     `${r.state === 'running' ? button('实时画面', 'sim-live', 'secondary small', r.id) : button('去我的机器人', 'go-robots', 'secondary small')}</div>`).join('');
@@ -220,7 +222,7 @@ setInterval(mjFrameTick, MJ_FRAME_MS);
     if (robot?.sim?.kind === 'mujoco' && $('#sim-live') && !$('#mj-frame')) {
       const box = document.createElement('div');
       box.className = 'mj-view';
-      box.innerHTML = `<img id="mj-frame" data-robot="${h(robotId)}" alt="仿真画面" width="480" height="360" hidden>` +
+      box.innerHTML = `<img id="mj-frame" data-robot="${h(robotId)}" data-orbit="robot:${h(robotId)}" draggable="false" alt="仿真画面" width="480" height="360" hidden>` +
         '<p id="mj-touch" class="inline-note" aria-live="polite">正在等待画面…</p>';
       $('#sim-live').before(box);
     }
