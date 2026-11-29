@@ -1,0 +1,11 @@
+[
+ {"id": "open",    "duration": 20, "voice_at": 1.5},
+ {"id": "arch",    "duration": 24, "voice_at": 1.2},
+ {"id": "connect", "duration": 23, "voice_at": 1.2},
+ {"id": "task",    "duration": 18, "voice_at": 1.2},
+ {"id": "model",   "duration": 18, "voice_at": 1.2},
+ {"id": "sim",     "duration": 20, "voice_at": 1.2},
+ {"id": "deliver", "duration": 20, "voice_at": 1.2},
+ {"id": "cloud",   "duration": 17, "voice_at": 1.2},
+ {"id": "close",   "duration": 20, "voice_at": 1.5}
+]
