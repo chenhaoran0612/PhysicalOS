@@ -11,7 +11,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 
 const HIDDEN = {agents: '工程助手', workflows: '协作流程', extensions: '助手工具', services: '自有服务'};
-const NAV_BEFORE = 18;          // tests/ux03_browser.cjs counts the sidebar the same way
+const NAV_BEFORE = 20;          // tests/ux03_browser.cjs counts the sidebar the same way
 
 (async () => {
   const cfg = JSON.parse(fs.readFileSync(process.argv[2] || process.env.BRAIN_QA_CONFIG || '/tmp/neuxmind-ux01-qa.json'));

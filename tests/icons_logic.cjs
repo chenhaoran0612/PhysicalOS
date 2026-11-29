@@ -24,7 +24,8 @@ const api = vm.runInContext(
 // Every page of the sidebar has a picture of its own.
 const later = [];
 for (const [file, pattern] of [['material_library.js', /const MATERIAL_ROUTE = '([^']+)'/],
-  ['cloud_skills.js', /const CLOUD_SKILLS_ROUTE = '([^']+)'/], ['cloud_skills.js', /const CLOUD_SKILLS_LOAD_ROUTE = '([^']+)'/]]) {
+  ['cloud_skills.js', /const CLOUD_SKILLS_ROUTE = '([^']+)'/], ['cloud_skills.js', /const CLOUD_SKILLS_LOAD_ROUTE = '([^']+)'/],
+  ['open_platform.js', /const OP_ROUTE = '([^']+)'/], ['guide.js', /const GUIDE_ROUTE = '([^']+)'/]]) {     // issue #94
   const found = pattern.exec(source(file));
   ck(found, `${file} still names its page the way this test reads it`);
   later.push(found[1]);

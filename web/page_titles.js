@@ -28,6 +28,8 @@ const PAGE_TITLES = Object.freeze({
   library: ['MATERIAL LIBRARY', '资料库'],
   'cloud-skills': ['SKILL PUBLISHING', '技能发布'],
   'cloud-skill-load': ['SKILL LOADING', '技能加载'],
+  'open-platform': ['OPEN PLATFORM', '开放平台'],      // issue #94
+  guide: ['USER GUIDE', '使用说明'],                   // issue #94
   // Hidden for now (issue #49, web/hidden_pages.js); titled the same way when they are shown.
   agents: ['ENGINEERING ASSISTANT', '工程助手'],
   workflows: ['ASSISTANT WORKFLOWS', '协作流程'],

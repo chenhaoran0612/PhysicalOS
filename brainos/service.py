@@ -147,6 +147,8 @@ class Platform:
         self.cloud_skills = CloudSkills(self)       # issue #43: skill packages kept in the cloud; publish, download, install on a robot
         from .remote_calls import RemoteCalls
         self.remote_calls = RemoteCalls(self)       # issue #43: the owner's "允许远程调用" switch per installed skill
+        from .open_platform import OpenPlatform
+        self.open_platform = OpenPlatform(self)     # issue #94: API Keys, what is shared with the cloud's open platform, third-party calls
         from .robot_bundle import RobotBundles
         self.robot_bundle = RobotBundles(self)      # issue #43: a robot's programs and scene data, to the cloud and back
         from .run_records import RunRecords
@@ -1015,6 +1017,7 @@ class Platform:
         return gallery(self, p)
 
     def close(self):
+        self.open_platform.close()  # issue #94: the timer that keeps the shared records current ends before the store is closed
         self.heartbeat.close()      # issue #24: the timer, its SSH sessions and its checks end before the store is closed
         self.runtime_link.close()   # issue #17: the SSH sessions of the links to the robots' management layers
         self.runtime_install.close()   # issue #19: installs under way stop waiting (what a robot does goes on there)

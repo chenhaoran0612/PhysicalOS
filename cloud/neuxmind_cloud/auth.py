@@ -116,6 +116,13 @@ API_KEY_SCOPES = (*API_KEY_SCOPES, "skills:read", "skills:write", SKILL_INVOKE_S
 ROLE_PERMISSIONS = {role: permissions | SKILL_PERMISSIONS[role] | {DEVICE_LINK_SCOPE}
                     for role, permissions in ROLE_PERMISSIONS.items()}
 
+# Issue #94 (docs/OPEN_PLATFORM.md) -- the records applications share with the open platform. Both are
+# API-key scopes and in no default. Every role may share its own application's records and read what the
+# organisation shares.
+WORKSPACE_SCOPES = ("workspace:read", "workspace:write")
+API_KEY_SCOPES = (*API_KEY_SCOPES, *WORKSPACE_SCOPES)
+ROLE_PERMISSIONS = {role: permissions | set(WORKSPACE_SCOPES) for role, permissions in ROLE_PERMISSIONS.items()}
+
 
 # ---------------------------------------------------------------- helpers
 def _email(value) -> str:

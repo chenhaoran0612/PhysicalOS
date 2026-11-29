@@ -17,16 +17,17 @@ from .library import _live_credential
 from .security import API_KEY_PREFIX
 
 RELEASE_ROUTE = "/api/v1/skills/releases"
+OPEN_RELEASE_ROUTE = "/api/v1/open/skills/releases"      # issue #94: the same publishing under the open platform's address
 SYNC_ROUTE = "/api/v1/device-link/sync"
 
 
 async def guard_body(scope, send, default: int) -> int | None:
     """The body bound of this request, or ``None`` when it was answered here (401)."""
-    if scope.get("method") != "POST" or scope.get("path", "") not in (RELEASE_ROUTE, SYNC_ROUTE):
+    if scope.get("method") != "POST" or scope.get("path", "") not in (RELEASE_ROUTE, OPEN_RELEASE_ROUTE, SYNC_ROUTE):
         return default
     context = scope["app"].state.ctx
     settings = context.settings
-    larger = (settings.skill_release_max_body_bytes if scope["path"] == RELEASE_ROUTE
+    larger = (settings.skill_release_max_body_bytes if scope["path"] != SYNC_ROUTE
               else settings.device_link_max_body_bytes)
     header = next((value.decode("latin-1") for name, value in scope.get("headers", []) if name == b"authorization"), None)
     # A robot's sync is only ever accepted from an API key: a login session gets no larger bound for it.

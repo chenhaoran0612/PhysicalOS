@@ -207,6 +207,8 @@ def make_handler(application):
             extra=extra or {'/robot_catalog.js':('robot_catalog.js','text/javascript; charset=utf-8')}.get(urlparse(self.path).path) or robot_pictures.static(urlparse(self.path).path,ROOT/'web')
             # Issue #61: the one control a brand or a model is chosen or typed in, likewise.
             extra=extra or {'/combo.js':('combo.js','text/javascript; charset=utf-8'),'/combo.css':('combo.css','text/css; charset=utf-8')}.get(urlparse(self.path).path)
+            # Issue #94: 开放平台 and 使用说明, likewise.
+            extra=extra or {'/open_platform.js':('open_platform.js','text/javascript; charset=utf-8'),'/open_platform.css':('open_platform.css','text/css; charset=utf-8'),'/open_platform_api.js':('open_platform_api.js','text/javascript; charset=utf-8'),'/guide.js':('guide.js','text/javascript; charset=utf-8'),'/guide_content.js':('guide_content.js','text/javascript; charset=utf-8'),'/guide.css':('guide.css','text/css; charset=utf-8')}.get(urlparse(self.path).path)
             # Issue #93: 用量与账单 drawn from what the sessions really used, likewise.
             extra=extra or {'/usage_billing.js':('usage_billing.js','text/javascript; charset=utf-8'),'/usage_billing.css':('usage_billing.css','text/css; charset=utf-8')}.get(urlparse(self.path).path)
             # Issue #54: adding a simulated robot by type, brand and model, likewise.
@@ -507,6 +509,10 @@ def make_handler(application):
                         'cloud-skills/publish-examples':service.cloud_skills.publish_examples,'cloud-skills/bind':service.cloud_skills.bind,'cloud-skills/delete':service.cloud_skills.remove,
                         'cloud-skills/install-preview':service.cloud_skills.install_preview,'cloud-skills/install':service.cloud_skills.install,
                         'usage-billing/overview':service.usage_billing.overview,     # issue #93: the Tokens the account's sessions used, and who charges for them
+                        # Issue #94: 开放平台 — API Keys of the cloud account, what is shared for third parties, their calls
+                        'open-platform/overview':service.open_platform.overview,'open-platform/calls':service.open_platform.calls,
+                        'open-platform/key-create':service.open_platform.key_create,'open-platform/key-revoke':service.open_platform.key_revoke,
+                        'open-platform/share':service.open_platform.share,'open-platform/sync':service.open_platform.sync_now,
                         # Issue #43: the owner's switch for remote calls per installed skill; the signed-in account is recorded as who
                         'robots/remote':service.remote_calls.state,
                         'robots/remote/skill':lambda p:service.remote_calls.set_skill(p,user),

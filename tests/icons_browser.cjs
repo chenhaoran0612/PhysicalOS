@@ -89,8 +89,12 @@ const path = require('path');
   check(arrow.d === arrow.open && arrow.width > 8 && arrow.hidden === 0, 'the arrow of the guide button: ' + JSON.stringify(arrow));
   await page.screenshot({path: path.join(shots, 'icons-workbench.png')});
 
-  // A dialog closes by a drawn cross, and it still closes.
+  // The guide button opens the page 使用说明 (issue #94; it used to open a dialog).
   await guide.click();
+  await page.locator('#main .gd-chapter').waitFor();
+
+  // A dialog closes by a drawn cross, and it still closes.
+  await page.evaluate(() => action('project-add'));
   const close = page.locator('#dialog .close-dialog').first();
   await close.waitFor();
   check(await close.locator('svg.nx-i').count() === 1 && (await close.textContent()).trim() === '×', 'the cross of a dialog is not drawn');
