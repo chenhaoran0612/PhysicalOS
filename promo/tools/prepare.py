@@ -14,6 +14,7 @@ import asyncio
 import json
 import re
 import subprocess
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -21,6 +22,20 @@ AUDIO = ROOT / 'assets' / 'audio'
 PAUSE_CHARS = 1.5          # a punctuation mark counts as this many characters of speech
 MIN_PHRASE = 9             # shorter phrases are joined with the next one
 MAX_PHRASE = 24
+RETRIES, RETRY_WAIT = 6, 20
+SPOKEN = {'NeuxMind': 'New X Mind'}   # written form -> what the voice is given, so the name is read in three parts
+
+
+def spoken_form(text):
+    for written, said in SPOKEN.items():
+        text = text.replace(written, said)
+    return text
+
+
+def written_form(text):
+    for written, said in SPOKEN.items():
+        text = text.replace(said, written)
+    return text
 
 
 def duration(path):
@@ -97,13 +112,21 @@ def main():
     narration = {n['id']: n['text'] for n in json.loads((ROOT / 'narration.json').read_text(encoding='utf-8'))}
     scenes, start = [], 0.0
     for scene in json.loads((ROOT / 'scenes.json').read_text(encoding='utf-8')):
-        text = narration[scene['id']]
+        text = spoken_form(narration[scene['id']])
         for old in AUDIO.glob(f"{scene['id']}.*"):
             old.unlink()
         clip = AUDIO / f"{scene['id']}.{'mp3' if online else 'aiff'}"
         words = []
         if online:
-            words = asyncio.run(speak_online(text, voice, rate, clip))
+            for attempt in range(RETRIES):      # the service answers 429 when asked too often
+                try:
+                    words = asyncio.run(speak_online(text, voice, rate, clip))
+                    break
+                except Exception as error:
+                    if attempt == RETRIES - 1:
+                        raise
+                    print(f"{scene['id']}: {type(error).__name__}, waiting {RETRY_WAIT * (attempt + 1)}s")
+                    time.sleep(RETRY_WAIT * (attempt + 1))
         else:
             subprocess.run(['say', '-v', voice, '-r', rate, '-o', str(clip), text], check=True)
         spoken = duration(clip)
@@ -111,6 +134,7 @@ def main():
             raise SystemExit(f"{scene['id']}: the voice ({spoken:.1f}s) does not fit the scene ({scene['duration']}s)")
         begin = start + scene['voice_at']
         lines = spoken_subtitles(text, begin, words) if words else subtitles(text, begin, spoken)
+        lines = [{**line, 'text': written_form(line['text'])} for line in lines]
         scenes.append({**scene, 'start': start, 'voice': spoken, 'clip': clip.name, 'subtitles': lines})
         start += scene['duration']
     times = [int(line.split()[1]) / 1000 for line in (ROOT / 'assets' / 'duck' / 'times.txt').read_text().splitlines()]
