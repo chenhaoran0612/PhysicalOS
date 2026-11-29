@@ -180,6 +180,10 @@ def create_app(settings: Settings | None = None, *, provider_factory: Callable[[
     from .routes import device_link as device_link_routes, open_platform as open_platform_routes, skills as skill_routes
     for module in (skill_routes, device_link_routes, open_platform_routes):
         app.include_router(module.router, prefix=API_PREFIX)
+    # Issue #94 (docs/OPEN_PLATFORM.md): reading every feature through /open/*, and the records applications share.
+    from .routes import open_read as open_read_routes
+    for router in (open_read_routes.router, open_read_routes.console):
+        app.include_router(router, prefix=API_PREFIX)
 
     app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.max_body_bytes,
                        session_max_bytes=settings.session_max_body_bytes)

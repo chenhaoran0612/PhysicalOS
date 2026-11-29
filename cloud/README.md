@@ -93,6 +93,7 @@ NEUXMIND_TEST_DATABASE_URL=postgresql+psycopg://user@127.0.0.1/nxtest python3 -m
 | `device_links` | 和云端保持同步的机器人（issue #43） | (org, `instance_id`) 唯一，`id` 即开放平台的 `device_id`（`dlk_…`）；最近一次同步报来的名称、类型、版本、三个安全状态、已安装技能和每个技能的远程开关（`skills`，变了才重写）、`last_seen_at`（判定在线）、每分钟同步次数的计数 |
 | `skill_calls` | 第三方发起的一次调用（issue #43） | (org, `request_id`) 唯一 = 幂等；`device_id`、技能、版本和下单时的 `digest`、参数、`status`、进度、结果、错误、`dispatched_at` / `started_at` / `finished_at`、`reported_at`（机器人最近一次提到它，没提到过就一直重发）、`cancel_requested_at` |
 | `device_stops` | 第三方要求的一次停止（issue #43） | `device_id`、原因、`delivered_at`（第一次放进同步的回答）、`acknowledged_at`（机器人回报已执行）、`expired_at`（一直没被取走） |
+| `workspace_records` | 应用共享给开放平台的一条记录（issue #94，`open_models.py`） | (org, `source`, `kind`, `record_id`) 唯一；`source` = 用户编号 + 应用的安装编号；`kind` 是九个种类之一；`title`、`status`、`task_id` 可筛选，其余在 `data`（JSON，≤16 KiB）；`updated_at` 是应用说的修改时间，`synced_at` 是云端收到的时间 |
 
 余额 = `SUM(ledger_entries.delta)`；可用 = 余额 − 状态为 held 或 reconciliation_required 的预留之和。
 
@@ -123,6 +124,7 @@ API Key 的 scopes：`gateway`、`catalog:read`、`robots`、`wallet:read`、`us
 
 另有 `alerts:report`（issue #26）：给放在设备上的 Key 用，凭它只能调 `POST /device-reports`；不在默认范围里；四种角色都持有它，所以上面“创建者被降级后收窄”对它不起作用。见“设备告警”。
 issue #43 又加了四个权限范围，都不在默认范围里（见“云端技能库”“机器人连到云端”“开放平台”）：`skills:read`（四种角色都有）、`skills:write`（owner / admin / developer）管云端技能库；`skills:invoke`（owner / admin / developer）是第三方经开放平台调用机器人技能用的；`device:link` 给机器人上的 Key 用，凭它只能调 `POST /device-link/sync`，和 `alerts:report` 一样四种角色都持有，同一把 Key 可以两个都带。
+issue #94 又加了两个，也不在默认范围里（见“开放平台：读取全部功能”）：`workspace:read`（第三方读应用共享上来的记录）和 `workspace:write`（应用把记录共享上来）；四种角色都持有。
 
 ### 邮箱验证（修复 C-01）
 
@@ -468,6 +470,38 @@ issue #43 又加了四个权限范围，都不在默认范围里（见“云端�
 - **审计。** `skill.call.create`（机器人、技能、版本、是否运动类、`request_id`、参数的 SHA-256，不记参数本身）、`skill.call.cancel`、`skill.stop.request`（原因、受影响的调用）、`skill.call.expired`、`skill.call.lost`、`skill.call.timeout`、`skill.stop.expired`。
 - **清理。** 过期、失联的判定在有人读调用、发起调用、取消、停止和机器人同步时就地做，后台清理（`sweep`）里也做一遍，结果多出 `calls_expired`、`calls_lost`、`stops_expired`、`calls_deleted`、`devices_forgotten`。
 
+### 开放平台：读取全部功能（issue #94，`open_catalog.py`、`open_workspace.py`、`routes/open_read.py`）
+
+给第三方的说明在 [docs/OPEN_PLATFORM.md](../docs/OPEN_PLATFORM.md)。上一节的调用、取消、停止不变；这一节加的都是读取，外加一个发布技能包的地址。**只接受 API Key**（登录会话 403 `api_key_required`），每个接口要 Key 带着它读的那样东西的权限范围（没有 → 403 `scope_missing`），只看得到本组织的数据。每个 Key 每分钟最多读 `NEUXMIND_OPEN_READ_RATE_PER_MINUTE`（默认 600）次，超出 429 `rate_limited`；上一节的接口和目录不计数（这一节的 `/open/robots/{device_id}` 和发布技能包计数）。
+
+| 方法 路径 | 权限范围 | 响应 |
+|---|---|---|
+| GET `/open` | 不需要 Key | `{version, prefix, scopes: [{scope, allows, write}], workspace_kinds: [{kind, title}], endpoints: [{method, path, scope, group, title, write}]}`：开放平台的目录，和实际提供的接口一一对应（有测试） |
+| GET `/open/robots/{device_id}` | `skills:invoke` | `{robot}`，字段同 `/open/robots` 的一项；404 `device_not_found` |
+| GET `/open/skills`、`/open/skills/{skill_id}`、`/open/skills/{skill_id}/releases/{version}` | `skills:read` | 同 `/skills` 的三个读取接口 |
+| POST `/open/skills/releases` | `skills:write` | 同 `POST /skills/releases`（201 / 200 `existing` / 409 `skill_version_exists`），要求 Key 的创建者邮箱已验证 |
+| GET `/open/library/products`、`/open/library/materials`（`body_type` `vendor` `model` `version` `kind` `format` `status` `q` `limit` `offset`）、`/open/library/materials/{id}`、`/open/library/materials/{id}/parse` | `library:read` | 同 `/library` 的读取接口，含公共资料库；不提供文件下载 |
+| GET `/open/workspace` | `workspace:read` | `{kinds: [{kind, title, records, synced_at}], records, synced_at}` |
+| GET `/open/workspace/{kind}?task_id=&status=&limit=&before=` | `workspace:read` | `{kind, records: [Record…], more, next_before}`，最近修改的在前；`limit` 1–200（默认 50）；不认识的种类 404 `workspace_kind_unknown` |
+| GET `/open/workspace/{kind}/{record_id}` | `workspace:read` | `{record: Record}`；404 `workspace_record_not_found`；两个安装共享了同一个编号时给较新的 |
+| GET `/open/alerts`（参数同 `/alerts`） | `robots` | 同 `/alerts` |
+| GET `/open/usage?limit=&model=`、`/open/wallet` | `usage:read`、`wallet:read` | 同 `/usage`、`/wallet` |
+
+`Record` = `{id, kind, title, status, task_id, updated_at, synced_at, data}`（不含是哪个安装发来的）。种类（`kind`）：`tasks`、`applications`、`robots`、`runs`、`simulations`、`models`、`datasets`、`training-jobs`、`usage`。
+
+应用这一侧（登录会话；或带 `workspace:write` 的 Key）：
+
+| 方法 路径 | 请求 → 响应 |
+|---|---|
+| PUT `/workspace/records/{kind}` | `{installation, reset?: false, records: [{id, title?, status?, task_id?, updated_at?, data?: {}}]}` → `{kind, received, replaced, synced_at}`。需要 `workspace:write` 和已验证的邮箱（403 `email_unverified`）。`reset: true` 先删掉这个安装此前共享的这个种类，再存这一批；不带 `reset` 时按 `id` 新增或覆盖。一次最多 500 条，每个组织每个种类最多 5000 条（409 `workspace_full`，这一次请求什么都不改）。记录不合规 400 `invalid_record`（指出第几条）：`id`/`task_id` 须为 1–100 个字母、数字或 `_ . : @ -`，`data` 须为对象、≤16 KiB、≤8 层、不含空字符 |
+| GET `/workspace/records` | 需要 `workspace:read` → 同 `/open/workspace`（给应用自己的页面看） |
+| DELETE `/workspace/records?installation=` | 需要 `workspace:write` → `{removed}`：删掉调用者自己（所有安装，或指定的那个）共享的记录，不动同组织其他人的 |
+| GET `/skill-calls?device_id=&status=&limit=&before=` | 登录会话 + `skills:read` → 同 `/open/calls` 的分页，但每个调用只有 `id, device_id, skill_id, version, status, progress, created_by, created_at, dispatched_at, started_at, finished_at, cancel_requested, error`（只是错误码）：四种角色都能看这张表，参数和结果不给。API Key 403 `session_required` |
+
+- **共享的是副本。** 云端不把这些记录发回任何应用，也不据此让机器人做任何事。应用只发摘要（名称、状态、时间、数量），不发地址、口令、密钥。
+- **审计。** `workspace.sync`（每次 `reset` 一条：种类、安装、条数、被替换的条数，不记内容）、`workspace.forget`。读取不记审计。
+
+
 ### 运营（`/admin/*`，需要登录会话且是平台运营员）
 `GET/POST /admin/models`、`PATCH /admin/models/{id}`（改价不影响已有预留的价格快照和已结算的账本）、`POST /admin/models/{id}/status {status: published|unlisted}`、`POST /admin/credit-packs`、`POST /admin/wallets/{org_id}/adjust {delta, reason, reference?}`、`GET /admin/reservations?status=&older_than_seconds=`（默认 reconciliation_required；`status=held|settled|released|all`；每项带 `age_seconds`）、`POST /admin/reservations/{id}/resolve {action: settle|release, credits?, evidence_ref?, reason}`（只处理 reconciliation_required，held 返回 409 `reservation_in_flight`）、`POST /admin/maintenance/sweep`（立即清理，返回 `{lost_calls, sessions_closed, orphan_holds}`）、`GET /admin/overages?status=open|waived|charged|all`、`POST /admin/overages/{id}/resolve {action: waive|charge, credits?, reason}`、`GET /admin/orders?status=`、`POST /admin/orders/{id}/confirm {payment_reference, reason}`（manual 渠道）、`GET /admin/audit?action=`。
 
@@ -632,6 +666,7 @@ token 套餐（法币）
 | `NEUXMIND_SKILL_CALL_RATE_PER_MINUTE` | `60` | 每个 API Key 每分钟发起调用的次数 |
 | `NEUXMIND_SKILL_CALL_RETENTION_DAYS` / `NEUXMIND_SKILL_CALL_ORG_KEEP` | `30` / `100000` | 调用记录保留的天数；每个组织保留的条数 |
 | `NEUXMIND_SKILL_STOP_TTL_SECONDS` | `120` | 没被机器人取走的停止多久作废 |
+| `NEUXMIND_OPEN_READ_RATE_PER_MINUTE` | `600` | 每个 API Key 每分钟读开放平台（issue #94 加的读取接口）的次数 |
 | `NEUXMIND_SESSION_TTL_SECONDS` | `43200` | |
 | `NEUXMIND_SESSION_REMEMBER_TTL_SECONDS` | `2592000` | 登录或注册时带 `remember: true` 的会话有效期（桌面应用的“保持登录”，issue #36） |
 | `NEUXMIND_LOGIN_MAX_FAILURES` / `NEUXMIND_LOGIN_WINDOW_SECONDS` | `8` / `60` | 前者现在是每（邮箱, IP）组合的上限 |
@@ -683,3 +718,4 @@ docker compose -f cloud/compose.yaml down -v                # 停止并删除数
 11. 资料库（issue #33）：存储只有磁盘卷一种实现（`library_store.LibraryStore`，换对象存储是再写一个同样接口的类）；没有病毒扫描；能力库还没有，权限先用组织角色；本体类型只校验标识的格式，没有对照本体类型清单（issue #32）；没有修改标注的接口，标错了要删除后重传；别人开的上传只有本人能取消（组织管理员不能代为取消，最迟 7 天后过期）；配额按资料条数计字节，同一内容标成两个版本算两次；取回文件没有频率限制；下载时文件恰好被删除会得到 500；`.zip` 和压缩的 tar 只看开头，不检查完整性。
 12. 资料解析（issue #34）：除了 WeKnora 的替身，只在本机 Docker 里的 WeKnora 0.6.3 上跑通过一次（2026-11-23，模型经 TokenFans；要注意的几点见 docs/MATERIAL_PARSING.md）；文档的内容会发给 WeKnora 里配置的模型服务；旧格式 Office 文档（`.doc`、`.xls`）按字段代码和函数名查外部引用，不认 Excel 97–2003 的外部工作簿链接；没有 `dpkg-deb` 的环境里读不了 zstd 压缩的 deb（名称、版本、架构由人填）；资料不能改挂到另一台设备；修复助手按需检索文档全文是 issue #30 的事。
 13. 云端技能（issue #43）：技能库、机器人同步和开放平台只在 SQLite 上跑过测试，没有在 PostgreSQL 上跑过，也没有和真实的管理层、真实的机器人连起来验证过。`device:link` 的 Key 是组织级的，没有每台机器人单独的凭证（见“机器人连到云端”的限制）。开放平台没有回调（webhook），调用方要自己轮询 `GET /open/calls/{id}`。调用的结果、错误信息、技能的标题和说明是机器人给的文字，展示它们的界面要自己转义。
+14. 开放平台的读取（issue #94）：只在 SQLite 上跑过测试；应用共享的记录没有保留期限，应用停止共享或主人删除之前一直在；每个种类 5000 条的上限是整个组织共用的。

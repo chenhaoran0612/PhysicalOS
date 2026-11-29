@@ -60,7 +60,8 @@ const shots = process.argv[3] || 'artifacts/ux03';
   // 0.20.0: issue #33 adds “资料库” after “云平台账户” (web/material_library.js).
   // Issue #49: 工程助手, 助手工具 and 自有服务 are hidden for now (web/hidden_pages.js): 18 - 3.
   assert(!nav.texts.some(t => ['工程助手', '助手工具', '自有服务'].includes(t)), '侧栏仍有暂时隐藏的页面：' + JSON.stringify(nav));
-  assert(nav.count === 15 && nav.lastText === '技能加载' && nav.texts.at(-2) === '技能发布' && nav.texts.at(-3) === '资料库' && nav.texts.at(-4) === '云平台账户', '侧栏项目不对：' + JSON.stringify(nav));
+  // Issue #94: 开放平台 and 使用说明 come after them: 20 - 3.
+  assert(nav.count === 17 && nav.lastText === '使用说明' && nav.texts.at(-2) === '开放平台' && nav.texts.at(-3) === '技能加载' && nav.texts.at(-4) === '技能发布' && nav.texts.at(-5) === '资料库' && nav.texts.at(-6) === '云平台账户', '侧栏项目不对：' + JSON.stringify(nav));
   assert(!nav.scrollable, '1440×900 下侧栏不应需要滚动：' + JSON.stringify(nav));
   assert(nav.lastBottom <= nav.footerTop && nav.lastBottom <= nav.height, '侧栏最后一项“资料库”应完整可见：' + JSON.stringify(nav));
   await page.locator('#navigation a[href="#cloud"]').click();

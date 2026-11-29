@@ -33,7 +33,8 @@ CLOUD_SKILL_SETTINGS = (
     "device_link_max_body_bytes", "device_link_poll_seconds", "device_link_poll_busy_seconds",
     "device_link_offline_seconds", "device_link_max_devices", "device_link_max_syncs_per_minute",
     "skill_call_pickup_timeout_seconds", "skill_call_lost_after_seconds", "skill_call_rate_per_minute",
-    "skill_call_retention_days", "skill_call_org_keep", "skill_stop_ttl_seconds")
+    "skill_call_retention_days", "skill_call_org_keep", "skill_stop_ttl_seconds",
+    "open_read_rate_per_minute")                          # issue #94
 
 
 @dataclass
@@ -167,6 +168,7 @@ class Settings:
     skill_call_pickup_timeout_seconds: int = 30           # a queued call nobody fetched becomes "expired"
     skill_call_lost_after_seconds: int = 120              # an unfinished call of a silent robot becomes "lost"
     skill_call_rate_per_minute: int = 60                  # calls placed per API key
+    open_read_rate_per_minute: int = 600                  # issue #94: reads of /open/* per API key
     skill_call_retention_days: int = 30                   # finished calls (and robots never seen again) are kept this long
     skill_call_org_keep: int = 100_000                    # calls kept per organisation
     skill_stop_ttl_seconds: int = 120                     # a stop the robot never fetched is dropped after this

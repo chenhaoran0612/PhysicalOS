@@ -45,6 +45,9 @@ const NX_ICON_PATHS = Object.freeze({
   'cloud-skills': NX_CLOUD_OPEN + 'M12 21v-8M9 15.75l3-3 3 3',
   'cloud-skill-load': NX_CLOUD_OPEN + 'M12 13v8M9 18.25l3 3 3-3',
   library: 'M12 6.5c-2-1.5-4.5-2-8-2v13c3.5 0 6 .5 8 2 2-1.5 4.5-2 8-2v-13c-3.5 0-6 .5-8 2zM12 6.5v13',
+  // Issue #94: 开放平台 (a socket others plug into) and 使用说明 (a page with a question answered).
+  'open-platform': 'M9 3v5M15 3v5M6 8h12v4a6 6 0 0 1-12 0zM12 18v3',
+  guide: 'M6 3.5h9l4 4v13H6zM15 3.5v4h4M9.5 12h6M9.5 15.5h6',
   agents: 'M20 11.5a7.5 7.5 0 0 1-10.9 6.7L4 20l1.4-6A7.5 7.5 0 1 1 20 11.5zM12.5 8.25l.9 2.35 2.35.9-2.35.9-.9 2.35-.9-2.35-2.35-.9 2.35-.9z',
   workflows: nxCircle(6, 6, 2.25) + nxCircle(18, 18, 2.25) + nxCircle(6, 18, 2.25) + 'M6 8.25v7.5M8.25 6H14a4 4 0 0 1 4 4v5.75',
   extensions: 'M9 2.75v5M15 2.75v5M6.5 7.75h11v3.75a5.5 5.5 0 0 1-11 0zM12 17v4.25',

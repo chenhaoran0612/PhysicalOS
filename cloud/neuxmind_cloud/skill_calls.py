@@ -276,6 +276,12 @@ def robot_skills(session: Session, p: Principal, device_id: str, settings: Setti
             "skills": [skill_view(entry) for entry in link.skills or []]}
 
 
+def get_robot(session: Session, p: Principal, device_id: str, settings: Settings) -> dict:
+    """``GET /open/robots/{device_id}`` (issue #94): one robot, as the list shows it."""
+    caller(p)
+    return {"robot": robot_view(_own_device(session, p, device_id), settings, now())}
+
+
 def get_call(session: Session, p: Principal, call_id: str, settings: Settings) -> dict:
     caller(p)
     refresh(session, settings, now(), org_id=p.org_id)
@@ -293,9 +299,10 @@ def _page_size(limit: str | None) -> int:
 
 
 def list_calls(session: Session, p: Principal, settings: Settings, *, device_id: str | None = None,
-               status: str | None = None, limit: str | None = None, before: str | None = None) -> dict:
-    """``GET /open/calls``: newest first; ``before`` is ``next_before`` of the previous page."""
-    caller(p)
+               status: str | None = None, limit: str | None = None, before: str | None = None, who=None) -> dict:
+    """``GET /open/calls``: newest first; ``before`` is ``next_before`` of the previous page. ``who`` (issue #94)
+    is the check of the caller when it is not a third party: the owner's own page reads the same list."""
+    (who or caller)(p)
     size = _page_size(limit)
     if status is not None and status not in STATES:
         raise bad_request(f"status 须为 {' / '.join(STATES)}")
