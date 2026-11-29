@@ -235,7 +235,8 @@ class Listed(unittest.TestCase):
     def test_the_duck_is_a_profile_of_the_type_other_of_its_brand_and_model(self):
         profile = sim_profiles.BY_ID[duck_kit.PROFILE_ID]     # issue #65: listed under 「其他」, not with the humanoids
         self.assertEqual((profile['vendor'], profile['model'], profile['type'], profile.get('duck')), ('Microduck', 'AD-P102', 'other', True))
-        self.assertEqual([p['id'] for p in sim_profiles.PROFILES if p['type'] == 'other'], [duck_kit.PROFILE_ID])
+        # issue #78: 幻尔 WonderDuck is the second robot of 「其他」
+        self.assertEqual([p['id'] for p in sim_profiles.PROFILES if p['type'] == 'other'], [duck_kit.PROFILE_ID, 'hiwonder-wonderduck'])
         self.assertEqual(sim_profiles.canonical('microduck', 'adp102'), ('Microduck', 'AD-P102'))
         self.assertTrue((ROOT / 'web' / 'robot_images' / 'microduck-adp102.webp').is_file())
 

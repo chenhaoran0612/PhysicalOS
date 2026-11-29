@@ -57,7 +57,7 @@ python scripts/robot_models.py --private DIR   # 不公开的模型在哪个文�
 - 打包时做的改动：COLLADA 网格转成二进制 STL（仿真只读 STL / OBJ / MSH）；一个 `<visual>` 里重复的 `<material>` 只留第一个（MuJoCo 的 URDF 读取器不接受两个）；去掉 `<gazebo>`、`<transmission>`；`stand_in_shapes` 的型号（只有 CS1）给没有网格文件的连杆画上简单形状。没有声明 `stand_in_shapes` 的型号缺了网格就不打这个包。
 - 只在这个型号自己的目录里找网格（一个仓库的检出由几个型号共用）；是符号链接的文件、指到来源目录之外的文件不读。
 - 这一次打不出来的型号（没有网络又没有取过、不公开的文件夹不在、文件有问题），连它以前打出的包也一并去掉：安装包里不会留着不是这次要的旧包。
-- `scripts/build_macos.py` 打包前会运行它，把 `.build/robot-models/` 收进后台程序的 `robot_models/`（现在八个包共约 36 MB）；`--check` 的报告里有 `robot_models`（这次能仿真的型号）。取不到的包只是被跳过，不会让打包失败。
+- `scripts/build_macos.py` 打包前会运行它，把 `.build/robot-models/` 收进后台程序的 `robot_models/`（现在九个包共约 43 MB）；`--check` 的报告里有 `robot_models`（这次能仿真的型号）。取不到的包只是被跳过，不会让打包失败。
 
 应用在哪里找这些包：环境变量 `NEUXMIND_ROBOT_MODELS_DIR`；打包后的应用里是后台程序自带的 `robot_models/`；在源码里运行是 `.build/robot-models/`。
 
