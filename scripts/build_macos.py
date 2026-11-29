@@ -60,7 +60,7 @@ HIDDEN+=['brainos.duck_body','brainos.duck_engine','brainos.duck_policy','braino
 # run time, and the folder of materials it reads next to itself), the reader of downloaded assets (Pillow for their
 # JPEG maps) and the catalogue of what may be downloaded. The studio's viewer, web server and their packages are not
 # imported and so not packed.
-HIDDEN+=['brainos.mujoco_render','brainos.mujoco_look','brainos.mujoco_view','brainos.sim_asset_prepare','mujoco.studio','mujoco.studio._studio',
+HIDDEN+=['brainos.mujoco_render','brainos.mujoco_look','brainos.mujoco_view','brainos.mujoco_path','brainos.sim_camera','brainos.sim_asset_prepare','mujoco.studio','mujoco.studio._studio',
          'mujoco.mjrf','mujoco.rendering.filament.renderer','PIL.Image','PIL.JpegImagePlugin','PIL.PngImagePlugin']
 import importlib.util as _util
 _MUJOCO=pathlib.Path((_util.find_spec('mujoco').submodule_search_locations or [''])[0]) if _util.find_spec('mujoco') else pathlib.Path('mujoco-not-installed')

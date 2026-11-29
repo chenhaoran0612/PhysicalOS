@@ -127,7 +127,7 @@ function duckStage(kit, ducks) {
     ? `<div class="duck-empty"><b>还没有仿真小鸭</b>${kit.available ? '添加一个，技能模型就在它身上运行。' : duckEsc(kit.problem)}`
       + (kit.available ? '<div><button type="button" class="button" data-duck-add>添加仿真小鸭</button></div>' : '') + '</div>'
     : '';
-  return `<div class="duck-stage"><div class="duck-screen">${empty}<img class="duck-frame" alt="仿真小鸭的实时画面" hidden>`
+  return `<div class="duck-stage"><div class="duck-screen">${empty}<img class="duck-frame" alt="仿真小鸭的实时画面" draggable="false" hidden>`
     + `<video class="duck-video" controls playsinline hidden></video></div>`
     + `<div class="duck-bar"><div class="duck-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>`
     + `<p class="duck-line" role="status"></p><div class="duck-bar-actions">${pick}`
@@ -282,6 +282,7 @@ function duckLive() {
   const video = root.querySelector('.duck-video'), frame = root.querySelector('.duck-frame');
   video.hidden = !duckState.replay;
   frame.hidden = Boolean(duckState.replay) || !duckState.robot || !(status && status.has_frame);
+  if (duckState.robot) frame.dataset.orbit = 'robot:' + duckState.robot;      // issue #96: turned with the mouse (web/sim_orbit.js)
   if (!frame.hidden && !duckState.replay) {
     // One request at a time: the next picture is asked for when this one has arrived.
     if (!duckState.frameBusy) {

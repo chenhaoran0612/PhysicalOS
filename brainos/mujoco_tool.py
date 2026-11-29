@@ -25,16 +25,10 @@ def _preview(world, out_dir):
     from . import mujoco_render
     from .mujoco_body import png
     picture = mujoco_render.Picture(world.model, PREVIEW_SIZE[0], PREVIEW_SIZE[1])
+    from . import mujoco_view
     camera = mujoco.MjvCamera()
     camera.type = mujoco.mjtCamera.mjCAMERA_FREE
-    x, y, _yaw, height = world.base_pose()
-    points = [(x, y)] + [(pose[0], pose[1]) for pose in world.object_poses().values()] \
-        + [(p['x'], p['y']) for p in world.places]
-    cx = (min(p[0] for p in points) + max(p[0] for p in points)) / 2.0
-    cy = (min(p[1] for p in points) + max(p[1] for p in points)) / 2.0
-    spread = max(max(abs(p[0] - cx), abs(p[1] - cy)) for p in points)
-    camera.lookat[:] = [cx, cy, max(0.3, height)]
-    mujoco_render.aim(world.model, world.data, camera, max(2.5, 1.7 * spread + 1.8))      # from the south, not from behind a wall
+    mujoco_view.look_at_place(world, world.data, camera)      # from the south, not from behind a wall
     (out_dir / 'preview.png').write_bytes(png(picture.render(world.data, camera)))
     return picture.kind, picture.note
 

@@ -114,6 +114,8 @@ const engine = process.env.BRAIN_BROWSER === 'webkit' ? playwright.webkit : play
     await root.locator('.tsim-saved').waitFor({timeout: 180000});
     must((await root.locator('.tsim-saved').innerText()).includes('空场地'), 'The saved environment does not say where it came from');
     await eventually(() => root.locator('.tsim-preview').evaluate(img => img.complete && img.naturalWidth > 0).catch(() => false), 'The preview of the saved environment did not load');
+    await require('./sim_orbit_helper.cjs').turnPicture(page, root.locator('.tsim-preview'), 'scene', eventually);      // issue #96: turned with the mouse
+    must(await root.locator('.tsim-preview').evaluate(img => img.src.includes('/api/sim/mujoco/orbit?')), 'The turned environment went back to its preview when the page was drawn again');
   } else {
     must((await root.locator('.tsim-saved').innerText()).includes('不用构建'), 'The example robot\'s own stage does not say nothing is built');
   }
@@ -131,6 +133,7 @@ const engine = process.env.BRAIN_BROWSER === 'webkit' ? playwright.webkit : play
   must(await page.evaluate(id => state.robots.find(r => r.id === id)?.sim?.kind, robotId), 'The task\'s robot is not among the robots of the state');
   if (physics) {
     await eventually(() => root.locator('.tsim-frame').evaluate(img => !img.hidden && img.naturalWidth > 0), 'No live picture of the simulation', 60000);
+    await require('./sim_orbit_helper.cjs').turnPicture(page, root.locator('.tsim-frame'), 'robot', eventually);        // issue #96
   } else {
     await root.locator('.tsim-map svg').waitFor();
   }

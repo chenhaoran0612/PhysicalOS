@@ -15,8 +15,14 @@ Protocol (binary in, text out):
 
 * in:  ``<count: uint32 LE>`` then ``count`` float64 LE — the model's ``qpos`` followed by the base's
   ``x, y, yaw, height``;
-* out: ``@nx {"ok": true, "renderer": "filament", "note": ""}`` or ``@nx {"ok": false, "error": "…"}``;
-  any other line is the graphics library talking and is ignored.
+* out: ``@nx {"ok": true, "renderer": "filament", "note": "", "camera": {…}}`` or
+  ``@nx {"ok": false, "error": "…"}``; any other line is the graphics library talking and is ignored.
+
+Turning the picture with the mouse (issue #96, ``sim_camera``): before each picture the child reads
+``<view_dir>/camera.json``; with one, the camera stands where it says, and ``camera`` in the answer is where
+it stood. The same child also draws an environment nobody is running in (``"still": true`` in the
+configuration, a count of 0 on the input): the whole place, as its preview shows it, from wherever it is
+turned to (``mujoco_sim.Orbit``).
 
 :class:`Painter` is the body's side of it. When the child cannot be had, the body goes back to drawing in
 its own thread with the classic renderer, as before.
@@ -50,10 +56,15 @@ def camera_for(world):
     return camera, max(2.2, 4.0 * reach)
 
 
-def look_at(world, data, camera, far, base):
-    """Point the camera at the robot, in front of whatever wall stands between them."""
+def look_at(world, data, camera, far, base, wish=None):
+    """Point the camera at the robot, in front of whatever wall stands between them; or, turned by somebody
+    (``wish``, a ``sim_camera`` camera), from where they put it. Returns where it stands, as such a camera."""
     from . import mujoco_render
     camera.lookat[:] = [base[0], base[1], 0.4 if world.fixed_base else base[3]]
+    if wish:
+        camera.azimuth, camera.elevation, camera.distance = wish['azimuth'], wish['elevation'], far * wish['zoom']
+        return dict(wish)
+    camera.azimuth = VIEW_AZIMUTH
     best = None
     for elevation in VIEW_ELEVATIONS:           # over the shelf or wall that would hide the robot
         camera.elevation = elevation
@@ -63,6 +74,26 @@ def look_at(world, data, camera, far, base):
         if free >= 0.7 * far:
             break
     camera.elevation, camera.distance = best
+    return {'azimuth': VIEW_AZIMUTH, 'elevation': best[0], 'zoom': round(best[1] / far, 4)}
+
+
+def look_at_place(world, data, camera, wish=None):
+    """The camera of an environment's preview: the whole place — the robot, the objects, the places — from the
+    south and not from behind a wall; or, turned by somebody, from where they put it. Returns where it stands."""
+    from . import mujoco_render
+    x, y, _yaw, height = world.base_pose()
+    points = [(x, y)] + [(pose[0], pose[1]) for pose in world.object_poses().values()] \
+        + [(p['x'], p['y']) for p in world.places]
+    cx = (min(p[0] for p in points) + max(p[0] for p in points)) / 2.0
+    cy = (min(p[1] for p in points) + max(p[1] for p in points)) / 2.0
+    spread = max(max(abs(p[0] - cx), abs(p[1] - cy)) for p in points)
+    wanted = max(2.5, 1.7 * spread + 1.8)
+    camera.lookat[:] = [cx, cy, max(0.3, height)]
+    if wish:
+        camera.azimuth, camera.elevation, camera.distance = wish['azimuth'], wish['elevation'], wanted * wish['zoom']
+        return dict(wish)
+    mujoco_render.aim(world.model, data, camera, wanted)
+    return {'azimuth': float(camera.azimuth), 'elevation': float(camera.elevation), 'zoom': round(float(camera.distance) / wanted, 4)}
 
 
 # ------------------------------------------------------------ the child
@@ -99,10 +130,11 @@ def serve(config_path):
     from . import runtime_bridge            # noqa: F401  (puts runtime + spec on sys.path)
     import mujoco
     import numpy as np
-    from . import mujoco_build, mujoco_render
+    from . import mujoco_build, mujoco_render, sim_camera
     from .mujoco_body import FRAME_SIZE, png
     config = json.loads(Path(config_path).read_text(encoding='utf-8'))
     view_dir = Path(config['view_dir'])
+    still = config.get('still') is True
     try:
         world = mujoco_build.build(config['model_dir'], config['scene'], config['family'], config.get('pose'), config.get('assets_dir'))
         picture = mujoco_render.Picture(world.model, FRAME_SIZE[0], FRAME_SIZE[1])
@@ -118,18 +150,24 @@ def serve(config_path):
         if head is None:
             return 0                        # the robot is gone
         count = struct.unpack('<I', head)[0]
-        body = _read(stream, count * 8) if count == expected else None
+        body = b'' if still and count == 0 else _read(stream, count * 8) if count == expected else None
         if body is None:
             return 2                        # not the model this child drew: it cannot go on
         values = np.frombuffer(body, dtype='<f8')
         try:
-            data.qpos[:] = values[:world.model.nq]
-            mujoco.mj_forward(world.model, data)
-            look_at(world, data, camera, far, values[world.model.nq:])
+            wish = sim_camera.load(view_dir)
+            if still:                       # the environment as it was built, nobody running in it
+                used = look_at_place(world, world.data, camera, wish)
+                rgb = picture.render(world.data, camera)
+            else:
+                data.qpos[:] = values[:world.model.nq]
+                mujoco.mj_forward(world.model, data)
+                used = look_at(world, data, camera, far, values[world.model.nq:], wish)
+                rgb = picture.render(data, camera)
             part = view_dir / 'frame.png.part'
-            part.write_bytes(png(picture.render(data, camera)))
+            part.write_bytes(png(rgb))
             os.replace(part, view_dir / 'frame.png')
-            _say({'ok': True, 'renderer': picture.kind, 'note': picture.note})
+            _say({'ok': True, 'renderer': picture.kind, 'note': picture.note, 'camera': used})
         except Exception as exc:
             _say({'ok': False, 'error': f'{type(exc).__name__}: {str(exc)[:200]}'})
 
@@ -148,12 +186,14 @@ class PainterError(RuntimeError):
 class Painter:
     """Asks the child for pictures. Not thread-safe: the viewer thread owns it."""
 
-    def __init__(self, config_path):
+    def __init__(self, config_path, env=None, cwd=None):
         self.renderer, self.note = '', ''
+        self.camera = None          # where the camera stood for the last picture (a ``sim_camera`` camera)
         self._lines = queue.Queue()
         self._frames = 0
         try:
-            self._child = subprocess.Popen(command(config_path), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            self._child = subprocess.Popen(command(config_path), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                           env=env, cwd=cwd)
         except OSError as exc:
             raise PainterError(f'画面进程没有启动：{exc}') from None
         threading.Thread(target=self._pump, name='nx-mujoco-view-out', daemon=True).start()
@@ -186,7 +226,12 @@ class Painter:
             said = answer.get('error') if isinstance(answer, dict) else ''
             raise PainterError(str(said or '画面进程没有画出来')[:240])
         self.renderer, self.note = str(answer.get('renderer') or ''), str(answer.get('note') or '')
+        self.camera = answer.get('camera') if isinstance(answer.get('camera'), dict) else self.camera
         return answer
+
+    def paint_still(self):
+        """Have ``frame.png`` drawn of the environment as it was built (a child started with ``still``)."""
+        self.paint((), ())
 
     def paint(self, qpos, base):
         """Have ``frame.png`` drawn for these joint positions and this base pose (x, y, yaw, height)."""
