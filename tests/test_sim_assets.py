@@ -137,6 +137,18 @@ class TheSceneFormat(unittest.TestCase):
             mujoco_scene.validate(scene(objects=[{'name': '桶', 'shape': 'sphere', 'size': [0.2], 'pos': [0, 2, 0.2]}],
                                         props=[{'name': '桶', 'asset': 'Barrel_01', 'pos': [1, 1]}]), [])
 
+    def test_a_wall_may_be_as_long_as_the_largest_floor(self):
+        # The real agent's first scene (2026-11-29): a floor of 36 x 32 m with a 32 m wall, refused at 20 m.
+        def wall(length):
+            return scene(objects=[{'name': '东侧长墙', 'shape': 'box', 'size': [0.24, length, 3.5], 'pos': [17.88, 0, 1.75]}])
+        self.assertEqual(mujoco_scene.validate(wall(32), [])['objects'][0]['size'], [0.24, 32, 3.5])
+        self.assertEqual(mujoco_scene.MAX_SIZE, 2 * mujoco_scene.MAX_FLOOR)
+        mujoco_scene.validate(wall(mujoco_scene.MAX_SIZE), [])
+        with self.assertRaises(mujoco_scene.SceneError):
+            mujoco_scene.validate(wall(mujoco_scene.MAX_SIZE + 1), [])
+        from brainos import mujoco_sim
+        self.assertEqual(mujoco_sim.FORMAT['limits']['size_m'], [mujoco_scene.MIN_SIZE, mujoco_scene.MAX_SIZE])     # the agent is told
+
     def test_a_scene_holds_a_bounded_number_of_props_and_of_different_models(self):
         many = [{'name': f'桶{i}', 'asset': 'Barrel_01', 'pos': [i % 10, i // 10]} for i in range(mujoco_scene.MAX_PROPS + 1)]
         with self.assertRaises(mujoco_scene.SceneError):
