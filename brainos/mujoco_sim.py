@@ -89,7 +89,7 @@ REALISM = '''然后在当前工作目录写一个文件 scene.json，严格按 f
 - 单位是米、千克、弧度。objects 的 pos 的 z 是物体中心离地面的高度：放在地上的物体，z 等于它高度的一半。
 - 东西不要互相重叠（按表里的长宽留出间距），不要伸到墙外或地面以外。
 - 贴在地上、顶面不高于 5 厘米的固定 box 只是地面上的图案（标线、地垫、车位线），不会挡住机器人；比这高的东西都会挡住它。
-- 机器人的起点周围留出它身体大小两倍以上的空地，不要把东西放在机器人身上；从起点到每个 place 要有一条比机器人身体宽 0.5 米以上的通道。
+- 机器人的起点周围留出它身体大小两倍以上的空地，不要把东西放在机器人身上。机器人去一个 place 时会绕开挡路的东西，但要有路可绕：从起点到每个 place、place 和 place 之间都要有一条比机器人身体（SIMULATION.json 里 robot.size_m 的长）宽 0.5 米以上的通道；place 不要放在物体里面，离墙和家具至少一个机器人身长。
 - 只能用 format 里列出的字段，不能引用任何文件。
 - summary 用一两句中文说明这是什么地方、为哪些步骤准备的。
 {{note}}
@@ -102,6 +102,13 @@ OBJECTIVE = '''请为一个机器人应用写出仿真环境的描述。
 环境要让这个应用的每一步都有东西可做。
 
 ''' + REALISM.replace('{{note}}', '{note}')
+
+def _robot_size(facts):
+    size = facts.get('robot_size')
+    if isinstance(size, list) and len(size) == 3:
+        return {'length': size[0], 'width': size[1], 'height': size[2]}
+    return None
+
 
 FORMAT = {
     'schema': mujoco_scene.SCHEMA_V2,
@@ -324,6 +331,10 @@ class MujocoSim:
             names = '、'.join(str(m.get('name') or m.get('id'))[:40] for m in missing[:6]) + (' 等' if len(missing) > 6 else '')
             notes.append(f'有 {len(missing)} 个素材没有用上，画面里用简单的形状或颜色代替：{names}（{str(missing[0].get("error") or "")[:120]}）。'
                          '联网后「重新构建」可以补上。')
+        cut_off = [str(name)[:40] for name in (checked.get('summary') or {}).get('unreachable') or []]
+        if cut_off:                                 # issue #96
+            notes.append(f'从起点走不到这些地点（被固定的东西围住，或通道比机器人窄）：{"、".join(cut_off[:8])}{" 等" if len(cut_off) > 8 else ""}。'
+                         '去这些地点的步骤会失败；可以「重新构建」，或在补充说明里写明要留出通道。')
         if checked.get('preview') and checked.get('renderer') == 'classic':
             notes.append('这台电脑上物理渲染器没有启动，画面用的是旧的渲染方式' + (f'（{checked["renderer_note"]}）' if checked.get('renderer_note') else '') + '。')
         return notes
@@ -486,10 +497,12 @@ class MujocoSim:
                 'task': {'name': project.get('name'), 'objective': project.get('objective')},
                 'robot': {'brand': record['product']['vendor'], 'model': record['product']['model'], 'body_type': record['family'],
                           'urdf_name': meta.get('robot_name'), 'standing_height_m': facts.get('stand_height'),
-                          'size_m': facts.get('extent'), 'fixed_base': facts.get('fixed_base'),
+                          # Issue #96: was the extent of the whole checked model (13 m for a dog); the agent read it as the robot's size.
+                          'size_m': _robot_size(facts), 'fixed_base': facts.get('fixed_base'),
                           'joints': [str(j.get('name'))[:64] for j in meta.get('joints', [])][:60],
                           'moves_by': '底座固定，只有关节和夹爪运动' if facts.get('fixed_base') else
-                                      '按速度指令在地面上平移和转向（仿真不模拟步态），会被固定物体挡住，会推动可移动的物体'},
+                                      '按速度指令在地面上平移和转向（仿真不模拟步态）；去一个地点时会绕开挡路的东西，没有路可绕时走不到；'
+                                      '会推动挡在唯一通路上的可移动物体'},
                 'materials': self._materials(record['product']), 'extra_note': record.get('note') or '',
                 'format': FORMAT, 'example': mujoco_scene.EXAMPLE}
 

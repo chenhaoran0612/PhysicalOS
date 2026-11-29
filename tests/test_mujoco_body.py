@@ -92,7 +92,8 @@ class Quadruped(BodyCase):
         self.assertLess(after['pose'][0] - odometry['pose'][0], 0.08)
 
     def test_a_wall_stops_it_and_the_goal_behind_the_wall_fails_naming_the_wall(self):
-        body = self.body()
+        across = [{'name': '墙', 'shape': 'box', 'size': [0.1, 12, 0.8], 'pos': [1.5, 0, 0.4]}]      # from edge to edge: no way around
+        body = self.body(ms.scene(objects=across))
         status = self.finish(body, body.start_action('base.navigate_to_place', {'place': '墙后'}))
         self.assertEqual(status.state, 'failed')
         self.assertIn('墙', status.error)
@@ -100,6 +101,73 @@ class Quadruped(BodyCase):
         self.assertGreater(x, 0.9)
         self.assertLess(x, 1.5)                               # it never got through the wall at x = 1.5
         self.assertEqual(body.status()['touching'], ['墙'])
+
+    def test_it_walks_around_a_wall_to_the_place_behind_it(self):
+        """Issue #96 (the patrol that failed in 0.21.21): it walked straight at the place and was held by what stood between."""
+        body = self.body()                                    # the wall is 3 m wide at x = 1.5, the place at (3, 0)
+        capabilities = {c['id']: c.get('params', {}) for c in body.manifest()['capabilities']}
+        self.assertEqual(capabilities['base.navigate_to']['planner'], 'mujoco-grid-astar')
+        handle = body.start_action('base.navigate_to_place', {'place': '墙后'})
+        touched, widest, progress = set(), 0.0, []
+        for _ in range(600):
+            status = handle.poll()
+            touched.update(body.status()['touching'])
+            widest = max(widest, abs(body.read('base.odometry')['pose'][1]))
+            progress.append(status.progress)
+            if status.state != 'running':
+                break
+            self.clock.advance(0.1)
+        self.assertEqual((status.state, status.result['place']), ('succeeded', '墙后'), status.error)
+        pose = body.read('base.odometry')['pose']
+        self.assertAlmostEqual(pose[0], 3.0, delta=0.15)
+        self.assertAlmostEqual(pose[1], 0.0, delta=0.15)
+        self.assertEqual(touched, set())                      # it kept clear of the wall
+        self.assertGreater(widest, 1.5)                       # by going past its end
+        self.assertLess(widest, 2.6)
+        self.assertTrue(all(b > a - 0.001 for a, b in zip(progress, progress[1:])))      # progress along the way, never backwards
+        self.assertLess(progress[len(progress) // 2], 0.9)
+
+    def test_a_goal_by_coordinates_goes_around_too_and_what_is_overhead_is_not_in_the_way(self):
+        roof = {'name': '顶棚', 'shape': 'box', 'size': [4, 4, 0.1], 'pos': [3, 0, 2.5]}
+        wall = {'name': '墙', 'shape': 'box', 'size': [0.1, 3, 0.8], 'pos': [1.5, 0, 0.4]}
+        body = self.body(ms.scene(objects=[wall, roof]))
+        status = self.finish(body, body.start_action('base.navigate_to', {'goal': [3, 0, 0, 0, 0, 0, 1]}))
+        self.assertEqual(status.state, 'succeeded', status.error)
+        self.assertAlmostEqual(body.read('base.odometry')['pose'][0], 3.0, delta=0.15)
+
+    def test_a_place_next_to_something_is_still_reached(self):
+        """The place is closer to the table than the robot is wide: the way ends at the nearest free spot and the
+        last stretch is walked straight."""
+        table = {'name': '桌子', 'shape': 'box', 'size': [1, 1, 0.7], 'pos': [3, 0.9, 0.35]}
+        wall = {'name': '墙', 'shape': 'box', 'size': [0.1, 3, 0.8], 'pos': [1.5, 0, 0.4]}
+        body = self.body(ms.scene(objects=[wall, table]))
+        status = self.finish(body, body.start_action('base.navigate_to_place', {'place': '墙后'}))
+        self.assertEqual(status.state, 'succeeded', status.error)
+
+    def test_the_check_names_the_places_no_way_leads_to(self):
+        self.assertEqual(self.body().unreachable(), [])
+        pen = [{'name': f'围栏{i}', 'shape': 'box', 'size': size, 'pos': pos} for i, (size, pos) in enumerate((
+            ([2, 0.1, 0.8], [3, 1, 0.4]), ([2, 0.1, 0.8], [3, -1, 0.4]), ([0.1, 2, 0.8], [2, 0, 0.4]), ([0.1, 2, 0.8], [4, 0, 0.4])))]
+        self.assertEqual(self.body(ms.scene(objects=pen)).unreachable(), ['墙后'])
+        self.assertEqual(self.body(ms.scene(objects=pen), urdf=ms.dog_urdf().replace(b'<collision>', b'<x>').replace(b'</collision>', b'</x>')
+                                   ).unreachable(), [])      # a robot nothing stops is not told about ways
+        gate = pen[:3] + [{'name': '箱子', 'shape': 'box', 'size': [0.3, 1.9, 0.5], 'pos': [4, 0, 0.25], 'movable': True, 'mass': 5}]
+        self.assertEqual(self.body(ms.scene(objects=gate)).unreachable(), [])          # what it can push is not a wall
+
+    def test_past_a_corner_in_a_passage_only_just_wide_enough_it_touches_nothing(self):
+        """Review, 2026-11-29: turning for the next point too early cut the corner into what it was going around."""
+        walls = [{'name': name, 'shape': 'box', 'size': size, 'pos': pos} for name, size, pos in (
+            ('墙', [0.1, 9, 0.8], [1.5, -1.5, 0.4]), ('外墙', [0.1, 12, 0.8], [2.5, 0, 0.4]), ('顶墙', [8.5, 0.1, 0.8], [-1.75, 4.05, 0.4]))]
+        body = self.body(ms.scene(objects=walls, places=[{'name': '里面', 'x': 2, 'y': -3}]))
+        handle = body.start_action('base.navigate_to_place', {'place': '里面'})
+        touched = set()
+        for _ in range(900):
+            status = handle.poll()
+            touched.update(body.status()['touching'])
+            if status.state != 'running':
+                break
+            self.clock.advance(0.1)
+        self.assertEqual((status.state, touched), ('succeeded', set()), status.error)
 
     def test_a_place_that_is_free_is_reached(self):
         body = self.body()
@@ -126,8 +194,10 @@ class Quadruped(BodyCase):
         self.assertIn('墙', status.error)
 
     def test_a_heavy_box_that_gives_way_is_not_what_stops_it(self):
+        # Issue #96: in a passage, or it would walk around the box.
+        sides = [{'name': name, 'shape': 'box', 'size': [12, 0.1, 0.8], 'pos': [0, y, 0.4]} for name, y in (('左墙', 0.6), ('右墙', -0.6))]
         scene = ms.scene(objects=[{'name': '重箱子', 'shape': 'box', 'size': [0.3, 0.3, 0.3], 'pos': [0.8, 0, 0.15],
-                                   'movable': True, 'mass': 20}], places=[])
+                                   'movable': True, 'mass': 20}] + sides, places=[])
         body = self.body(scene)
         handle = body.start_action('base.navigate_to', {'goal': [2.5, 0, 0, 0, 0, 0, 1]})
         self.run_for(body, 8.0)

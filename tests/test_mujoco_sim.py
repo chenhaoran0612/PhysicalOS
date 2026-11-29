@@ -321,6 +321,15 @@ class WrittenByTheAgent(Case):
         self.assertEqual(seen['task']['objective'], '从门口走到货架，把箱子推到墙边')
         self.assertEqual((seen['robot']['brand'], seen['robot']['body_type']), ('Acme Robotics', 'quadruped'))
         self.assertAlmostEqual(seen['robot']['standing_height_m'], 0.4, delta=0.01)
+        size = seen['robot']['size_m']                        # issue #96: the robot's own, not the 13 m of the checked model
+        self.assertAlmostEqual(size['length'], 0.5, delta=0.1)
+        self.assertAlmostEqual(size['width'], 0.3, delta=0.1)
+        self.assertAlmostEqual(size['height'], 0.46, delta=0.1)
+        self.assertIn('绕开', seen['robot']['moves_by'])
+        self.assertEqual(scene['notes'], [])                  # 墙后 is behind the wall, and there is a way around it
+        self.assertEqual(self.sim.look_notes('none', {'summary': {'unreachable': ['会议室', '二楼']}}),
+                         ['从起点走不到这些地点（被固定的东西围住，或通道比机器人窄）：会议室、二楼。去这些地点的步骤会失败；'
+                          '可以「重新构建」，或在补充说明里写明要留出通道。'])
         self.assertIn('demo_motion_driver', seen['materials'][0]['confirmed_values'])
         self.assertEqual((seen['extra_note'], seen['format']['schema']), ('货架靠北墙', 'neuxmind.mujoco-scene.v2'))      # issue #96
         session = self.app.store.get('agent_sessions', scene['session_id'])
