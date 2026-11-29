@@ -58,6 +58,8 @@ def check(config_path, out_dir):
         validate_manifest_v2(body.manifest())
         world = body.world
         summary = mujoco_build.settle(world)
+        if hasattr(body, 'unreachable'):         # issue #96: places behind something with no way around
+            summary['unreachable'] = body.unreachable()[:40]
     except (mujoco_build.BuildError, mujoco_scene.SceneError) as exc:
         return {'ok': False, 'error': str(exc)}
     except ValueError as exc:                # the body or its capability table: e.g. a joint whose lower limit is not below its upper

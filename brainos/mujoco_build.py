@@ -163,12 +163,54 @@ class World:
             out[name] = [round(float(pos[0]), 4), round(float(pos[1]), 4), round(float(pos[2]), 4)]
         return out
 
+    # ------------------------------------------------------------ shapes on the floor (issue #96: the way around them)
+    def _corners(self, index):
+        """The eight corners of one geom's bounding box, in the world."""
+        centre, half = self.model.geom_aabb[index][:3], self.model.geom_aabb[index][3:]
+        signs = np.array([[a, b, c] for a in (-1, 1) for b in (-1, 1) for c in (-1, 1)], dtype=float)
+        return self.data.geom_xpos[index] + (centre + signs * half) @ self.data.geom_xmat[index].reshape(3, 3).T
+
+    def robot_shape(self):
+        """``{'length', 'width', 'height', 'radius', 'low', 'high'}`` of the robot as it stands now, in metres:
+        its outline seen from above (along and across its heading), the circle around its base that holds all of
+        it, and the heights it occupies. ``None`` for a robot with nothing that can touch the scene."""
+        solid = [g for g in self.robot_geoms if self.model.geom_contype[g]]
+        if not solid or self.fixed_base:
+            return None
+        x, y, yaw, _height = self.base_pose()
+        corners = np.concatenate([self._corners(g) for g in solid])
+        if not np.isfinite(corners).all():
+            return None
+        cos, sin = math.cos(yaw), math.sin(yaw)
+        along = (corners[:, 0] - x) * cos + (corners[:, 1] - y) * sin
+        across = -(corners[:, 0] - x) * sin + (corners[:, 1] - y) * cos
+        return {'length': round(float(along.max() - along.min()), 3), 'width': round(float(across.max() - across.min()), 3),
+                'height': round(float(corners[:, 2].max()), 3), 'radius': float(np.hypot(along, across).max()),
+                'half_width': float(np.abs(across).max()), 'low': float(corners[:, 2].min()), 'high': float(corners[:, 2].max())}
+
+    def obstacles(self, low, high):
+        """``[(name, [[x, y], …], movable)]``: the outline, seen from above, of everything the robot collides
+        with that reaches into the heights ``low``–``high`` (what is wholly above its back or below its feet is not
+        in the way). The outline is the bounding box of the shape, so an open shelf counts as a block. ``movable``:
+        the robot can push it."""
+        found = []
+        for index in range(self.model.ngeom):
+            if index in self.robot_geoms or not (int(self.model.geom_conaffinity[index]) & ROBOT_BITS[0]):
+                continue
+            corners = self._corners(index)
+            if not np.isfinite(corners).all() or corners[:, 2].max() < low or corners[:, 2].min() > high:
+                continue
+            movable = int(self.model.body_dofnum[int(self.model.geom_bodyid[index])]) > 0
+            found.append((self.object_of_geom.get(index, ''), corners[:, :2].tolist(), movable))
+        return found
+
     def summary(self):
         return {'bodies': int(self.model.nbody), 'joints': [j['name'] for j in self.joints], 'collides': self.collides,
                 'gripper_joints': [j['name'] for j in self.joints if j['gripper']],
                 'objects': sorted(self.object_of_geom.values()), 'places': [p['name'] for p in self.places],
                 'stand_height': round(self.stand_height, 4), 'fixed_base': self.fixed_base,
-                'extent': round(float(self.model.stat.extent), 3),
+                'extent': round(float(self.model.stat.extent), 3),       # of the whole model, the scene included
+                'robot_size': (lambda s: s and [s['length'], s['width'], s['height']])(self.robot_shape()),      # issue #96
                 'assets_missing': [dict(m) for m in self.missing][:60]}
 
 

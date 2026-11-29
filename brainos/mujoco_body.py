@@ -9,9 +9,11 @@ Two bodies, chosen by the robot's body type (see ``mujoco_build`` for what the m
 
 * :class:`MujocoBase` (quadruped, mobile, humanoid): the capabilities of the reference ``SimQuadruped``
   — velocity, navigation, named places, exploring, postures — with the pose taken from physics. The
-  navigator decides a velocity exactly as before; the simulation applies it to the base, and what the
-  robot really did (it may be held back by an obstacle) is what odometry reports. A goal that an
-  obstacle blocks fails and names the obstacle.
+  navigator decides a velocity; the simulation applies it to the base, and what the robot really did
+  (it may be held back by an obstacle) is what odometry reports. Issue #96: a goal is walked to along a
+  way around what stands on the floor (``mujoco_path``: a grid of the floor, planned once when the goal
+  starts); when no way is open it walks straight at the goal as before. A goal that an obstacle blocks
+  fails and names the obstacle.
 * :class:`MujocoArm` (manipulator): joint-space moves and the gripper of the reference ``SimArm``, with
   the URDF's own joints and limits. A move that does not arrive (blocked) fails; a gripper that is held
   open by a scene object reports ``grasped``.
@@ -37,7 +39,7 @@ from neuxmind_runtime.adapters.sim_quadruped import MAX_VX, NAV_SPEED, SimQuadru
 from neuxmind_runtime.clock import RealClock
 from neuxmind_runtime.hal import FAILED
 
-from . import mujoco_build, mujoco_render, mujoco_view
+from . import mujoco_build, mujoco_path, mujoco_render, mujoco_view
 
 CONFIG_NAME = 'mujoco.json'
 CONFIG_ENV = 'NEUXMIND_MUJOCO_CONFIG'
@@ -53,6 +55,10 @@ FRAME_PERIOD_S = 0.25         # issue #96: the Filament renderer draws a frame i
 WATCH_FRESH_S = 6.0
 FRAME_SIZE = (540, 960)       # height, width (issue #96: was 360 × 480)
 TICK_S = 0.02
+PLANNER = 'mujoco-grid-astar'  # issue #96: a way around what stands on the floor (brainos/mujoco_path.py)
+ROUTE_MARGIN_M = 0.10          # kept between the robot's outline and what it walks past
+WAYPOINT_M = 0.12              # a point on the way counts as passed this close to it (less than the margin and half a cell:
+                               # turning for the next point this early does not cut a corner into what it goes around)
 
 
 def load_config():
@@ -163,7 +169,7 @@ class MujocoBase(_Physics, SimQuadruped):
             if capability['id'] == 'base.navigate_to_place':
                 capability = {**capability, 'params': {'places': list(self.places)}}
             elif capability['id'] == 'base.navigate_to':
-                capability = {**capability, 'params': {'planner': 'mujoco-straight-line'}}
+                capability = {**capability, 'params': {'planner': PLANNER}}
             capabilities.append(capability)
         fx, fy = config['scene']['floor']['size']
         self._manifest = {**base, 'instance_id': config['instance_id'], 'vendor': config['vendor'], 'model': config['model'],
@@ -215,12 +221,82 @@ class MujocoBase(_Physics, SimQuadruped):
             return self._health('sim:' + self.posture + doing)
         return SimQuadruped.read(self, cap_id)
 
+    def _route(self, gx, gy):
+        """Issue #96. The points to walk through to ``(gx, gy)`` around what stands on the floor now; ``None``
+        when no way is open (or the robot touches nothing): it then walks straight, and what stops it is named."""
+        start, grids = self._grids()
+        for grid in grids:
+            points = grid.route(start, (gx, gy))
+            if points is not None:
+                return points
+        return None
+
+    def _grids(self):
+        """``(where the robot is, the floors to look for a way on, in turn)``. First with room to turn anywhere on
+        the way, then with room to pass only; and when what can be pushed closes every way, the same two without
+        it (the robot then walks at it and pushes)."""
+        with self._lock:
+            self._advance_locked()
+            shape = self.world.robot_shape()
+            start = (self.x, self.y)
+            outlines = self.world.obstacles(shape['low'], shape['high']) if shape else []
+
+        def grids():
+            for pushed in ((False, True) if any(movable for _n, _o, movable in outlines) else (False,)):
+                for radius in (shape['radius'], shape['half_width']):
+                    grid = mujoco_path.Grid(self.config['scene']['floor']['size'])
+                    for _name, outline, movable in outlines:
+                        if not (pushed and movable):
+                            grid.close(outline, radius + ROUTE_MARGIN_M)
+                    yield grid
+        return start, (grids() if shape else ())
+
+    def unreachable(self):
+        """The scene's places no way leads to from where the robot stands, even past what it can push (for the
+        check before a scene is saved). Each floor is gone over once, however many places there are."""
+        start, grids = self._grids()
+        left, looked = dict(self.places), False
+        for grid in grids:
+            looked = True
+            reached = grid.reach(start)
+            left = {name: at for name, at in left.items() if not (grid.clear(start, at) or (reached and grid.leads_to(reached, at)))}
+            if not left:
+                break
+        return list(left) if looked else []
+
+    def _follow(self, goal, points):
+        if points and len(points) > 1 and goal.state == 'running':
+            goal.extra['path'] = list(points)
+            goal.extra['path_length'] = mujoco_path.length((self.x, self.y), points)
+
+    def _navigate(self, goal):
+        path = goal.extra.get('path')
+        while path and len(path) > 1 and math.hypot(path[0][0] - self.x, path[0][1] - self.y) <= WAYPOINT_M:
+            path.pop(0)
+        if not path or len(path) <= 1:
+            command = SimQuadruped._navigate(self, goal)             # the last stretch: arrives, or is held
+        else:
+            dx, dy = path[0][0] - self.x, path[0][1] - self.y
+            command = self._steer(dx, dy, mujoco_path.length((self.x, self.y), path), goal.extra.get('max_speed', NAV_SPEED))
+        if path and goal.state == 'running':
+            total = goal.extra['path_length']
+            left = mujoco_path.length((self.x, self.y), path)
+            goal.progress = 1.0 if total <= 0 else max(0.0, min(1.0, 1.0 - left / total))
+        return command
+
     def start_action(self, cap_id, args):
+        if cap_id == 'base.navigate_to':
+            points = self._route(float(args['goal'][0]), float(args['goal'][1]))
+            handle = SimQuadruped.start_action(self, cap_id, args)
+            with self._lock:
+                self._follow(handle._goal, points)
+            return handle
         if cap_id != 'base.navigate_to_place':
             return SimQuadruped.start_action(self, cap_id, args)
         if args['place'] not in self.places:
             raise ValueError(f'这个仿真环境里没有地点 {args["place"]}；有 {list(self.places)}')
         gx, gy = self.places[args['place']]
+        points = self._route(gx, gy)
         with self._lock:
             self._advance_locked()
             if self.posture != 'stand':
@@ -230,6 +306,7 @@ class MujocoBase(_Physics, SimQuadruped):
             goal = SimGoal(cap_id, (gx, gy), tolerance=0.10, place=args['place'],
                            max_speed=min(NAV_SPEED, float(args.get('max_speed', NAV_SPEED))),
                            start_dist=math.hypot(gx - self.x, gy - self.y))
+            self._follow(goal, points)
             self.cmd = (0.0, 0.0, 0.0)
             self.goal = goal
         return SimHandle(self, goal)
