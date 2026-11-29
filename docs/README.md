@@ -61,11 +61,12 @@
 | [RUN_RECORDS.md](RUN_RECORDS.md) | 运行数据：每次运行跟到结束并保存结果、事件和采样；「验证与测试」「部署与运行」是数字板加记录列表（issue #86、#87 起在任务里），「仿真试运行」外面只有数字板、记录在任务和技能里（issue #85）；点一行看这次运行的路线、曲线、步骤和事件（issue #70） |
 | [HARNESS_TASKS.md](HARNESS_TASKS.md) | 验证与测试外面只列任务卡片；数字板、三个操作和全部记录在任务里；不属于任何任务的记录单独一张卡片（issue #86） |
 | [DEPLOY_TASKS.md](DEPLOY_TASKS.md) | 部署与运行按任务看：外面只列任务卡片，发布版本和运行与操作记录在任务里（issue #87） |
-| [TASK_SIM.md](TASK_SIM.md) | 仿真试运行按任务来做：页面只列任务；任务的品牌型号决定仿真哪一种机器人，进入任务后按技能列出，每个技能有自己的环境，由工程助手构建一次、保存在任务上（构建有 400000 Token 的额度），进入仿真时装上用到的技能（issue #66、#74、#75） |
+| [TASK_SIM.md](TASK_SIM.md) | 仿真试运行按任务来做：页面只列任务；任务的品牌型号决定仿真哪一种机器人，进入任务后按技能列出，每个技能有自己的环境，由工程助手构建一次、保存在任务上（构建有 1000000 Token 的额度（issue #96 起，原来 400000）），进入仿真时装上用到的技能（issue #66、#74、#75） |
 | [BRAND_MODEL_INPUT.md](BRAND_MODEL_INPUT.md) | 品牌、型号各一个可下拉可输入的框，添加机器人和资料库上传都用它（issue #61） |
 | [COMPUTE_STATS.md](COMPUTE_STATS.md) | 「平台模型与算力」的四个数字和「使用记录」来自账户实际记录的用量：工程助手的 Tokens 和会话、仿真运行和评测、模型改进和训练出处（issue #88） |
 | [USAGE_BILLING.md](USAGE_BILLING.md) | 「用量与账单」显示真实用量：已用 Tokens 及其构成、按模型、按会话，计费方与 TokenFans 余额（issue #93） |
 | [OPEN_PLATFORM.md](OPEN_PLATFORM.md) | 开放平台与使用说明：第三方用 API Key 经云平台读全部功能，写只有调用技能、停止和发布技能包；应用共享摘要到云端（默认关）；侧栏「开放平台」「使用说明」两页（issue #94） |
+| [SIM_REALISM.md](SIM_REALISM.md) | 仿真环境看起来像真实的地方：环境描述第二版（天空、材质、三维模型），素材构建时从 Poly Haven（CC0）按需下载并缓存，物理渲染器（Filament）画预览和实时画面，实时画面由子进程画，工程助手拿到素材表、最长 30 分钟；没有用应用里真的工程助手构建过（issue #96） |
 | [PROMPT_BOXES.md](PROMPT_BOXES.md) | 提示框和勾选框：只留警告、结果和下一步；交给助手的授权默认勾上，真机和不可撤销的操作由人来勾；统一排版（issue #89） |
 | [ROBOT_ADD.md](ROBOT_ADD.md) | 添加机器人只有仿真和真机两项：两张卡片，真机默认 SSH，按服务地址连接在真机表单底部（issue #91） |
 | [PAGE_TITLES.md](PAGE_TITLES.md) | 侧栏页面的标题统一按「工作台」的写法（issue #57） |
