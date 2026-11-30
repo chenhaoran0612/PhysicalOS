@@ -1,7 +1,7 @@
-"""Issue #55: the data folder is renamed with the product, and nobody's data is left behind.
+"""Issues #55 and #99: the data folder is renamed with the product, and nobody's data is left behind.
 
 The desktop app keeps everything under ~/Library/Application Support/<name>/. The name was
-"NeuxMind Robot OS" and is "NeuxMind Physical OS" now. desktop/DataFolder.swift decides at start-up
+"NeuxMind Robot OS", then "NeuxMind Physical OS", and is "AgentOS for Physical Agent" now. desktop/DataFolder.swift decides at start-up
 which folder the app uses: it moves the former folder to the new name once and leaves a link at the
 former place, so that paths saved inside the data, an older copy of the app and scripts that still
 use the former path all reach the same data. If the move cannot be made, the app goes on with the
@@ -21,8 +21,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'desktop/DataFolder.swift'
-NEW = 'NeuxMind Physical OS'
-FORMER = 'NeuxMind ' + 'Robot OS'
+NEW = 'AgentOS for Physical Agent'
+FORMER = 'NeuxMind ' + 'Physical OS'
+OLDEST = 'NeuxMind ' + 'Robot OS'
 HARNESS = '''import Foundation
 let support = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
 let (folder, outcome) = DataFolder.resolve(in: support)
@@ -68,13 +69,13 @@ class DataFolderTests(unittest.TestCase):
         outcome, folder = done.stdout.split('\n')[:2]
         return outcome, folder
 
-    def former_with_data(self):
-        state = self.support / FORMER / 'state'
+    def former_with_data(self, name=FORMER):
+        state = self.support / name / 'state'
         (state / 'workspaces' / 'user-1').mkdir(parents=True)
         (state / 'workspaces' / 'user-1' / 'registry.sqlite3').write_bytes(b'records')
         (state / 'mail.json').write_text('{"host": "smtp.example.test"}', encoding='utf-8')
         os.chmod(state / 'mail.json', 0o600)
-        (self.support / FORMER / 'runtime.log').write_text('log\n', encoding='utf-8')
+        (self.support / name / 'runtime.log').write_text('log\n', encoding='utf-8')
         return state
 
     def test_a_first_install_uses_the_new_name_and_creates_nothing_itself(self):
@@ -104,6 +105,31 @@ class DataFolderTests(unittest.TestCase):
         self.assertTrue(former.is_symlink())
         self.assertEqual(os.readlink(former), NEW)  # relative: it survives a restored or copied home folder
         self.assertEqual((state / 'workspaces/user-1/registry.sqlite3').read_bytes(), b'records')
+
+    def test_a_folder_that_was_renamed_once_before_is_moved_and_both_older_paths_reach_it(self):
+        # What an installed 0.21.14–0.21.23 left: the data under the second name, a link at the first one.
+        self.former_with_data()
+        os.symlink(FORMER, self.support / OLDEST)
+
+        outcome, folder = self.resolve()
+
+        self.assertEqual((outcome, folder), ('moved', NEW))
+        self.assertFalse((self.support / NEW).is_symlink())
+        self.assertEqual(os.readlink(self.support / FORMER), NEW)
+        for older in (FORMER, OLDEST):
+            with self.subTest(path=older):
+                self.assertEqual((self.support / older / 'state/workspaces/user-1/registry.sqlite3').read_bytes(), b'records')
+
+    def test_data_still_under_the_first_name_is_moved_too(self):
+        # Somebody who skipped every version in between.
+        self.former_with_data(OLDEST)
+
+        outcome, folder = self.resolve()
+
+        self.assertEqual((outcome, folder), ('moved', NEW))
+        self.assertEqual(os.readlink(self.support / OLDEST), NEW)
+        self.assertFalse((self.support / FORMER).exists())
+        self.assertEqual((self.support / NEW / 'state/mail.json').read_text(encoding='utf-8'), '{"host": "smtp.example.test"}')
 
     def test_starting_again_after_the_move_changes_nothing(self):
         self.former_with_data()
@@ -164,7 +190,7 @@ class WiringTests(unittest.TestCase):
         source = SOURCE.read_text(encoding='utf-8')
 
         self.assertIn(f'static let name = "{NEW}"', source)
-        self.assertIn(f'static let formerName = "{FORMER}"', source)
+        self.assertIn(f'static let formerNames = ["{FORMER}", "{OLDEST}"]', source)
         for document in ('README.md', 'desktop/INSTALL.txt', 'docs/MAIL_SERVICE.md'):
             with self.subTest(document=document):
                 self.assertIn(f'Application Support/{NEW}/', (ROOT / document).read_text(encoding='utf-8'))

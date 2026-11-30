@@ -5,7 +5,7 @@
 const GUIDE_CHAPTERS = Object.freeze([
   {
     id: 'start', title: '开始使用', route: null,
-    intro: 'Physical OS 是机器人开发平台：把机器人接进来，用技能编排成应用，在仿真里试，测试通过后发布到机器人上运行。训练出来的模型也在这里管理，训练好就是机器人的一个技能。',
+    intro: 'AgentOS 是机器人开发平台：把机器人接进来，用技能编排成应用，在仿真里试，测试通过后发布到机器人上运行。训练出来的模型也在这里管理，训练好就是机器人的一个技能。',
     sections: [
       {
         title: '从零到机器人开始工作',

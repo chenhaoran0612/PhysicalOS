@@ -290,7 +290,7 @@ form[data-form="engine-ssh"] details.page-purpose>.field:last-child{margin-botto
 
 /* ---------- 账号：登录 / 注册页、顶栏用户信息、账号面板 ---------- */
 body.auth-pending .sidebar,body.auth-pending .shell,body.auth-required .sidebar,body.auth-required .shell{display:none}
-body.auth-pending::before{content:"正在连接 Physical OS…";position:fixed;inset:0;display:grid;place-items:center;color:var(--muted);font-size:13px}
+body.auth-pending::before{content:"正在连接 AgentOS…";position:fixed;inset:0;display:grid;place-items:center;color:var(--muted);font-size:13px}
 .auth-gate{min-height:100vh;background:var(--surface)}
 .auth-gate[hidden]{display:none}
 .auth-layout{display:grid;grid-template-columns:minmax(360px,44%) 1fr;min-height:100vh}

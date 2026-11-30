@@ -571,7 +571,7 @@ def main():
     from . import sim_assets; sim_assets.ONLINE=True                    # issue #96: the app fetches simulation assets; a test's Platform never does
     server=FastBindHTTPServer(('127.0.0.1',args.port),make_handler(app))
     server.daemon_threads=True
-    print(f'NeuxMind Physical OS http://127.0.0.1:{server.server_port}',flush=True)
+    print(f'AgentOS for Physical Agent http://127.0.0.1:{server.server_port}',flush=True)
     def terminate(_signum,_frame):
         raise KeyboardInterrupt      # the app quits with SIGTERM: close workspaces (stops simulated robots)
     try:

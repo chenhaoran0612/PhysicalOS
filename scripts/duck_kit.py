@@ -55,7 +55,7 @@ SOURCES = {
 PRUNE = ('mujoco/MuJoCo_(mjpython).app', 'mujoco/testdata', 'mujoco/include', 'mujoco/introspect', 'mujoco/usd', 'mujoco/sysid',
          'mujoco/viewer.py', 'mujoco/mjpython', 'mujoco/experimental', 'onnxruntime/transformers', 'onnxruntime/tools', 'onnxruntime/quantization',
          'onnxruntime/datasets')
-NOTICE = """Microduck AD-P102 kit (NeuxMind Physical OS, issue #63)
+NOTICE = """Microduck AD-P102 kit (AgentOS for Physical Agent, issue #63)
 
 This folder is not part of the app's own source. It holds, unchanged:
 

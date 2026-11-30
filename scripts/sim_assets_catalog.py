@@ -28,7 +28,7 @@ from pathlib import Path, PurePosixPath
 
 API = 'https://api.polyhaven.com'
 HOST = 'https://dl.polyhaven.org/file/ph-assets/'
-AGENT = {'User-Agent': 'neuxmind-physical-os-catalog/1 (asset catalogue for a robot simulator)'}
+AGENT = {'User-Agent': 'agentos-for-physical-agent-catalog/1 (asset catalogue for a robot simulator)'}
 MAX_FACES = 60000
 MAX_PROP_BYTES = 40 * 1024 * 1024
 MAP_SUFFIXES = ('.jpg', '.jpeg', '.png')

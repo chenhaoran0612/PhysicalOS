@@ -1,4 +1,4 @@
-"""NeuxMind Physical OS shared specification (stdlib only).
+"""AgentOS for Physical Agent shared specification (stdlib only).
 
 Import from here in runtime/, cloud/, sdk/ and brainos/:
 

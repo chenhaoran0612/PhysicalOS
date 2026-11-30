@@ -1,5 +1,5 @@
-// Issue #55 browser acceptance: the sign-in page after the rename to 「Physical OS」.
-//   - the page title and the left side carry the new name; "Robot OS" is nowhere on the page;
+// Issue #55 browser acceptance (names of #99): the sign-in page after the rename to 「AgentOS for Physical Agent」.
+//   - the page title and the left side carry the new name; no earlier name is anywhere on the page;
 //   - the four steps (接入本体 / 开发应用 / 测试验证 / 部署上岗) are gone; the slogan is the largest text on the left;
 //   - the left side moves (light, orbits), and stands still when the system asks for less motion;
 //   - nothing overflows at 1440, 1024, 768 and 375 wide; at phone width the left side gives way to the form;
@@ -35,11 +35,11 @@ const overflow = page => page.evaluate(() => document.documentElement.scrollWidt
   await gate.locator('form[data-acct-form="login"]').waitFor();
 
   // The name.
-  ok(await page.title() === 'NeuxMind · Physical OS', 'the page title is "NeuxMind · Physical OS"');
+  ok(await page.title() === 'AgentOS for Physical Agent', 'the page title is "AgentOS for Physical Agent"');
   const aside = gate.locator('.auth-aside');
   const asideText = await aside.innerText();
-  ok(/PHYSICAL OS/.test(asideText), 'the left side names Physical OS');
-  ok(!/robot\s*os/i.test(await page.locator('body').innerText()), 'the page nowhere says Robot OS');
+  ok(/AGENTOS FOR PHYSICAL AGENT/.test(asideText), 'the left side names AgentOS for Physical Agent');
+  ok(!/robot\s*os|physical\s+os/i.test(await page.locator('body').innerText()), 'the page nowhere says an earlier name');
 
   // The steps are gone, the slogan stays and is the largest text.
   for (const step of STEPS) ok(!asideText.includes(step), `the left side no longer lists 「${step}」`);
@@ -106,7 +106,7 @@ const overflow = page => page.evaluate(() => document.documentElement.scrollWidt
   const letters = 'Qw' + stamp.toString(36) + 'z7';
   await gateSignIn(page, {name: '改名检查', email: `rename${stamp}@example.test`, password: letters + letters});
   ok(await gate.isHidden(), 'registering through the new page reaches the app');
-  ok(!/robot\s*os/i.test(await page.locator('body').innerText()), 'the app nowhere says Robot OS');
+  ok(!/robot\s*os|physical\s+os/i.test(await page.locator('body').innerText()), 'the app nowhere says an earlier name');
   await page.screenshot({path: shots + '/06-app.png'});
 
   ok(errors.length === 0, 'no script errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
