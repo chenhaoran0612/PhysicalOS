@@ -208,6 +208,22 @@ const ROBOT = '巡检机器人';
   check(await dialog.locator('.rp-add p, .entry-eyebrow, .journey-option').count() === 0 && !(await dialog.locator('.dialog-head p').innerText()).trim(), 'The dialog of 添加机器人 still describes the ways');
   check(await tallSideBySide(dialog), 'In the dialog the two ways are not two tall cards side by side (issue #91)');
   await shot('4-add-dialog');
+  // Issue #91, the owner's comment: at rest both cards are white; the one under the pointer (or pressed, or focused by key) is dark green.
+  const wayLook = () => dialog.locator('.rp-way').evaluateAll(els => els.map(el => ({ground: getComputedStyle(el).backgroundColor,
+    text: getComputedStyle(el).color, green: getComputedStyle(el, '::before').opacity})));
+  const WHITE = 'rgb(255, 255, 255)';
+  await page.mouse.move(1, 1);
+  await page.waitForFunction(() => [...document.querySelectorAll('#dialog .rp-way')].every(el => getComputedStyle(el, '::before').opacity === '0'));
+  const rest = await wayLook();
+  check(rest.every(look => look.ground === WHITE && look.text !== WHITE) && rest[0].text === rest[1].text, 'At rest the two ways are not both white cards (issue #91): ' + JSON.stringify(rest));
+  for (const index of [0, 1]) {
+    await dialog.locator('.rp-way').nth(index).hover();
+    await page.waitForFunction(at => getComputedStyle(document.querySelectorAll('#dialog .rp-way')[at], '::before').opacity === '1', index);
+    const look = await wayLook();
+    check(look[index].text === WHITE && look[1 - index].text !== WHITE && look[1 - index].green === '0', `Under the pointer way ${index + 1} is not the only dark green card (issue #91): ` + JSON.stringify(look));
+    if (index) await shot('4a-add-dialog-hover');
+  }
+  await page.mouse.move(1, 1);
   // Issue #91: a real robot starts with SSH; the form of a robot that already runs its service is one line away.
   await dialog.locator('.rp-way[data-action="engine-ssh"]').click();
   await dialog.locator('form[data-form="engine-ssh"]').waitFor();
