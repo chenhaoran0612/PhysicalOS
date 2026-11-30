@@ -92,10 +92,10 @@ function acctGateHtml(){
   return `<div class="auth-layout">
    <aside class="auth-aside" aria-hidden="true">
     <div class="auth-glow"><i></i><i></i><i></i></div><div class="auth-orbit"><i></i><i></i><i></i></div>
-    <div class="auth-logo"><span class="brand-mark">n<span>↗</span></span><span>NeuxMind<small>PHYSICAL OS</small></span></div>
-    <div class="auth-pitch"><p class="auth-kicker"><i></i>NEUXMIND PHYSICAL OS</p>
+    <div class="auth-logo"><span class="brand-mark">n<span>↗</span></span><span>NeuxMind<small>AGENTOS FOR PHYSICAL AGENT</small></span></div>
+    <div class="auth-pitch"><p class="auth-kicker"><i></i>AGENTOS FOR PHYSICAL AGENT</p>
      <h2 class="auth-slogan"><span>让你的机器人，</span><span class="auth-slogan-lit">准备上岗。</span></h2></div>
-    <p class="auth-wordmark">PHYSICAL OS</p>
+    <p class="auth-wordmark">AGENTOS</p>
     <small class="auth-legal">© ${new Date().getFullYear()} NeuxMind</small>
    </aside>
    <div class="auth-main" role="main"><div class="auth-card" data-mode="${acctMode}">

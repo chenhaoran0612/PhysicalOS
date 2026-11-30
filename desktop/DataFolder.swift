@@ -1,15 +1,17 @@
 import Foundation
 
-/// Where the app keeps its data: `~/Library/Application Support/<name>/` (issue #55).
+/// Where the app keeps its data: `~/Library/Application Support/<name>/` (issues #55, #99).
 ///
-/// The folder was renamed together with the product. On the first start after the rename the former
+/// The folder is renamed together with the product (twice so far). On the first start after a rename the former
 /// folder is moved to the new name, and a link is left at the former place: paths saved inside the
 /// data, an older copy of the app and scripts that still use the former path keep reaching the same
 /// data. When the move cannot be made the app goes on with the former folder; it never starts on an
 /// empty folder while the data sits next to it. Checked by tests/test_data_folder.py.
 enum DataFolder {
-    static let name = "NeuxMind Physical OS"
-    static let formerName = "NeuxMind Robot OS"
+    static let name = "AgentOS for Physical Agent"
+    /// The names the folder had before, newest first. The first one that is a real folder holds the data;
+    /// an older name is normally the link an earlier rename left, and keeps working through the new link.
+    static let formerNames = ["NeuxMind Physical OS", "NeuxMind Robot OS"]
 
     enum Outcome: Equatable {
         /// Neither folder exists yet. The caller creates the returned one.
@@ -24,13 +26,13 @@ enum DataFolder {
 
     static func resolve(in support: URL, fileManager: FileManager = .default) -> (URL, Outcome) {
         let current = support.appendingPathComponent(name, isDirectory: true)
-        let former = support.appendingPathComponent(formerName, isDirectory: true)
 
         var isDirectory: ObjCBool = false
         if fileManager.fileExists(atPath: current.path, isDirectory: &isDirectory), isDirectory.boolValue {
             return (current, .current)
         }
-        guard kind(of: former, fileManager) == .typeDirectory else { return (current, .fresh) }
+        let formers = formerNames.map { support.appendingPathComponent($0, isDirectory: true) }
+        guard let former = formers.first(where: { kind(of: $0, fileManager) == .typeDirectory }) else { return (current, .fresh) }
         // The former folder holds the data. Something that is not a usable folder may be in the way.
         if kind(of: current, fileManager) != nil {
             return (former, .keptFormer("\(current.path) exists and is not a folder"))

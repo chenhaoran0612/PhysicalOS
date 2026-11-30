@@ -1,4 +1,4 @@
-"""NeuxMind Physical OS edge runtime.
+"""AgentOS for Physical Agent edge runtime.
 
 Layers (bottom-up): adapter (HAL) → safety supervisor → capability bus →
 skill runtime → HTTP gateway (v1 compatible + v2). See ``runtime/README.md``.

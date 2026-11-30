@@ -1,8 +1,9 @@
-"""Issue #55: the product is called 「Physical OS」 (was 「Robot OS」), and the sign-in page has a new left side.
+"""Issues #55 and #99: the product is called 「AgentOS for Physical Agent」 (was 「Robot OS」, then 「Physical OS」),
+and the sign-in page has the left side of #55.
 
 Three things are checked here:
 
-* no source, page, mail, installer text or current document still says "Robot OS" in any spelling, except
+* no source, page, mail, installer text or current document still says "Robot OS" or "Physical OS" in any spelling, except
   the places listed in KEPT, where the old spelling is an identifier or a location that data depends on;
 * the sign-in page no longer lists the four steps and loads its own stylesheet (web/login_hero.css);
 * what the user reads first carries the new name: page title, sign-in page, verification mail, app bundle.
@@ -20,8 +21,10 @@ from brainos.server import Application, make_handler
 from test_product import Server
 
 ROOT = Path(__file__).resolve().parents[1]
-OLD_NAME = re.compile(r'robot(?:[\s_-]|&nbsp;|\u00a0)*os(?![a-z])', re.IGNORECASE)
-NEW_NAME = 'NeuxMind Physical OS'
+# The repository and its checkouts are still called PhysicalOS (one word): that is a location, not the product's name.
+OLD_NAME = re.compile(r'robot(?:[\s_-]|&nbsp;|\u00a0)*os(?![a-z])|physical(?:[\s_-]|&nbsp;|\u00a0)+os(?![a-z])', re.IGNORECASE)
+NEW_NAME = 'AgentOS for Physical Agent'
+SHORT_NAME = 'AgentOS'
 SCANNED = ('brainos', 'web', 'desktop', 'scripts', 'sdk', 'runtime', 'spec', 'cloud', 'tests', 'docs', 'README.md')
 TEXT_SUFFIXES = {'.py', '.js', '.cjs', '.css', '.html', '.md', '.txt', '.swift', '.plist', '.toml', '.json', '.sh',
                  '.yml', '.yaml', '.svg', '.cfg', '.ini'}
@@ -36,14 +39,16 @@ HISTORY = (
     'cloud/tests/fixtures/',
 )
 # The files that check or describe the rename have to spell the old name.
-ABOUT_THE_RENAME = {'tests/test_physical_os_name.py', 'tests/test_data_folder.py', 'tests/login_page_browser.cjs',
+ABOUT_THE_RENAME = {'tests/test_product_name.py', 'tests/test_data_folder.py', 'tests/login_page_browser.cjs',
                     'docs/PRODUCT_NAME.md'}
 # (file, pattern of the line) -> why the old spelling stays.
 KEPT = (
-    # The name the data folder had: the app moves that folder to the new name on its first start.
-    ('desktop/DataFolder.swift', r'static let formerName = "NeuxMind Robot OS"'),
+    # The names the data folder had: the app moves that folder to the new name on its first start.
+    ('desktop/DataFolder.swift', r'static let formerNames = \["NeuxMind Physical OS", "NeuxMind Robot OS"\]'),
     # The install notes tell people who upgrade which old app to delete.
-    ('desktop/INSTALL.txt', r'原来的 NeuxMind Robot OS\.app'),
+    ('desktop/INSTALL.txt', r'原来的 NeuxMind Physical OS\.app（更早的版本是 NeuxMind Robot OS\.app）'),
+    # The roadmap's line about the first rename says what the product was called then.
+    ('docs/ROADMAP.md', r'- 🟡 产品改名 Physical OS，登录页改版（issue #55.*'),
     # The bundle identifier: macOS keys the app's permissions and saved window state on it.
     ('desktop/Info.plist', r'<key>CFBundleIdentifier</key><string>com\.neuxmind\.robotos</string>'),
     ('scripts/build_macos.py', r"'--identifier','com\.neuxmind\.robotos'"),
@@ -89,7 +94,7 @@ def old_name_lines():
 
 
 class NameTests(unittest.TestCase):
-    def test_nothing_outside_the_kept_places_says_robot_os(self):
+    def test_nothing_outside_the_kept_places_says_an_old_name(self):
         found = old_name_lines()
 
         self.assertEqual(found, [], '\n' + '\n'.join(f'{path}:{number}: {line}' for path, number, line in found))
@@ -106,9 +111,9 @@ class NameTests(unittest.TestCase):
         page = (ROOT / 'web/index.html').read_text(encoding='utf-8')
         style = (ROOT / 'web/style.css').read_text(encoding='utf-8')
 
-        self.assertIn('<title>NeuxMind · Physical OS</title>', page)
-        self.assertIn('正在连接 Physical OS…', page)
-        self.assertIn('content:"正在连接 Physical OS…"', style)
+        self.assertIn(f'<title>{NEW_NAME}</title>', page)
+        self.assertIn(f'正在连接 {SHORT_NAME}…', page)
+        self.assertIn(f'content:"正在连接 {SHORT_NAME}…"', style)
 
     def test_the_verification_mail_is_from_the_new_name(self):
         _, text, html = mail_templates.verification_mail('register', '123456', 10)
@@ -118,7 +123,7 @@ class NameTests(unittest.TestCase):
         for part in (text, html):
             self.assertIn(NEW_NAME, part)
             self.assertNotRegex(part, OLD_NAME)
-        self.assertIn('>PHYSICAL OS</span>', html)
+        self.assertIn('>AGENTOS</span>', html)
 
     def test_the_app_bundle_and_installers_carry_the_new_name(self):
         plist = (ROOT / 'desktop/Info.plist').read_text(encoding='utf-8')
@@ -128,8 +133,8 @@ class NameTests(unittest.TestCase):
         self.assertIn(f'<key>CFBundleName</key><string>{NEW_NAME}</string>', plist)
         self.assertIn(f'<key>CFBundleDisplayName</key><string>{NEW_NAME}</string>', plist)
         self.assertIn(f"APP=DIST/'{NEW_NAME}.app'", build)
-        self.assertIn("NeuxMind-Physical-OS-{VERSION}-arm64.dmg", build)
-        self.assertIn("NeuxMind-Physical-OS-{VERSION}-arm64.pkg", build)
+        self.assertIn("AgentOS-for-Physical-Agent-{VERSION}-arm64.dmg", build)
+        self.assertIn("AgentOS-for-Physical-Agent-{VERSION}-arm64.pkg", build)
         self.assertIn(f'window.title = "{NEW_NAME}"', host)
 
 
@@ -156,7 +161,8 @@ class SignInPageTests(unittest.TestCase):
     def test_the_sign_in_page_names_the_product_and_keeps_its_slogan(self):
         markup = self.gate_markup()
 
-        self.assertIn('PHYSICAL OS', markup)
+        self.assertIn('AGENTOS FOR PHYSICAL AGENT', markup)
+        self.assertIn('<p class="auth-wordmark">AGENTOS</p>', markup)
         self.assertIn('auth-slogan', markup)
         self.assertIn('让你的机器人', markup)
         self.assertIn('准备上岗', markup)

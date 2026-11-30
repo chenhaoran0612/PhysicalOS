@@ -27,7 +27,7 @@ import urllib.request
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 BUILD=ROOT/'.build'
 DIST=ROOT/'dist'
-APP=DIST/'NeuxMind Physical OS.app'
+APP=DIST/'AgentOS for Physical Agent.app'
 VERSION='0.21.23'
 
 # (source, destination inside the bundle). Destinations mirror the source tree so that
@@ -387,13 +387,13 @@ def package_installers():
         components.write_bytes(plistlib.dumps([{'RootRelativeBundlePath':APP.name,
             'BundleIsRelocatable':False,'BundleIsVersionChecked':True,'BundleOverwriteAction':'upgrade'}]))
         run(['pkgbuild','--root',staging,'--component-plist',components,'--install-location','/Applications',
-             '--identifier','com.neuxmind.robotos','--version',VERSION,DIST/f'NeuxMind-Physical-OS-{VERSION}-arm64.pkg'])
+             '--identifier','com.neuxmind.robotos','--version',VERSION,DIST/f'AgentOS-for-Physical-Agent-{VERSION}-arm64.pkg'])
         (staging/'Applications').symlink_to('/Applications')
         shutil.copy2(ROOT/'desktop/INSTALL.txt',staging/'安装说明.txt')
         run(['xattr','-cr',staging])
-        dmg=DIST/f'NeuxMind-Physical-OS-{VERSION}-arm64.dmg'
+        dmg=DIST/f'AgentOS-for-Physical-Agent-{VERSION}-arm64.dmg'
         if dmg.exists():dmg.unlink()
-        run(['hdiutil','create','-volname','NeuxMind Physical OS','-srcfolder',staging,'-ov','-format','UDZO',dmg])
+        run(['hdiutil','create','-volname','AgentOS for Physical Agent','-srcfolder',staging,'-ov','-format','UDZO',dmg])
         run(['hdiutil','verify',dmg])
         mount=pathlib.Path(temporary)/'mounted'
         mount.mkdir()

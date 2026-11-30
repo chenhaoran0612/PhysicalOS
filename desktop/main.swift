@@ -22,13 +22,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         webView.navigationDelegate = self
         webView.uiDelegate = self
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1390, height: 930), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-        window.title = "NeuxMind Physical OS"
+        window.title = "AgentOS for Physical Agent"
         window.minSize = NSSize(width: 900, height: 640)
         window.center()
         window.contentView = webView
         window.titlebarAppearsTransparent = true
         window.backgroundColor = NSColor(red: 0.96, green: 0.97, blue: 0.95, alpha: 1)
-        loading = NSTextField(labelWithString: "正在启动 NeuxMind Physical OS…")
+        loading = NSTextField(labelWithString: "正在启动 AgentOS for Physical Agent…")
         loading.textColor = .secondaryLabelColor
         loading.font = .systemFont(ofSize: 17)
         loading.translatesAutoresizingMaskIntoConstraints = false
@@ -43,14 +43,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         let bar = NSMenu()
         let appItem = NSMenuItem()
         let appMenu = NSMenu()
-        appMenu.addItem(withTitle: "关于 NeuxMind Physical OS", action: #selector(showAbout), keyEquivalent: "")
+        appMenu.addItem(withTitle: "关于 AgentOS for Physical Agent", action: #selector(showAbout), keyEquivalent: "")
         appMenu.addItem(.separator())
         appMenu.addItem(withTitle: "连接平台服务…", action: #selector(configurePlatform), keyEquivalent: ",")
         appMenu.addItem(withTitle: "使用本机工作空间", action: #selector(useLocal), keyEquivalent: "")
         appMenu.addItem(withTitle: "开源许可…", action: #selector(openLicenses), keyEquivalent: "")
         appMenu.addItem(withTitle: "打开数据文件夹", action: #selector(openData), keyEquivalent: "")
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "退出 NeuxMind Physical OS", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: "退出 AgentOS for Physical Agent", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu
         bar.addItem(appItem)
         let editItem = NSMenuItem()
@@ -130,14 +130,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     }
 
     func showError(_ message: String) {
-        let alert = NSAlert(); alert.messageText = "NeuxMind Physical OS"; alert.informativeText = message
+        let alert = NSAlert(); alert.messageText = "AgentOS for Physical Agent"; alert.informativeText = message
         alert.addButton(withTitle: "确定"); alert.runModal()
     }
     @objc func reload() { webView.reload() }
     @objc func openBrowser() { if let url = serviceURL { NSWorkspace.shared.open(url) } }
     @objc func openData() { NSWorkspace.shared.open(dataDirectory) }
     @objc func showAbout() {
-        let alert = NSAlert(); alert.messageText = "NeuxMind Physical OS 0.21.23"
+        let alert = NSAlert(); alert.messageText = "AgentOS for Physical Agent 0.21.23"
         alert.informativeText = "机器人开发与交付平台\n模型 · Agent · 训练 · 仿真 · 部署 · 用量\n\nmacOS Apple Silicon 开发预览版\n平台资源和生产模型由运营端配置。"
         alert.runModal()
     }
