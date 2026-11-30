@@ -148,7 +148,9 @@ function taItem(st, task, item) {
     `<dl class="ta-facts"><div><dt>工作步骤</dt><dd title="${h(skills.join(' → '))}">${(app.steps || []).length} 步 · ${h(skills.join(' → '))}</dd></div>` +
     `<div class="${robots.length ? '' : 'none'}"><dt>机器人</dt><dd title="${h(where)}">${h(where)}</dd></div></dl>` +
     `${taSteps(progress)}` +
-    `<footer>${button('交付清单 ' + icon('arrow'), 'deliver-open', 'small', app.id)}` +
+    // A published version can be started from here: the same confirmation as 「准备启动工作」 in the 交付清单.
+    `<footer><span class="button-row">${progress.done[2] ? button('执行', 'deliver-start', 'small', app.id) : ''}` +
+    `${button('交付清单 ' + icon('arrow'), 'deliver-open', progress.done[2] ? 'secondary small' : 'small', app.id)}</span>` +
     `<button type="button" class="ta-unbind" data-action="taskapp-unbind" data-id="${h(taRoot(app))}" aria-label="解除绑定 ${h(app.name)}">解除绑定</button></footer></article>`;
 }
 
