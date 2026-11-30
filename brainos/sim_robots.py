@@ -660,6 +660,12 @@ def example_path(example_id):
     return str(root / example_id)
 
 
+BODY_GIVEN = {'base.navigate_to_place', 'base.explore'}
+BODY_HINT = ('怎么办：这项能力来自机器人的本体配置（它认识的地点、自带的行走程序），这台机器人上的管理层现在没有这份配置。'
+             '在「我的机器人」这台机器人的「更多功能 → 本体设置」里选真实本体，填 ROS 2 环境并导入本体配置后保存，'
+             '再点「应用到机器人」或重新安装管理层')
+
+
 def gallery(platform, p):
     """Bundled example skills with compatibility per robot of the project (read-only)."""
     from . import skill_packages
@@ -671,7 +677,7 @@ def gallery(platform, p):
     for r in robots:
         if r['id'] == focus:
             try:
-                manifests[r['id']] = robot_caps.fetch_manifest_v2(r)
+                manifests[r['id']] = robot_caps.manifest_for(platform, r)
                 continue
             except ValueError:
                 pass
@@ -699,8 +705,12 @@ def gallery(platform, p):
             if r['id'] not in manifests:
                 continue
             c = skill_packages.explain(skill, manifests[r['id']])
+            reasons = [m['text'] for m in c['missing_detail']] + c['violation_texts']
+            if (not c['compatible'] and r.get('connection_id') and not r.get('sim')
+                    and BODY_GIVEN & {x['id'] for x in skill['requires']} - set(r.get('capabilities') or [])):
+                reasons.append(BODY_HINT)            # a real robot says these only from its device configuration
             compat.append({'robot_id': r['id'], 'robot_name': r['name'], 'compatible': c['compatible'],
-                           'reasons': [m['text'] for m in c['missing_detail']] + c['violation_texts']})
+                           'reasons': reasons})
         moves = any(robot_caps.capability_row(x['id'])['safety'] == 'motion' for x in skill['requires'])
         items.append({'example': folder.name, 'valid': True, 'skill': view, 'moves': moves,
                       'note': EXAMPLE_NOTES.get(folder.name, ''), 'preset': EXAMPLE_PRESETS.get(folder.name, {}),

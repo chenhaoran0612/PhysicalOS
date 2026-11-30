@@ -413,7 +413,7 @@ class CloudSkills:
         robot = self._robot(p)
         release, package, skill, digest = self.download(p)
         self._for_robot(release, robot)
-        manifest = robot_caps.fetch_manifest_v2(robot)
+        manifest = robot_caps.manifest_for(self.platform, robot)
         compat = skill_packages.explain(skill, manifest)
         sizes = {path: len(text.encode('utf-8')) for path, text in package['files'].items()}
         self._remember_preview((robot['id'], skill['id'], skill['version'], digest))
@@ -446,7 +446,7 @@ class CloudSkills:
         if digest != expected:
             raise CodedError('云端的这个版本在预检之后变了；请重新预检，确认后再安装', 'skill_changed_since_preview')
         self._for_robot(release, robot)
-        compat = skill_packages.explain(skill, robot_caps.fetch_manifest_v2(robot))
+        compat = skill_packages.explain(skill, robot_caps.manifest_for(self.platform, robot))
         if not compat['compatible']:
             raise ValueError('技能包与这台机器人不兼容，不能安装：' + '；'.join(
                 [m['text'] for m in compat['missing_detail']] + compat['violation_texts']))

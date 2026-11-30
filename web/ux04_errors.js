@@ -283,6 +283,7 @@ const UX_CODES = {
   body_apply_not_real: ['state', '这台机器人的本体是仿真本体，没有要放到机器人上的本体配置。', '在“本体设置”里选真实本体'],
   body_apply_reinstall: ['state', '本体的种类或 ROS 2 环境改过了，这些只有重新安装管理层才会生效。', '点“安装管理层”，选“删除后重新安装”'],
   body_apply_no_install: ['state', '机器人上没有和这个控制台同一版本的真实本体管理层，本体配置没有地方放。机器人上什么都没有改。', '先点“安装管理层”'],
+  install_body_unread: ['state', '机器人上原来的管理层有自己的 ROS 2 设置或地点配置，这次没能读回来，而“本体设置”里什么都没填。为了不把它们弄丢，没有删除，机器人上什么都没有改。', '在“本体设置”里点“从机器人读取”或导入本体配置并保存，再重新安装'],
   install_body_missing: ['service', '机器人上缺少这次安装要用的本体设置或本体配置（上传没有完成）。', '重新点“安装管理层”'],
   // ---- issue #20: starting the management layer at boot (brainos/runtime_autostart.py). Nothing ran as root for any of these.
   autostart_not_installed: ['state', '这台机器人还没有用控制台安装管理层，没有可以开机自启的东西。', '先点“安装管理层”'],

@@ -323,6 +323,50 @@ class BodyInstallTests(InstallCase):
         self.assertEqual(len(self.device.runs()), runs)
         self.assertEqual(self.robot(connection)['runtime_install'], robot['runtime_install'])
 
+    def by_hand_install(self):
+        """A real body someone else installed (another package id), with its settings and places, running."""
+        connection = self.connect_directly()
+        self.save(connection)
+        self.install(connection)
+        self.device.write('neuxmind/.console-package', b'runtime-0.4.0-000000000000\n')
+        robot = self.robot(connection)
+        robot.pop('body_applied')
+        self.store.put('robots', robot)
+        return connection
+
+    def test_a_replace_with_nothing_filled_in_keeps_the_settings_and_places_of_the_robot(self):
+        """2026-11-29: an empty real body was saved and "删除后重新安装" chosen; the places must survive."""
+        connection = self.by_hand_install()
+        self.save(connection, settings={}, config='')
+        runs = len(self.device.runs())
+        view = self.install(connection, existing='replace', confirm_replace=True)
+        self.assertEqual(view['state'], 'succeeded', view)
+        self.assertEqual(self.device.runs()[runs:], [('remove', '8790', 'ros2'), ('install', '8790', 'ros2'), ('start', '8790', 'ros2')])
+        self.assertEqual(self.install_env(), {'NX_ROS_SETUP': '/opt/ros/humble/setup.bash', **SETTINGS})
+        self.assertEqual(self.device_config(), json.loads(EXAMPLE))
+        self.assertTrue(any('沿用机器人上原来那份' in note and '会议室' in note for note in view['notes']), view['notes'])
+        body = robot_body.of(self.robot(connection))
+        self.assertEqual((body['settings'], body['config']), (SETTINGS, json.loads(EXAMPLE)))
+        self.assertEqual(self.state(connection), 'current')
+
+    def test_a_replace_with_a_filled_in_body_uses_what_was_filled_in(self):
+        connection = self.by_hand_install()
+        self.save(connection, settings={'ROS_DOMAIN_ID': '7'}, config='')
+        view = self.install(connection, existing='replace', confirm_replace=True)
+        self.assertEqual(view['state'], 'succeeded', view)
+        self.assertEqual(self.install_env(), {'NX_ROS_SETUP': '/opt/ros/humble/setup.bash', 'ROS_DOMAIN_ID': '7'})
+        self.assertIsNone(self.device.read('neuxmind/ros2-config.json'))
+
+    def test_a_replace_is_refused_when_the_configuration_on_the_robot_cannot_be_read_back(self):
+        connection = self.by_hand_install()
+        self.save(connection, settings={}, config='')
+        self.device.write('neuxmind/ros2-config.json', b'{not json')
+        runs = len(self.device.runs())
+        view = self.install(connection, existing='replace', confirm_replace=True)
+        self.assertEqual(view['failure']['code'], 'install_body_unread', view)
+        self.assertEqual(len(self.device.runs()), runs)                        # nothing was deleted
+        self.assertEqual(self.device.read('neuxmind/ros2-config.json'), b'{not json')
+
     def test_a_real_install_found_on_the_robot_is_linked_and_what_it_runs_with_is_unknown(self):
         """The by-hand case: someone installed the real body on the robot; the console adopts what is there."""
         first = self.connect_directly()

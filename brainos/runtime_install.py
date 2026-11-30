@@ -85,6 +85,10 @@ BODY_NO_INSTALL = '机器人上没有和这个控制台同一版本的真实本�
 BODY_OTHER_SETTINGS = ('机器人上这份管理层是用另一套 ROS 2 环境装的，和这里保存的不一样；这只有重新安装才会改。'
                        '机器人上什么都没有改。要沿用机器人上的，在「本体设置」里点「从机器人读取」再保存；'
                        '要改成这里的，点「安装管理层」选“删除后重新安装”')
+BODY_KEPT = '「本体设置」里没有填 ROS 2 设置和本体配置：沿用机器人上原来那份，重新安装后机器人认识的地点不变'
+BODY_UNREAD = ('机器人上原来的管理层带着自己的 ROS 2 设置或本体配置（它认识的地点），这次没能读回来；'
+               '「本体设置」里又什么都没填，删除后重装会把它们弄丢，所以没有删除，机器人上什么都没有改。'
+               '请先在「本体设置」里点「从机器人读取」或导入本体配置并保存，再重新安装')
 BODY_REFUSALS = {'nobody': '设备上没有这次安装要用的本体设置文件（上传没有完成）；请重新安装',
                  'badbody': '设备上的本体设置文件不是这个控制台写的格式，没有使用；请重新安装',
                  'noconfig': '设备上找不到要放进管理层的本体配置（上传没有完成，或 ~/neuxmind 不在了）；请重新安装'}
@@ -129,6 +133,7 @@ class Job:
         self.uploaded = False
         # Issue #38: the body as it was saved when the job began, and what of it reached the robot.
         self.body, self.body_installed, self.body_configured = body, False, False
+        self.body_kept = False              # the robot's own real-body settings were read back for a replace
         self.device_install = None          # the mark of the ROS settings an install found on the robot recorded
         # Only a body a person set is held against what is installed. A robot whose body nobody set keeps the rule
         # of issue #21: the install's own record says which body a start runs (an arm, or ros2 installed by hand).
@@ -280,6 +285,8 @@ class Job:
             else:
                 self.autostart.refuse('not_console')
         self.port, self.notes = decision.port, decision.notes
+        if 'remove' in decision.steps:
+            self._keep_device_body(decision.found)
         self.steps = ['check', *decision.steps]
         self.created_install = decision.creates_install
         steps = {'upload': self._upload, 'remove': self._remove, 'install': self._install_step,
@@ -293,6 +300,34 @@ class Job:
             self.body_installed = self.body_installed or step == 'install'
             self.body_configured = self.body_configured or (step == 'start' and self._sends_body())
         return 'succeeded'
+
+    def _keep_device_body(self, found):
+        """A replace deletes ~/neuxmind with the ROS settings and the device configuration (the places the robot
+        knows) of the real body that is there. When nothing was filled in for this robot's real body here, those
+        are read back first and the new install is made with them; a configuration that is there and cannot be
+        read back stops the replace before anything is deleted. (2026-11-29: an empty saved body replaced a
+        working one, and the robot no longer declared its places.)"""
+        if not self._sends_body() or self.body['settings'] or self.body['config'] is not None:
+            return                                   # a simulated body, or a person filled this one in: theirs counts
+        if (found.get('adapter') or '') != planning.REAL_BODY:
+            return
+        try:
+            word, keys, _ = self.session.run('rosprobe', self.package.id, seconds=30, deadline=self._deadline('check'))
+        except dev.Unreachable:
+            raise Failure('check', 'install_body_unread', BODY_UNREAD) from None
+        installed = robot_body.read_probe(keys)['installed'] if word == 'rosprobed' else None
+        if not installed or installed['adapter'] != planning.REAL_BODY:
+            raise Failure('check', 'install_body_unread', BODY_UNREAD)
+        if installed['config_bytes'] and installed['config_text'] is None:
+            raise Failure('check', 'install_body_unread', BODY_UNREAD)
+        config = robot_body.clean_config(installed['config_text'])[0]
+        if not installed['settings'] and config is None:
+            return                                   # the one on the robot has nothing of its own either
+        self.body = {**self.body, 'setup': installed['setup'] or self.body['setup'],
+                     'settings': installed['settings'], 'config': config}
+        self.body_kept = True
+        places = (robot_body.clean_config(installed['config_text'])[1] or {}).get('places', []) if config is not None else []
+        self.notes.append(BODY_KEPT + ('（地点：%s）' % '、'.join(places) if places else ''))
 
     def _recorded_install(self, deadline):
         """Issue #38: the mark of the ROS settings the real-body install on the robot recorded (read only), or
@@ -783,6 +818,9 @@ class RuntimeInstall:
             return
         before = robot.get(BODY_APPLIED) if isinstance(robot.get(BODY_APPLIED), dict) else {}
         before = before if before.get('kind') == 'ros2' and not job.body_installed else {}
+        if job.body_kept and job.body_installed:     # what was read back from the robot is what this robot's body is now
+            robot['body'] = {'kind': 'ros2', 'setup': job.body['setup'], 'settings': job.body['settings'],
+                             'config': job.body['config'], 'updated_at': now()}
         marks = robot_body.digests(job.body) if job.body else {}
         # The ROS settings: this job's when it installed, else what the install on the robot recorded (read back).
         robot[BODY_APPLIED] = {'kind': 'ros2', 'at': now(),

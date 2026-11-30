@@ -76,8 +76,36 @@ def fetch_manifest_v2(robot):
         raise ValueError(f'设备的 v2 能力清单不符合标准：{exc}') from None
     v1 = robot.get('manifest') or {}
     if v1.get('instance_id') and v1['instance_id'] != manifest['instance_id']:
-        raise ValueError('v2 能力清单的设备身份与已连接的设备不一致，请重新检查连接')
+        raise IdentityChanged(IDENTITY_CHANGED)
     return manifest
+
+
+IDENTITY_CHANGED = ('机器人上的管理层换了身份（重装过，或换了本体配置），和上次连接检查时记下的不一样。'
+                    '请在「我的机器人」这台机器人的「更多功能」里点「连接检查」，然后再试')
+
+
+class IdentityChanged(ValueError):
+    pass
+
+
+def manifest_for(platform, robot):
+    """``fetch_manifest_v2`` for a request of a person. A robot reached through its own SSH connection (the link
+    of issue #17: the host key is pinned, the token was read from that machine) whose management layer now names
+    another instance was reinstalled or given another device configuration: the connection check is run again
+    and the manifest read once more, instead of sending the person to find that button. (2026-11-29.) Any other
+    robot, and a check that fails, still refuse. ``robot`` is brought up to date in place."""
+    from .runtime_forward import is_forwarded
+    try:
+        return fetch_manifest_v2(robot)
+    except IdentityChanged:
+        if not (robot.get('runtime_link') and is_forwarded(robot.get('endpoint'))):
+            raise
+        try:
+            platform.connect_robot({'robot_id': robot['id']})
+        except ValueError:
+            raise IdentityChanged(IDENTITY_CHANGED) from None
+        robot.update(platform.store.get('robots', robot['id']))
+        return fetch_manifest_v2(robot)
 
 
 def refresh(platform, robot):

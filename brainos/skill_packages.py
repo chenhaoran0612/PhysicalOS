@@ -353,7 +353,7 @@ def preview(platform, p):
     _for_this_product(robot, p)
     package, info = read_source(p)
     skill = validate(package)
-    manifest = robot_caps.fetch_manifest_v2(robot)
+    manifest = robot_caps.manifest_for(platform, robot)
     compat = explain(skill, manifest)
     return {'robot': {'id': robot['id'], 'name': robot['name'], 'simulated': manifest.get('simulated') is True},
             'path': info['path'], 'example': p.get('example') or None,
@@ -385,7 +385,7 @@ def install(platform, p):
     skill = validate(package)
     if package_digest(package) != expected:
         raise ValueError('技能文件夹在预检之后发生了变化；请重新预检，确认后再安装')
-    manifest = robot_caps.fetch_manifest_v2(robot)
+    manifest = robot_caps.manifest_for(platform, robot)
     compat = explain(skill, manifest)
     if not compat['compatible']:
         raise ValueError('技能包与这台机器人不兼容，不能安装：' + '；'.join(
