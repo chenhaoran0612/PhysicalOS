@@ -27,6 +27,7 @@ from .db import advisory_lock
 from .errors import ApiError, bad_request, conflict, forbidden, not_found
 from .skill_models import SkillRelease
 from .spec_bridge import manifest as spec_manifest
+from .spec_bridge import product_names     # issue #98
 
 READ, WRITE = "skills:read", "skills:write"
 # The robot's own limits (runtime/neuxmind_runtime/skills.py); a test keeps the two in step.
@@ -169,6 +170,7 @@ def _product(payload: dict, required: bool = False) -> dict | None:
         return None
     if not values["vendor"] or not values["model"]:
         raise ApiError(400, "invalid_product", "品牌和型号要一起给")
+    values["vendor"], values["model"] = product_names.canonical(values["vendor"], values["model"])   # issue #98: full names
     return values
 
 
@@ -177,7 +179,10 @@ def product_of(release: SkillRelease) -> dict | None:
 
 
 def _same_product(a: dict | None, b: dict | None) -> bool:
-    return (a is None) == (b is None) and (a is None or all(a[k].casefold() == b[k].casefold() for k in a))
+    if a is None or b is None:
+        return a is None and b is None
+    full = lambda p: tuple(x.casefold() for x in product_names.canonical(p["vendor"], p["model"]))   # noqa: E731  (issue #98: a release from before may hold another spelling)
+    return full(a) == full(b)
 
 
 # ---------------------------------------------------------------- views

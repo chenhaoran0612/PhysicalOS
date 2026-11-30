@@ -128,7 +128,7 @@ def move(db: Database, who: library.Who, material_id: str, payload) -> dict:
         before = {"vendor": material.vendor, "model": material.model, "device_id": material.device_id}
         changed = key != material.label_key
         _relabel(material, product, key)
-        if changed and material.status == USABLE:
+        if changed and material.status == USABLE and material.kind != types.MODEL:    # issue #98: a model needs no confirmation
             # It was confirmed for another brand and model: a person looks at it again before it is used for this one.
             job = s.get(MaterialParse, material.id)
             if job is not None:

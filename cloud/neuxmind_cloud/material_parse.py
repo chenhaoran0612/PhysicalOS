@@ -25,6 +25,18 @@ names them, except a document the knowledge service has indexed, which is
 in the knowledge base can be searched whatever the model could read from it.
 Only a person's confirmation makes a result 「可用」 (``usable``). Who
 edited and who confirmed, and when, is kept with the result and in the audit log.
+
+Issue #98 (docs/LIBRARY_PARSE_COMPAT.md), after 21 of 145 collected materials ended in 「没解析出来」:
+
+* **One document at a time in the knowledge service.** WeKnora 0.6.3 reads PDFs with a library that
+  is not safe to use from two requests at once: after one collision every later PDF fails with
+  "PDFium: Data format error" until its reader is restarted. A document is sent only while no other
+  one is being read there (``weknora_parallel_documents``).
+* **A copy the service failed to read is sent once more**, and a PDF it still cannot read, or one
+  larger than it takes, is read here for its words (``material_extract.parse_pdf``) and sent as text.
+* **A package that does not say what it is** (a source archive, an SDK) is kept: 「已入库」, not a failure.
+* **A robot model that could be read is 「可用」 at once**: a simulation needs no person's confirmation,
+  and limits a file does not state are the simulation's defaults.
 """
 from __future__ import annotations
 
@@ -35,7 +47,7 @@ import tempfile
 import threading
 import time
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import DBAPIError, IntegrityError
@@ -70,6 +82,15 @@ SERVICE_EXTENSIONS = {"docx": "docx", "doc": "doc", "xlsx": "xlsx", "xls": "xls"
 # so a page is sent as the text the rules parser takes out of it, under this extension.
 CONVERTED = {"html": "md"}
 SERVICE_EXTENSIONS.update(CONVERTED)
+# Issue #98: how long a document waits for its turn in the knowledge service, how long after a failed copy
+# was removed it is sent again, and what the reading of a PDF's words may take here.
+TURN_WAIT = 10.0
+RESEND_WAIT = 20.0
+SENT_RECENTLY = 960.0          # as long as a step may hold a job (reading a PDF, then one upload)
+PDF_WALL_SECONDS = 300
+PDF_TEXT_NOTE = "图片和扫描页里的内容不在内"
+_turn = threading.Lock()
+_sent: dict[str, float] = {}         # material id → when its upload began (this process; the database knows the rest)
 NO_VALUE = {"null", "none", "n/a", "na", "无", "没有", "暂无", "未提及", "未说明", "未知", "不详", "-", "—", "未提供",
             "资料中未提及", "资料未提及", "文档未提及"}
 
@@ -129,6 +150,7 @@ class _Job:
     filename: str
     device_id: str
     material_kind: str = ""          # issue #51
+    plan: dict = field(default_factory=dict)    # issue #98: what this run has decided so far (resent, as_text, why)
 
 
 def _limits(settings: Settings) -> Limits:
@@ -140,7 +162,8 @@ def _limits(settings: Settings) -> Limits:
 def _lease_seconds(settings: Settings, stage: str) -> float:
     if stage == ASKING:
         return settings.weknora_answer_seconds * (len(QUESTIONS) + 1) + 120
-    return settings.library_parse_wall_seconds + 660          # the extraction, or one upload of up to 10 minutes
+    # the extraction (or the reading of a PDF's words, issue #98), and one upload of up to 10 minutes
+    return max(settings.library_parse_wall_seconds, PDF_WALL_SECONDS) + 660
 
 
 # ------------------------------------------------------------------ turning findings into values
@@ -298,6 +321,76 @@ def _page_file(job: _Job, settings: Settings, store: LibraryStore):
         handle.close()
 
 
+# ------------------------------------------------------------------ issue #98: a PDF as its words
+def _as_text(job: _Job, settings: Settings) -> str:
+    """Why this PDF is sent as its words instead of the file itself (``""``: the file is sent)."""
+    if job.format != "pdf":
+        return ""
+    if job.plan.get("as_text"):
+        return str(job.plan.get("why") or "解析服务没能读这份 PDF")
+    if job.size > settings.weknora_max_bytes:
+        return (f"文件有 {job.size // (1024 * 1024)} MB，超过解析服务接收的上限"
+                f"（{settings.weknora_max_bytes // (1024 * 1024)} MB）")
+    return ""
+
+
+def _pdf_text(job: _Job, settings: Settings, store: LibraryStore, why: str):
+    """``(text as bytes, warnings)`` of a PDF read here, or the ``_Finish`` that ends the job."""
+    def refused(reason: str) -> _Finish:
+        return _Finish({}, "weknora", error=f"{why}；云平台自己读它的文字也没有成功：{reason}。文件已保存，可以下载；"
+                                             "也可以手工填写后确认")
+    limits = _limits(settings)
+    limits = replace(limits, wall_seconds=max(limits.wall_seconds, PDF_WALL_SECONDS),
+                     cpu_seconds=max(limits.cpu_seconds, limits.pdf_cpu_seconds))
+    try:
+        facts = extract("pdf", store.object_path(job.org_id, job.sha256), limits)
+    except ExtractFailed as exc:
+        if exc.detail:
+            log.warning("PDF reader for %s: %s (%s)", job.material_id, exc.code, exc.detail[-500:])
+        return refused(exc.message)
+    except OSError:
+        return _Finish({}, "weknora", error="这份资料的文件已经不在云端")
+    text = facts.get("text") if isinstance(facts.get("text"), str) else ""
+    pages, empty = facts.get("pages") or 0, facts.get("empty_pages") or 0
+    if not text.strip():
+        return refused(f"{pages} 页里都没有写成文字的内容（可能是扫描件或图纸）")
+    warnings = [f"{why}，改由云平台读出文字后存入知识库；{PDF_TEXT_NOTE}"]
+    if empty:
+        warnings.append(f"{pages} 页里有 {empty} 页没有文字（只有图片），这几页没有入库")
+    if facts.get("truncated"):
+        warnings.append("PDF 的文字很多，只存入了前面的一部分")
+    return (text + "\n").encode("utf-8", "replace"), warnings
+
+
+def _text_file(data: bytes) -> int:
+    """A descriptor of a nameless temporary file holding ``data`` (gone when it is closed)."""
+    handle = tempfile.TemporaryFile()
+    try:
+        handle.write(data)
+        handle.flush()
+        return os.dup(handle.fileno())
+    finally:
+        handle.close()
+
+
+def _others_being_read(db: Database, job: _Job, at: float) -> int:
+    """How many other documents the knowledge service is reading now: those in the indexing step, and those
+    this process began to send a moment ago (their step is not stored yet)."""
+    for material_id, since in list(_sent.items()):
+        if at - since > SENT_RECENTLY or at < since:
+            _sent.pop(material_id, None)
+    with db.transaction() as s:
+        indexing = set(s.execute(select(MaterialParse.material_id).where(MaterialParse.stage == INDEXING)).scalars())
+    return len((indexing | set(_sent)) - {job.material_id})
+
+
+def _shared_copy(db: Database, job: _Job) -> bool:
+    """Whether another material uses the same copy in the knowledge service (it deduplicates files)."""
+    with db.transaction() as s:
+        return bool(s.execute(select(func.count()).select_from(MaterialParse).where(
+            MaterialParse.knowledge_id == job.knowledge_id, MaterialParse.material_id != job.material_id)).scalar_one())
+
+
 def _reusable(db: Database, job: _Job) -> MaterialParse | None:
     """Another material of the organisation with the same content whose questions were already answered."""
     with db.transaction() as s:
@@ -308,7 +401,11 @@ def _reusable(db: Database, job: _Job) -> MaterialParse | None:
             .order_by(MaterialParse.updated_at.desc()).limit(1)).scalar_one_or_none()
 
 
-def _upload_step(job: _Job, settings: Settings, store: LibraryStore, service, db: Database):
+def _upload_step(job: _Job, settings: Settings, store: LibraryStore, service, db: Database, at: float | None = None):
+    at = now() if at is None else at
+    waits = service is not None and not job.knowledge_id and settings.weknora_parallel_documents > 0
+    if waits and _others_being_read(db, job, at) >= settings.weknora_parallel_documents:
+        return _Next(QUEUED, TURN_WAIT)                   # not its turn: nothing is read or inspected yet
     warnings, refusal = _inspect_office(job, settings, store)
     if refusal:
         return _Finish({}, "rules", warnings=warnings, error=refusal)
@@ -317,7 +414,8 @@ def _upload_step(job: _Job, settings: Settings, store: LibraryStore, service, db
     if service is None:
         return _Finish({}, "weknora", warnings=warnings, error=(
             "云平台没有配置文档解析服务（WeKnora），这份文档没有解析。管理员配置后可以“重新解析”；也可以现在手工填写后确认"))
-    if job.format not in CONVERTED and job.size > settings.weknora_max_bytes:
+    why = _as_text(job, settings)
+    if job.format not in CONVERTED and not why and job.size > settings.weknora_max_bytes:
         return _Finish({}, "weknora", warnings=warnings, error=(
             f"文件有 {job.size // (1024 * 1024)} MB，超过解析服务接收的上限（{settings.weknora_max_bytes // (1024 * 1024)} MB），"
             "没有解析；可以手工填写后确认"))
@@ -327,33 +425,74 @@ def _upload_step(job: _Job, settings: Settings, store: LibraryStore, service, db
                        warnings=warnings + _page_warnings(job, settings, store)
                        + ["同一个文件已经解析过（别的品牌型号或版本下），沿用了那次的解析结果"],
                        extracted=dict(earlier.extracted), knowledge_id=earlier.knowledge_id)
-    extension = SERVICE_EXTENSIONS[job.format]
+    extension = "md" if why else SERVICE_EXTENSIONS[job.format]
     stem = job.filename.rsplit(".", 1)[0] if "." in job.filename else job.filename
     metadata = {"neuxmind_material_id": job.material_id, "neuxmind_org_id": job.org_id}   # issue #51: no device
     size = job.size
+    # Issue #98: one document at a time in the knowledge service (see the module's docstring).
+    limit = settings.weknora_parallel_documents
+    with _turn:
+        if limit > 0 and _others_being_read(db, job, at) >= limit:
+            return _Next(QUEUED, TURN_WAIT, {"warnings": warnings})
+        _sent[job.material_id] = at
     if job.format in CONVERTED:
         page = _page_file(job, settings, store)
         if isinstance(page, _Finish):
+            _sent.pop(job.material_id, None)
             return page
         fd, size, more = page
         warnings = warnings + more
+    elif why:
+        words = _pdf_text(job, settings, store, why)
+        if isinstance(words, _Finish):
+            _sent.pop(job.material_id, None)
+            return replace(words, warnings=warnings + words.warnings)
+        fd, size, warnings = _text_file(words[0]), len(words[0]), warnings + words[1]
     else:
         try:
             fd = os.open(store.object_path(job.org_id, job.sha256), os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
         except FileNotFoundError:
+            _sent.pop(job.material_id, None)
             return _Finish({}, "weknora", error="这份资料的文件已经不在云端")
     try:
         knowledge = service.upload(fd, size, f"{stem}.{extension}", metadata)
+    except BaseException:
+        _sent.pop(job.material_id, None)
+        raise
     finally:
         os.close(fd)
     if knowledge.duplicate:
         warnings = warnings + ["解析服务里已经有同一个文件，直接用了它的解析结果"]
     if knowledge.parse_status in weknora.READY:
+        _sent.pop(job.material_id, None)
         return _Next(ASKING, 0, {"knowledge_id": knowledge.id, "warnings": warnings})
     return _Next(INDEXING, INDEX_POLLS[0], {"knowledge_id": knowledge.id, "warnings": warnings})
 
 
-def _index_step(job: _Job, settings: Settings, service, at: float):
+def _read_again(job: _Job, settings: Settings, service, db: Database, reason: str):
+    """Issue #98: the knowledge service could not read its copy. Its reader fails on good files too (see the
+    module's docstring), so the copy is removed and the file sent once more; a PDF that fails again is read
+    here for its words. ``None``: nothing more to try."""
+    words = job.format == "pdf" and not job.plan.get("as_text")
+    as_words = _Next(QUEUED, 0, {"knowledge_id": "", "plan": {**job.plan, "as_text": True,
+                                                              "why": f"解析服务没能读这份 PDF（{reason}）"}})
+    if db is None or _shared_copy(db, job):              # another material uses the copy: it is not removed,
+        return as_words if words and db is not None else None     # but a PDF's words are a file of their own
+    again = int(job.plan.get("resent", 0)) < 1 and not job.plan.get("as_text")
+    if not again and not words:
+        return None
+    try:
+        service.delete(job.knowledge_id)                  # otherwise the same file comes back as this failed copy
+    except weknora.WeKnoraError as exc:
+        log.warning("failed copy %s not removed: %s", job.knowledge_id, exc.message)
+        return None
+    if again:
+        return _Next(QUEUED, RESEND_WAIT, {"knowledge_id": "", "plan": {**job.plan, "resent": 1}})
+    return as_words
+
+
+def _index_step(job: _Job, settings: Settings, service, at: float, db: Database | None = None):
+    _sent.pop(job.material_id, None)                      # the database says it is being read from here on
     if service is None:
         return _Finish({}, "weknora", error="云平台的文档解析服务（WeKnora）配置被取消了，这份文档没有解析完")
     try:
@@ -366,6 +505,9 @@ def _index_step(job: _Job, settings: Settings, service, at: float):
         return _Next(ASKING, 0)
     if knowledge.parse_status in weknora.FAILED:
         reason = knowledge.error or ("解析被取消" if knowledge.parse_status == "cancelled" else "没有说明原因")
+        retried = _read_again(job, settings, service, db, reason.rstrip("。. ")) if knowledge.parse_status == "failed" else None
+        if retried is not None:
+            return retried
         return _Finish({}, "weknora", error=f"解析服务没有解析出这份文档：{reason}。可以手工填写后确认")
     if at - job.stage_since > settings.weknora_parse_seconds:
         return _Finish({}, "weknora", error=(
@@ -443,7 +585,7 @@ def _claim(db: Database, settings: Settings, at: float, kinds=None) -> tuple[_Jo
             return None, ""
         snapshot = _Job(material_id, job.org_id, job.kind, job.stage, job.attempts, job.stage_since, job.knowledge_id,
                         material.format, material.size, material.sha256, material.filename, material.device_id,
-                        material.kind)
+                        material.kind, dict((job.extracted or {}).get("plan") or {}) if isinstance(job.extracted, dict) else {})
     return snapshot, owner
 
 
@@ -482,6 +624,8 @@ def _apply(db: Database, job: _Job, owner: str, outcome, at: float) -> None:
             row.stage, row.next_at, row.error = outcome.stage, at + outcome.delay, ""
             if "warnings" in outcome.changes:
                 row.warnings = list(outcome.changes["warnings"])
+            if "plan" in outcome.changes:                 # issue #98
+                row.extracted = {**(row.extracted if isinstance(row.extracted, dict) else {}), "plan": dict(outcome.changes["plan"])}
             return
         _finish(s, row, material, outcome, at)
 
@@ -491,12 +635,31 @@ def _indexed(row: MaterialParse) -> bool:
     return row.kind == fields.DOCUMENT and row.parser == "weknora" and not row.error and bool(row.knowledge_id)
 
 
-def _state(row: MaterialParse, values: dict, gaps: list[str]) -> tuple[str, str]:
+MODEL_READY = "已读出连杆和关节，仿真可以直接使用"
+PACKAGE_KEPT = ("已保存，可以下载。包里读不出{gaps}，像是源码或资料的压缩包，"
+                "不会当作驱动安装包送到设备；需要的话可以手工填写后确认")
+
+
+def _simulated_model(row: MaterialParse, material: Material | None, values: dict) -> bool:
+    """Issue #98: a robot model (kind ``model``) the rules read links and joints from. A simulation uses it
+    as it is: nobody has to confirm it, and limits it does not state are the simulation's defaults."""
+    if material is None or material.kind != library_model.MODEL or row.kind != fields.URDF or row.error:
+        return False
+    facts = (row.extracted or {}).get("facts") if isinstance(row.extracted, dict) else None
+    return not library_model.kept_only(facts) and bool(values.get("links"))
+
+
+def _state(row: MaterialParse, values: dict, gaps: list[str], material: Material | None = None) -> tuple[str, str]:
     """The material's status and the words under it, from a result the parser did not fail on. An indexed
     document is a success whatever it lacks (issue #45): the library keeps information, the driver's items
-    are an extra."""
+    are an extra. Issue #98: so is a robot model that could be read (「可用」 at once), and a package that
+    does not say what it is (「已入库」)."""
+    if _simulated_model(row, material, values):
+        return USABLE, (f"{MODEL_READY}；{fields.missing_text(gaps, 4)}，仿真里按默认值" if gaps else "")
     if not gaps:
         return PARSED, ""
+    if row.kind == fields.PACKAGE and not row.error:
+        return STORED, PACKAGE_KEPT.format(gaps="、".join(g for g in gaps[:4]))
     if not _indexed(row):
         return PARSE_FAILED, fields.missing_text(gaps)
     if any(v not in (None, "", []) for v in values.values()):
@@ -516,6 +679,58 @@ def adopt_stored(db: Database) -> int:
         return len(rows)
 
 
+def adopt_readable(db: Database) -> int:
+    """Issue #98, for what was parsed before it: robot models that were read and wait in 「待确认」 or
+    「没解析出来」 (limits missing) are 「可用」; packages that only lack their name, version or
+    architecture are 「已入库」. Nothing is parsed again; a result a parser failed on stays as it is."""
+    changed = 0
+    with db.transaction() as s:
+        rows = s.execute(select(MaterialParse, Material).join(Material, Material.id == MaterialParse.material_id).where(
+            Material.status.in_((PARSE_FAILED, PARSED)), MaterialParse.stage == DONE, MaterialParse.error == "",
+            MaterialParse.kind.in_((fields.URDF, fields.PACKAGE))).with_for_update()).all()
+        for row, material in rows:
+            values = dict(row.values or {})
+            status, detail = _state(row, values, fields.missing(row.kind, values, row.not_applicable), material)
+            if (status, detail) != (material.status, material.status_detail) and status in (USABLE, STORED):
+                library.set_parse_state(s, material, status, detail)
+                audit.record(s, "library.parse_adopted", ACTOR, org_id=row.org_id, target=row.material_id,
+                             detail={"status": status, "reason": "issue-98"})
+                changed += 1
+    return changed
+
+
+def _requeued(row: MaterialParse) -> str:
+    """The mark of :func:`requeue_unread` on a row, wherever it is in its run."""
+    kept = row.extracted if isinstance(row.extracted, dict) else {}
+    plan = kept.get("plan") if isinstance(kept.get("plan"), dict) else {}
+    return str(kept.get("requeued") or plan.get("requeued") or "")
+
+
+def requeue_unread(db: Database) -> int:
+    """Issue #98, once per document: PDFs the knowledge service did not read, or that were larger than it
+    takes, are parsed again (they are now sent one at a time, sent again when the copy fails, and read here
+    for their words when that fails too). A document people have edited since is left alone."""
+    queued = 0
+    with db.transaction() as s:
+        rows = s.execute(select(MaterialParse, Material).join(Material, Material.id == MaterialParse.material_id).where(
+            Material.status == PARSE_FAILED, Material.format == "pdf", MaterialParse.stage == DONE,
+            MaterialParse.kind == fields.DOCUMENT, MaterialParse.parser == "weknora", MaterialParse.error != "",
+            MaterialParse.edited_at.is_(None)).with_for_update()).all()
+        at = now()
+        for row, material in rows:
+            if _requeued(row) or "云平台自己读它的文字也没有成功" in (row.error or ""):
+                continue                                  # done once already, or failed after this issue's own try
+            row.stage, row.next_at, row.attempts, row.resends, row.stage_since = QUEUED, 0.0, 0, 0, at
+            row.values, row.not_applicable, row.warnings, row.error = {}, [], [], ""
+            row.extracted = {"plan": {"requeued": "issue-98"}}
+            row.revision, row.updated_at = (row.revision or 0) + 1, at
+            library.set_parse_state(s, material, PARSING, "")
+            audit.record(s, "library.parse_retry", ACTOR, org_id=row.org_id, target=row.material_id,
+                         detail={"reason": "issue-98"})
+            queued += 1
+    return queued
+
+
 def _finish(s: Session, row: MaterialParse, material: Material, outcome: _Finish, at: float) -> None:
     kind = row.kind
     values = fields.clean_values(kind, outcome.values)
@@ -524,12 +739,13 @@ def _finish(s: Session, row: MaterialParse, material: Material, outcome: _Finish
     gaps = fields.missing(kind, values)
     row.stage, row.next_at, row.attempts, row.resends, row.stage_since = DONE, 0.0, 0, 0, at
     row.parser, row.values, row.not_applicable = outcome.parser, values, []
-    row.extracted = outcome.extracted or {"values": values}
+    requeued = _requeued(row)
+    row.extracted = {**(outcome.extracted or {"values": values}), **({"requeued": requeued} if requeued else {})}
     row.warnings = list(dict.fromkeys([*row.warnings, *outcome.warnings]))[:50]
     row.error, row.revision = outcome.error, row.revision + 1
     row.confirmed_by = row.confirmed_by_email = ""
     row.confirmed_at = None
-    status, detail = (PARSE_FAILED, outcome.error) if outcome.error else _state(row, values, gaps)
+    status, detail = (PARSE_FAILED, outcome.error) if outcome.error else _state(row, values, gaps, material)
     if outcome.kept and not outcome.error:
         status, detail = STORED, outcome.kept
     if outcome.error and gaps and any(v for v in values.values() if v not in (None, "", [])):
@@ -546,9 +762,9 @@ def _step(job: _Job, settings: Settings, store: LibraryStore, service, db: Datab
         if job.kind in (fields.URDF, fields.PACKAGE):
             return _rules_step(job, settings, store)
         if job.stage == QUEUED:
-            return _upload_step(job, settings, store, service, db)
+            return _upload_step(job, settings, store, service, db, at)
         if job.stage == INDEXING:
-            return _index_step(job, settings, service, at)
+            return _index_step(job, settings, service, at, db)
         return _ask_step(job, service)
     except weknora.WeKnoraError as exc:
         if exc.retry:
@@ -702,10 +918,11 @@ class ParseWorker:
 def start_worker(db: Database, settings: Settings) -> ParseWorker | None:
     if settings.library_parse_interval_seconds <= 0:
         return None
-    try:
-        adopt_stored(db)
-    except Exception:  # pragma: no cover - logged; the next start tries again
-        log.exception("stored documents not adopted")
+    for adopt in (adopt_stored, adopt_readable, requeue_unread):     # issue #98: the last two
+        try:
+            adopt(db)
+        except Exception:  # pragma: no cover - logged; the next start tries again
+            log.exception("%s failed", adopt.__name__)
     return ParseWorker(db, settings).start()
 
 
@@ -779,7 +996,7 @@ def _edit(session: Session, p, material_id: str, payload) -> tuple[Material, Mat
         job.edited_by, job.edited_by_email, job.edited_at = p.user.id, p.user.email, at
     job.confirmed_by = job.confirmed_by_email = ""
     job.confirmed_at = None
-    library.set_parse_state(session, material, *_state(job, values, gaps))
+    library.set_parse_state(session, material, *_state(job, values, gaps, material))
     return material, job, gaps
 
 
@@ -823,7 +1040,8 @@ def retry(db: Database, who, material_id: str) -> dict:
             s.add(job)
         at = now()
         job.stage, job.next_at, job.attempts, job.resends, job.stage_since = QUEUED, 0.0, 0, 0, at
-        job.values, job.extracted, job.not_applicable, job.warnings, job.error = {}, {}, [], [], ""
+        mark = _requeued(job)                             # issue #98: parsing again by hand does not re-arm the one automatic retry
+        job.values, job.extracted, job.not_applicable, job.warnings, job.error = {}, ({"plan": {"requeued": mark}} if mark else {}), [], [], ""
         job.confirmed_by = job.confirmed_by_email = ""
         job.confirmed_at = None
         job.revision, job.updated_at = (job.revision or 0) + 1, at

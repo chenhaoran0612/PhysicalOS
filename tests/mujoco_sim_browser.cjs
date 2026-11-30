@@ -89,22 +89,20 @@ const PRODUCT = 'Acme Robotics Go-7';
     const file = page.locator('#material-list tbody tr', {hasText: 'demo_dog.zip'});
     await file.waitFor({timeout: 30000});
     must((await file.innerText()).includes('机器人模型'), 'The robot model is not listed as one: ' + await file.innerText());
+    // Issue #98: a robot model the cloud could read is used at once; nobody has to confirm it.
     await eventually(async () => {
-      if ((await file.innerText()).includes('待确认')) return true;
+      if ((await file.innerText()).includes('仿真使用中')) return true;
       await main.locator('.page-head [data-library-action="refresh"]').click();
       await page.waitForTimeout(700);
       return false;
-    }, 'the robot model was not read by the cloud');
+    }, 'the robot model was not read by the cloud and put to use');
+    must(!(await file.innerText()).includes('待确认'), 'A robot model that was read still waits for confirmation: ' + await file.innerText());
     await shot('2-model-parsed');
     await file.locator('button', {hasText: '解析结果'}).click();
     await dialog.locator('.mp-result, .mp-panel, form').first().waitFor();
     const joints = await dialog.innerText();
     must(joints.includes('fl_thigh_joint') && joints.includes('demo_dog'), 'The parsed joints of the robot model are not shown: ' + joints.slice(0, 300));
-    await dialog.locator('button', {hasText: '确认可用'}).first().click();
-    await eventually(async () => (await dialog.innerText()).includes('可用') && !(await dialog.innerText()).includes('待确认'), 'the robot model was not confirmed');
     await dialog.locator('.close-dialog').click();
-    await main.locator('.page-head [data-library-action="refresh"]').click();
-    await eventually(async () => (await file.innerText()).includes('仿真使用中'), 'the confirmed model does not say a simulation uses it', 15000);
     await note.locator('.ml-model-in-use', {hasText: 'demo_dog.zip'}).waitFor();
     await shot('2-model-in-use');
 

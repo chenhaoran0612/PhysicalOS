@@ -147,11 +147,19 @@ class RobotModelOfTheBrandAndModel(Case):
         view = self.sim.overview(self.ask)
         self.assertEqual((view['engine'], view['robot_model'], view['problem']['code']), (True, None, 'sim_no_robot_model'))
         self.assertIn('资料库', view['problem']['message'])
-        self.model(status='parsed')
+        self.model(status='failed')                # issue #98: only a model that could not be read is not used
         view = self.sim.overview(self.ask)
         self.assertEqual((view['unconfirmed_models'], view['problem']['code']), (1, 'sim_no_robot_model'))
         self.assertIn('已上传 1 份', view['problem']['message'])
+        self.assertIn('没解析出来 dog.zip', view['problem']['message'])
         self.refused('sim_no_robot_model', self.sim.empty, self.ask)
+
+    def test_a_model_nobody_confirmed_is_used_when_there_is_no_usable_one(self):
+        waiting = self.library.add('waiting.urdf', ms.dog_urdf(None), 'urdf', status='parsed')     # a cloud from before issue #98
+        self.assertEqual(self.sim.overview(self.ask)['robot_model']['id'], waiting['id'])
+        usable = self.library.add('older.urdf', ms.dog_urdf(None) + b' ', 'urdf', version='0.1')
+        self.library.materials.reverse()                                                          # the usable one is the older of the two
+        self.assertEqual(self.sim.overview(self.ask)['robot_model']['id'], usable['id'])
 
     def test_the_newest_confirmed_model_of_this_brand_and_model_is_the_one_used(self):
         self.library.add('other.urdf', ms.arm_urdf(), 'urdf', vendor='Other', model='Arm-1')

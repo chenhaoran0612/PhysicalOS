@@ -307,19 +307,22 @@ class MujocoSim:
                          '请先添加一台这个品牌型号的机器人', 'app_no_robot')
 
     def robot_model(self, product):
-        """``(material, others)``: the confirmed robot model of the brand and model (newest first), and the
-        models that are there but not confirmed yet."""
+        """``(material, others)``: the robot model of the brand and model a simulation uses (newest first), and
+        the models that are there but cannot be used. Issue #98: a model the cloud could read is 「可用」 without
+        anybody confirming it; one a cloud from before that left in 「待确认」 is used all the same. The cloud
+        is asked by the brand's and model's full names."""
+        product = robot_model.full_product(product)
         listed = self.platform.library.list({'kind': 'model', 'vendor': product['vendor'], 'model': product['model'], 'limit': 50})
         models = listed['materials']
-        usable = [m for m in models if m.get('status') == 'usable']
-        return (usable[0] if usable else None), [m for m in models if m.get('status') != 'usable']
+        ready = [m for m in models if m.get('status') == 'usable'] or [m for m in models if m.get('status') == 'parsed']
+        return (ready[0] if ready else None), [m for m in models if m.get('status') not in ('usable', 'parsed')]
 
     def _require_model(self, product):
         material, others = self.robot_model(product)
         if material is None:
-            waiting = f'（已上传 {len(others)} 份，还没有确认为“可用”）' if others else ''
-            raise CodedError(f'「{robot_model.label(product)}」还没有可用的机器人模型{waiting}；'
-                             '请在「资料库」里上传它的 URDF 或 MJCF 模型（或带网格的压缩包），核对解析结果并确认', 'sim_no_robot_model')
+            waiting = f'（已上传 {len(others)} 份，都不是仿真能读的：{"、".join(STATUS_NAMES.get(m.get("status"), "") + " " + str(m.get("filename"))[:40] for m in others[:3])}）' if others else ''
+            raise CodedError(f'「{robot_model.label(robot_model.full_product(product))}」还没有可用的机器人模型{waiting}；'
+                             '请在「资料库」里上传它的 URDF 或 MJCF 模型（或带网格的压缩包），解析出来就可以用', 'sim_no_robot_model')
         return material
 
     def _require_engine(self):
@@ -556,6 +559,7 @@ class MujocoSim:
         """The confirmed parse results of the brand and model's materials, shortened for the prompt."""
         from .material_parse import MaterialParse
         found = []
+        product = robot_model.full_product(product) or product      # issue #98: the cloud is asked by full names
         try:
             rows = self.platform.library.list({'vendor': product['vendor'], 'model': product['model'], 'status': 'usable',
                                                'limit': MATERIAL_LIMIT * 3})['materials']

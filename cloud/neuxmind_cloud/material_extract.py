@@ -28,6 +28,10 @@ The input is untrusted. What the process does about that:
   the page refers to is fetched and no script in it runs.
 * The tar reader is written out here instead of using ``tarfile``, so that a
   header claiming gigabytes of extended attributes is refused instead of read.
+* A PDF (issue #98) is only read for its words, by the ``pypdf`` package: the one
+  thing that is not standard library. The parent names the folder it is
+  installed in and only this mode adds it to the search path; pictures are not
+  decoded, nothing the PDF refers to is fetched and no script in it runs.
 """
 from __future__ import annotations
 
@@ -165,6 +169,70 @@ def parse_html(data: bytes, limits: dict) -> dict:
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module.page_text(_decoded(data, "html_encoding", "网页"), int(limits.get("html_text", 1024 * 1024)))
+
+
+# ------------------------------------------------------------------ PDF (issue #98)
+PDF_PAGES = 5000
+
+
+def parse_pdf(handle, size: int, limits: dict) -> dict:
+    """The words of a PDF, page by page, as Markdown: ``{"text", "pages", "empty_pages", "truncated"}``.
+
+    For the PDFs the knowledge service does not take or cannot read (issue #98): what is written as text
+    in the file is kept; pictures and scanned pages have no words to read."""
+    if size > int(limits.get("pdf_bytes", 512 * 1024 * 1024)):
+        raise Refused("too_large", "PDF 文件太大，没有读它的文字")
+    folder = limits.get("pdf_lib")
+    if not isinstance(folder, str) or not os.path.isdir(os.path.join(folder, "pypdf")):
+        raise Refused("pdf_reader_missing", "云平台没有安装读 PDF 文字的组件（pypdf）")
+    sys.dont_write_bytecode = True                  # -I ignores PYTHONDONTWRITEBYTECODE
+    # Only pypdf's own Python is wanted from that folder: what it would load when it finds them there (picture
+    # decoding, native crypto) is closed off, so the child runs the same code wherever it is installed.
+    for optional in ("PIL", "cryptography", "Crypto", "_cffi_backend"):
+        sys.modules[optional] = None
+    sys.path.append(folder)
+    import logging
+    logging.disable(logging.CRITICAL)               # pypdf reports every oddity of a file; none of it is used
+    try:
+        import pypdf
+        from pypdf.errors import PyPdfError
+    except Exception:
+        raise Refused("pdf_reader_missing", "云平台读 PDF 文字的组件（pypdf）加载不了") from None
+    cap = int(limits.get("pdf_text", 3 * 1024 * 1024))
+    try:
+        reader = pypdf.PdfReader(io.BytesIO(handle.read()), strict=False)
+        if reader.is_encrypted and not reader.decrypt(""):
+            raise Refused("pdf_locked", "这份 PDF 设了打开密码，读不出文字")
+        total = len(reader.pages)
+    except (Refused, MemoryError, RecursionError):
+        raise
+    except Exception as exc:                        # whatever a broken or protected file makes the reader raise
+        if "Dependency" in type(exc).__name__ or "encrypt" in str(exc).lower():
+            raise Refused("pdf_locked", "这份 PDF 是加密的，读不出文字") from None
+        raise Refused("pdf_unreadable", f"这份 PDF 打不开（{type(exc).__name__}）") from None
+    parts, used, empty, truncated = [], 0, 0, total > PDF_PAGES
+    for number in range(min(total, PDF_PAGES)):
+        try:
+            words = reader.pages[number].extract_text() or ""
+        except (RecursionError, MemoryError):
+            raise
+        except Exception:                           # one broken page does not lose the others
+            words = ""
+        # Plain text only: no lone surrogates (they cannot be written out) and no control characters.
+        words = words.encode("utf-8", "replace").decode("utf-8", "replace")
+        words = "".join(ch if ch in "\n\t" or ord(ch) >= 32 and ord(ch) != 127 else " " for ch in words)
+        words = "\n".join(line.rstrip() for line in words.splitlines()).strip()
+        if not words:
+            empty += 1
+            continue
+        piece = f"## 第 {number + 1} 页\n\n{words}\n\n"
+        size_ = len(piece.encode("utf-8", "replace"))
+        if used + size_ > cap:
+            truncated = True
+            break
+        parts.append(piece)
+        used += size_
+    return {"text": "".join(parts), "pages": total, "empty_pages": empty, "truncated": truncated}
 
 
 # ------------------------------------------------------------------ URDF
@@ -968,6 +1036,8 @@ def run(mode: str, limits: dict, handle) -> dict:
         if size > int(limits.get("html_bytes", 32 * 1024 * 1024)):
             raise Refused("too_large", "网页文件太大，没有解析")
         return parse_html(handle.read(), limits)
+    if mode == "pdf":                                      # issue #98
+        return parse_pdf(handle, size, limits)
     if mode == "deb":
         return parse_deb(handle, limits)
     if mode == "zip":

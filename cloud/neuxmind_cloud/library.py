@@ -56,6 +56,7 @@ from .library_models import (PARSE_STATES, PARSING, UPLOAD_ASSEMBLING, UPLOAD_OP
 from .library_store import SHA256, UPLOAD_ID, LibraryStore, StagingLost, StorageFull
 from .models import ApiKey, AuthSession, now
 from .security import API_KEY_PREFIX, token_hash
+from .spec_bridge import product_names     # issue #98: the full names of brands and models, and their other spellings
 
 # Which role has which of the two is in auth.LIBRARY_PERMISSIONS.
 READ, WRITE = "library:read", "library:write"
@@ -197,6 +198,7 @@ def _upload_fields(payload, settings: Settings) -> dict:
     if not isinstance(body_type, str) or not _BODY_TYPE.fullmatch(body_type):
         raise bad_request("body_type 须为本体类型的标识（小写字母、数字、点、下划线、连字符，最多 64 个字符）")
     vendor, model = _label(payload.get("vendor"), "厂家", 100), _label(payload.get("model"), "型号", 100)
+    vendor, model = product_names.canonical(vendor, model)        # issue #98: kept by the full names (zs → 智身科技)
     version = _label(payload.get("version"), "版本", 50)
     device_id, device_name = _device(payload)
     library_bundle.require_device(fmt, device_id, device_name)
@@ -680,6 +682,31 @@ def _like(text: str) -> str:
     return f"%{escaped}%"
 
 
+
+def _product_filter(filters: dict, query):
+    """Issue #98: the ``vendor`` and ``model`` filters match a material whatever spelling it was stored with
+    (rows from before this issue may say ``zs`` / ``L2U``): every listed spelling of the brand, and of the
+    model when the brand is given too. Returns the filters without what was applied here, and the query."""
+    vendor, model = filters.get("vendor"), filters.get("model")
+    rest = dict(filters)
+
+    def folded(column):
+        """The column as ``product_names.fold`` compares spellings: lower case, without spaces, hyphens,
+        underscores, dots and middle dots (so a row kept as ``L2-U`` is found by ``L2U``)."""
+        out = func.lower(column)
+        for dropped in (" ", "-", "_", ".", "·"):
+            out = func.replace(out, dropped, "")
+        return out
+    if isinstance(vendor, str):
+        rest.pop("vendor")
+        query = query.where(folded(Material.vendor).in_(sorted({product_names.fold(s) for s in product_names.spellings(vendor.strip())})))
+    if isinstance(model, str):
+        rest.pop("model")
+        names = product_names.model_spellings(vendor.strip(), model.strip()) if isinstance(vendor, str) else [model.strip()]
+        query = query.where(folded(Material.model).in_(sorted({product_names.fold(s) for s in names})))
+    return rest, query
+
+
 def list_materials(session: Session, p: Principal, filters: dict) -> dict:
     p.require(READ)
     limit, offset = filters.get("limit", DEFAULT_LIST), filters.get("offset", 0)
@@ -699,6 +726,7 @@ def list_materials(session: Session, p: Principal, filters: dict) -> dict:
         query = query.where(Material.sha256 == filters["sha256"].lower())
     if filters.get("device_id") is not None:                       # issue #34: the materials of one device
         query = query.where(Material.device_id == filters["device_id"])
+    filters, query = _product_filter(filters, query)             # issue #98: a brand and model in any spelling
     for column in ("vendor", "model", "version"):
         if filters.get(column) is not None:
             query = query.where(func.lower(getattr(Material, column)) == filters[column].strip().lower())

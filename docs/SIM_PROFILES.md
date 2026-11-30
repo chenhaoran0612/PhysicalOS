@@ -4,6 +4,8 @@
 
 > 状态：代码和测试完成，八个型号在本机的浏览器里逐个添加、启动、看到画面（Chromium）。**没有和任何真机对比过；行走不是物理的**（见 [MUJOCO_SIM.md](MUJOCO_SIM.md)）。验证范围见最后一节。
 
+> issue #98（2026-11-30）起，「添加仿真机器人」在这些自带档案后面，还列出资料库里有可用机器人模型的每个品牌型号（要登录云平台），见 [LIBRARY_PARSE_COMPAT.md](LIBRARY_PARSE_COMPAT.md)。品牌型号别的写法的那张表搬到了 `spec/neuxmind_spec/product_names.py`（云平台也用），`sim_profiles.canonical` / `aliases` 只是转过去。
+
 用户在 issue 会话里定的事（2026-11-26）：
 
 1. 「历史已经接入数据删除」指**旧的仿真机器人**：账号里已有的仿真机器人和它们的运行记录删除一次；真机和它们的档案、记录不动。

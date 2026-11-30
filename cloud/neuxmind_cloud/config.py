@@ -145,6 +145,7 @@ class Settings:
     weknora_max_bytes: int = 50 * 1024 * 1024    # WeKnora's own default upload limit (MAX_FILE_SIZE_MB=50)
     weknora_parse_seconds: int = 1800            # how long WeKnora may take to parse one document
     weknora_answer_seconds: int = 180            # one answer of its model
+    weknora_parallel_documents: int = 1          # issue #98: documents it reads at a time (its PDF reader breaks on two); 0 = no limit
     # The parse worker: how often it looks for work; 0 = no thread (tests call material_parse.run_pending).
     library_parse_interval_seconds: int = 0
     library_parse_threads: int = 2
@@ -306,6 +307,7 @@ class Settings:
             weknora_max_bytes=_int("NEUXMIND_WEKNORA_MAX_BYTES", cls.weknora_max_bytes),
             weknora_parse_seconds=_int("NEUXMIND_WEKNORA_PARSE_SECONDS", cls.weknora_parse_seconds),
             weknora_answer_seconds=_int("NEUXMIND_WEKNORA_ANSWER_SECONDS", cls.weknora_answer_seconds),
+            weknora_parallel_documents=_int("NEUXMIND_WEKNORA_PARALLEL_DOCUMENTS", cls.weknora_parallel_documents),
             # The server process looks for materials to parse every 5 s by default (tests: 0 = off).
             library_parse_interval_seconds=_int("NEUXMIND_LIBRARY_PARSE_INTERVAL_SECONDS", 5),
             library_parse_threads=_int("NEUXMIND_LIBRARY_PARSE_THREADS", cls.library_parse_threads),

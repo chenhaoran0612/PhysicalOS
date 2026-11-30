@@ -81,6 +81,8 @@ def make_handler(application):
             pass
 
         def respond(self,data,status=200,mime='application/json; charset=utf-8',cookie=None):
+            from . import product_display      # issue #98: every brand and model reaches a page by its full name (no zs)
+            data=data if isinstance(data,bytes) or product_display.skipped(getattr(self,"path","")) else product_display.shown(data)
             body=data if isinstance(data,bytes) else json.dumps(data,ensure_ascii=False,allow_nan=False).encode()
             self.send_response(status)
             self.send_header('Content-Type',mime)
@@ -215,6 +217,8 @@ def make_handler(application):
             extra=extra or {'/sim_orbit.js':('sim_orbit.js','text/javascript; charset=utf-8'),'/sim_orbit.css':('sim_orbit.css','text/css; charset=utf-8')}.get(urlparse(self.path).path)
             # Issue #54: adding a simulated robot by type, brand and model, likewise.
             extra=extra or {'/sim_profiles.js':('sim_profiles.js','text/javascript; charset=utf-8'),'/sim_profiles.css':('sim_profiles.css','text/css; charset=utf-8')}.get(urlparse(self.path).path)
+            # Issue #98: the same dialog also offers what the library has a robot model for.
+            extra=extra or {'/sim_library.js':('sim_library.js','text/javascript; charset=utf-8'),'/sim_library.css':('sim_library.css','text/css; charset=utf-8')}.get(urlparse(self.path).path)
             # Issue #66: 仿真试运行 by task, likewise.
             extra=extra or {'/task_sim.js':('task_sim.js','text/javascript; charset=utf-8'),'/task_sim.css':('task_sim.css','text/css; charset=utf-8')}.get(urlparse(self.path).path)
             extra=extra or {'/harness_tasks.js':('harness_tasks.js','text/javascript; charset=utf-8'),'/harness_tasks.css':('harness_tasks.css','text/css; charset=utf-8')}.get(urlparse(self.path).path)     # issue #86
@@ -449,6 +453,7 @@ def make_handler(application):
                         'onsite/poll':service.poll_onsite,
                         # ux01: simulated robots, gallery, live status, run a skill
                         'sims':service.add_sim_robot,
+                        'sims/library':service.sim_library.refresh,      # issue #98: the brands and models the library has a robot model for
                         'sims/start':service.sims.api_start,
                         'sims/stop':service.sims.api_stop,
                         'sims/restart':service.sims.api_restart,
