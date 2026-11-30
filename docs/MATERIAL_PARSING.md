@@ -26,6 +26,8 @@
 
 只有 `usable` 的资料能被后面的流程使用：#31 把安装包送到设备时只送 `usable` 的；#30 的修复助手只读 `usable` 的。
 
+> issue #98（2026-11-30）改了三处，见 [LIBRARY_PARSE_COMPAT.md](LIBRARY_PARSE_COMPAT.md)：**机器人模型**（资料类型是“机器人模型”的 URDF / MJCF）读出来就是 `usable`，不用人确认，缺的关节上限只写在说明里；**读不出名称和版本的压缩包**（源码、SDK）是 `stored`，不是 `failed`；**文档一份一份交给 WeKnora**，它读失败的重发一次，PDF 还读不了或超过它的上限时由云平台自己读出文字再交给它。作为“资料”上传的 URDF 和说明了自己的安装包不变。
+
 ## 提取什么
 
 | 资料 | 怎么读 | 项目（* 必填） |
@@ -98,6 +100,7 @@
 | `NEUXMIND_WEKNORA_KB_ID` | 空 | 文档放进的知识库。这个知识库要在 WeKnora 里配好向量模型和问答模型 |
 | `NEUXMIND_WEKNORA_MAX_BYTES` | `52428800` | 超过就不送（应与 WeKnora 的 `MAX_FILE_SIZE_MB` 一致） |
 | `NEUXMIND_WEKNORA_PARSE_SECONDS` / `NEUXMIND_WEKNORA_ANSWER_SECONDS` | `1800` / `180` | 等 WeKnora 解析完一份文档 / 一个回答的最长时间 |
+| `NEUXMIND_WEKNORA_PARALLEL_DOCUMENTS` | `1` | 同时交给 WeKnora 读的文档数（issue #98：它读 PDF 的库不能同时用，默认一份一份来）；`0` 不限 |
 | `NEUXMIND_LIBRARY_PARSE_INTERVAL_SECONDS` / `NEUXMIND_LIBRARY_PARSE_THREADS` | `5` / `2` | 解析线程多久找一次活、几个线程；0 不启动线程 |
 | `NEUXMIND_LIBRARY_PARSE_WALL_SECONDS` / `_CPU_SECONDS` / `_MEMORY_BYTES` / `_UNPACKED_BYTES` | `120` / `60` / `1073741824` / `8589934592` | 规则解析子进程的墙钟时间、CPU 时间、地址空间（Linux）、解出字节的上限 |
 

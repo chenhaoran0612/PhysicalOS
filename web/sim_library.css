@@ -1,0 +1,3 @@
+/* Issue #98: the line under the choices of 「添加仿真机器人」 that says where the library's part of the list stands.
+   One line high whatever it says, so the dialog keeps its size (issue #65). */
+.sl-note{min-height:20px;margin:6px 2px 0;font-size:12px;line-height:20px;color:#5d6a63;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

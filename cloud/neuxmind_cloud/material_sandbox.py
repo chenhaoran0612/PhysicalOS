@@ -39,12 +39,29 @@ class Limits:
     html_bytes: int = 32 * 1024 * 1024            # issue #45: the largest page that is read
     html_cpu_seconds: int = 10                    # less than for an archive: a small page must not hold a worker long
     html_text_bytes: int = 1024 * 1024            # and how much text is taken out of it (fits output_bytes when escaped)
+    pdf_bytes: int = 512 * 1024 * 1024            # issue #98: the largest PDF whose words are read here
+    pdf_cpu_seconds: int = 120                    # the caller raises cpu_seconds to this for a PDF (material_parse._pdf_text)
+    pdf_text_bytes: int = 3 * 1024 * 1024         # fits output_bytes
 
     def for_child(self) -> dict:
         return {"cpu": self.cpu_seconds, "memory": self.memory_bytes, "unpacked": self.unpacked_bytes,
                 "members": self.members, "urdf_bytes": self.urdf_bytes, "depth": 64, "elements": 200_000,
                 "xz_memory": self.xz_memory_bytes, "html_bytes": self.html_bytes, "html_text": self.html_text_bytes,
-                "html_cpu": min(self.html_cpu_seconds, self.cpu_seconds)}
+                "html_cpu": min(self.html_cpu_seconds, self.cpu_seconds),
+                "pdf_bytes": self.pdf_bytes, "pdf_text": self.pdf_text_bytes,
+                "pdf_lib": pdf_library()}
+
+
+def pdf_library() -> str:
+    """The folder ``pypdf`` is installed in (issue #98), or ``""``. The child runs without site packages
+    (``-I -S``); only its PDF mode adds this one folder to its search path."""
+    import importlib.util
+    try:
+        spec = importlib.util.find_spec("pypdf")
+    except (ImportError, ValueError):
+        spec = None
+    origin = getattr(spec, "origin", None)
+    return os.path.dirname(os.path.dirname(os.path.abspath(origin))) if origin else ""
 
 
 class ExtractFailed(Exception):

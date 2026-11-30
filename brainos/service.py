@@ -111,6 +111,8 @@ class Platform:
         self.mujoco = MujocoSim(self)               # issue #51: simulation environments for applications, run with MuJoCo
         from .sim_profiles import SimProfiles
         self.sim_profiles = SimProfiles(self)       # issue #54: built-in profiles by type, brand and model; simulated robots are added from them
+        from .sim_library import SimLibrary
+        self.sim_library = SimLibrary(self)         # issue #98: and from every robot model the library keeps
         from .duck_kit import DuckKit
         self.duck = DuckKit(self)                   # issue #63: the Microduck's model, skill models and training
         from .task_sim import TaskSim
@@ -195,6 +197,7 @@ class Platform:
                 obj.pop('body_applied', None)
         result['sim_kinds'] = self.sims.kinds()
         result['sim_catalog'] = self.sim_profiles.catalog()     # issue #54
+        result['sim_catalog'] = self.sim_library.merged(result['sim_catalog'])     # issue #98: plus what the library has a model for
         result['duck_kit'] = self.duck.catalog()                # issue #63
         from . import sim_profiles
         result['product_aliases'] = sim_profiles.aliases()      # issue #54: other spellings of a brand and model

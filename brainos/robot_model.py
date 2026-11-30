@@ -57,6 +57,19 @@ def _valid(text):
     return 0 < len(text) <= MAX and all(ord(c) >= 32 and ord(c) != 127 for c in text)
 
 
+def full(vendor, model):
+    """Issue #98: ``{'vendor', 'model'}`` by their full names (``zs`` / ``L2U`` is 智身科技 / 钢镚 L2-U); a brand or
+    model that is not listed stays as written. What is stored, sent to the cloud and shown is always this."""
+    from . import sim_profiles
+    vendor, model = sim_profiles.canonical(vendor, model)
+    return {'vendor': vendor, 'model': model}
+
+
+def full_product(product):
+    """:func:`full` of a product (``None`` stays ``None``): for a query that is built from a stored record."""
+    return full(product['vendor'], product['model']) if product else None
+
+
 def reported(*manifests):
     """``{'vendor', 'model'}`` from the first manifest that names both, or None."""
     for manifest in manifests:
@@ -64,7 +77,7 @@ def reported(*manifests):
             continue
         vendor, model = _plain(manifest.get('vendor')), _plain(manifest.get('model'))
         if _valid(vendor) and _valid(model):
-            return {'vendor': vendor, 'model': model}
+            return full(vendor, model)              # issue #98: stored by the full names, whatever the device spells
     return None
 
 
@@ -78,7 +91,7 @@ def typed(p):
             raise CodedError(f'请填写{label}（品牌和型号要一起填）', 'robot_model_required', field=name)
         if not _valid(values[name]):
             raise CodedError(f'{label}最多 {MAX} 个字符，不能有控制字符', 'robot_model_invalid', field=name)
-    return values
+    return full(values['vendor'], values['model'])  # issue #98
 
 
 def of(record):
@@ -318,10 +331,27 @@ class RobotModels:
                 return False
         return True
 
+    def full_names(self):
+        """Issue #98, every opening: a robot whose brand or model is saved in another spelling gets the full names
+        (``source`` and ``updated_at`` stay). Only robots: an application's and a skill's digest covers their
+        ``product`` (``service.digest``), and what was tested and released is named by that digest, so those keep
+        what they were saved with; they are compared (:func:`key`) and shown by the full names all the same.
+        Returns the ids that changed."""
+        changed = []
+        for robot in self.store.list('robots'):
+            saved = robot.get(FIELD) if isinstance(robot.get(FIELD), dict) else None
+            product = of(robot)
+            if product is None or full_product(product) == product:
+                continue
+            self._keep('robots', {**robot, FIELD: {**saved, **full_product(product)}})
+            changed.append(robot['id'])
+        return changed
+
     def migrate(self):
         """Once per opening: robots whose saved manifest names a brand and model get them; then
         applications and skills take the product of their robot (see the module text)."""
         with self.store.atomic():
+            self.full_names()
             for robot in self.store.list('robots'):
                 found = None if of(robot) else reported(robot.get('manifest_v2'), robot.get('manifest'))
                 if found:

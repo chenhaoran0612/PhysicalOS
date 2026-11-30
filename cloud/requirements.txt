@@ -9,3 +9,6 @@ httpx==0.28.1
 # PostgreSQL driver (DATABASE_URL=postgresql+psycopg://...). Available on PyPI;
 # not exercised by the test suite, which runs on SQLite.
 # psycopg[binary]==3.2.10
+# Issue #98: the words of a PDF the knowledge service cannot read (pure Python; loaded only by the sandboxed
+# material_extract child in its PDF mode).
+pypdf==7.2.0

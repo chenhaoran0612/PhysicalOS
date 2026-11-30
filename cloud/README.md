@@ -654,6 +654,7 @@ token 套餐（法币）
 | `NEUXMIND_WEKNORA_URL` / `NEUXMIND_WEKNORA_API_KEY` / `NEUXMIND_WEKNORA_KB_ID` | 空 | 解析文档用的 WeKnora（issue #34）：地址、API Key、知识库编号；三项都配了才把文档送去。平台 Key 另配 `NEUXMIND_WEKNORA_TENANT_ID` |
 | `NEUXMIND_WEKNORA_MAX_BYTES` | `52428800` | 超过就不送 WeKnora（与它的 `MAX_FILE_SIZE_MB` 一致） |
 | `NEUXMIND_WEKNORA_PARSE_SECONDS` / `NEUXMIND_WEKNORA_ANSWER_SECONDS` | `1800` / `180` | 等 WeKnora 解析完一份文档 / 一个回答的最长时间 |
+| `NEUXMIND_WEKNORA_PARALLEL_DOCUMENTS` | `1` | 同时交给 WeKnora 读的文档数（issue #98：它读 PDF 的库不能同时用，默认一份一份来）；`0` 不限 |
 | `NEUXMIND_LIBRARY_PARSE_INTERVAL_SECONDS` / `NEUXMIND_LIBRARY_PARSE_THREADS` | `5` / `2` | 解析线程多久找一次活、几个线程（0 不启动） |
 | `NEUXMIND_LIBRARY_PARSE_WALL_SECONDS` / `_CPU_SECONDS` / `_MEMORY_BYTES` / `_UNPACKED_BYTES` | `120` / `60` / `1073741824` / `8589934592` | 规则解析子进程的墙钟时间、CPU 时间、地址空间（Linux）、解出字节的上限 |
 | `NEUXMIND_SKILL_ORG_MAX_RELEASES` / `NEUXMIND_SKILL_RELEASE_MAX_BODY_BYTES` | `500` / `3145728` | 云端技能库（issue #43）：每个组织的版本数；`POST /skills/releases` 的请求体上限 |

@@ -204,6 +204,7 @@ def _files(root, main, members, dest, warnings):
     base = posixpath.dirname(_norm(main or ''))
     by_path = {_norm(name): name for name in members}
     written, unusable, dropped, removed = {}, set(), [], {}
+    thinned = []                # issue #98: meshes over MuJoCo's triangle limit, simplified while written
 
     def mesh(node):
         """The mesh's file under meshes/, or None. An unnamed mesh keeps the name MuJoCo gave it (its file's)."""
@@ -211,7 +212,7 @@ def _files(root, main, members, dest, warnings):
         path = _joined(base, posixpath.join(folder, str(reference).replace('\\', '/'))) if folder else _joined(base, reference)
         member = (by_path.get(path) if path else None) or _find({k: k for k in members}, path) or \
             (_match(reference, members) if members else None)
-        target = write_mesh(member, members, meshes_dir, written, unusable)
+        target = write_mesh(member, members, meshes_dir, written, unusable, thinned)
         if target is None:
             dropped.append(str(reference).replace('\\', '/').rsplit('/', 1)[-1][:80])
             return None
@@ -239,6 +240,9 @@ def _files(root, main, members, dest, warnings):
     if dropped:
         names = list(dict.fromkeys(dropped))
         warnings.append(f'有 {len(names)} 个网格文件没有或读不了（例如 {"、".join(names[:5])}），仿真里对应的部分不显示、不参与碰撞')
+    if thinned:
+        names = list(dict.fromkeys(thinned))
+        warnings.append(f'有 {len(names)} 个网格的三角形超过 MuJoCo 的上限（20 万），已简化（例如 {"、".join(names[:3])}）：外形不变，细节少一些')
     others = sorted(kind for kind in removed if kind != 'mesh')
     if others:
         warnings.append(f'MJCF 里的 {"、".join(others)} 仿真不用（只用刚体、关节和网格），已去掉')

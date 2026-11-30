@@ -140,9 +140,13 @@ const ACME = {vendor: 'Acme Robotics', model: 'Go-7'};
   lib.mlState.models = [{id: 'mat_1', kind: 'model', ...ACME, status: 'parsed', filename: '<img src=x onerror=alert(1)>.urdf', version: '1', size: 10,
     created_at: 1, status_detail: '缺：关节 <b>hip</b> 的位置上限'}];
   lib.mlState.modelsLoaded = true;
+  // Issue #98: a model that was read is used without anybody confirming it (an older cloud leaves it in 待确认).
+  includes(lib.mlModelNotice(ACME), '仿真使用的机器人模型：<b>&lt;img src=x onerror=alert(1)&gt;.urdf</b>', 'a model nobody confirmed is the one in use');
+  lib.mlState.models[0].status = 'parsing';
   const waiting = lib.mlModelNotice(ACME);
-  includes(waiting, '1 份机器人模型还没有确认为“可用”', 'an unconfirmed model is waiting for a person');
+  includes(waiting, '1 份机器人模型正在解析：解析出来就可以用于仿真，不需要确认', 'a model that is still read is waited for');
   includes(waiting, 'data-ml-action="upload-model"', 'a model can be uploaded from the notice');
+  lib.mlState.models[0].status = 'parsed';
   includes(lib.mlModelNotice({vendor: 'Other', model: 'X'}), '还没有可用的机器人模型', 'none at all');
   lib.mlState.models.push({id: 'mat_9', kind: 'model', ...ACME, status: 'usable', format: 'mjcf', filename: '<i>duck</i>.xml', version: '2', size: 10, created_at: 5,
     body_type: 'quadruped', sha256: 'e'.repeat(64)});

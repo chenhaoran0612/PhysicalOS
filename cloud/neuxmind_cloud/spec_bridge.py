@@ -20,4 +20,6 @@ except ImportError:  # pragma: no cover - depends on deployment layout
             break
     from neuxmind_spec import capabilities, manifest  # type: ignore  # noqa: E402
 
-__all__ = ["capabilities", "manifest"]
+from neuxmind_spec import product_names  # type: ignore  # noqa: E402  (issue #98)
+
+__all__ = ["capabilities", "manifest", "product_names"]

@@ -118,28 +118,22 @@ MODEL_ALIASES = {
 }
 
 
-def _fold(text):
-    return ''.join(ch for ch in str(text).casefold() if ch not in ' \t-_')
-
-
-_VENDORS = {_fold(alias): vendor for vendor, aliases in VENDOR_ALIASES.items() for alias in (vendor, *aliases)}
-_MODELS = {(vendor, _fold(alias)): model for (vendor, model), aliases in MODEL_ALIASES.items() for alias in (model, *aliases)}
+def _names():
+    from . import runtime_bridge            # noqa: F401  (puts spec on sys.path)
+    from neuxmind_spec import product_names
+    return product_names
 
 
 def canonical(vendor, model):
-    """``(vendor, model)`` in the spelling of the profiles when they are a known brand (and model); else unchanged."""
-    known = _VENDORS.get(_fold(vendor))
-    if known is None:
-        return vendor, model
-    return known, _MODELS.get((known, _fold(model)), model)
+    """``(vendor, model)`` by their full names when they are a listed brand (and model); else unchanged. Issue #98:
+    the one table of brands, models and their other spellings is ``neuxmind_spec.product_names`` (the two tables
+    above are kept as what this file once knew; a test checks the shared table covers them)."""
+    return _names().canonical(vendor, model)
 
 
 def aliases():
-    """The same table for the pages (web/sim_profiles.js `spCanon`): folded spelling → the profiles' spelling."""
-    models = {}
-    for (vendor, folded), model in _MODELS.items():
-        models.setdefault(vendor, {})[folded] = model
-    return {'vendors': dict(_VENDORS), 'models': models}
+    """The same table for the pages (web/sim_profiles.js `spCanon`): folded spelling → the full name."""
+    return _names().table()
 
 
 def pose_of(profile, joint_names):
@@ -267,7 +261,9 @@ class SimProfiles:
 
     def add(self, p):
         """Add and start a simulated robot of the profile ``profile_id`` (route ``sims``)."""
-        from .service import now, uid
+        from . import sim_library
+        if str(p.get('profile_id') or '').startswith(sim_library.PREFIX):     # issue #98: from the library's robot model
+            return self.platform.sim_library.add(p)
         profile = self._profile(p.get('profile_id'))
         if profile.get('builtin'):
             return self.platform.sims.add({**p, 'kind': profile['builtin']})
@@ -276,8 +272,14 @@ class SimProfiles:
         problem = self._problem(profile, self._engine())
         if problem:
             raise CodedError(f'「{profile["vendor"]} {profile["model"]}」现在不能添加：{problem}', 'sim_profile_unavailable')
-        family = family_of(profile)
         model_dir, meta = self._model_dir(profile)
+        return self.start(profile, model_dir, meta, p)
+
+    def start(self, profile, model_dir, meta, p):
+        """Make and start the MuJoCo robot of ``profile`` from the prepared model in ``model_dir``. Issue #98:
+        also for a brand and model of the library (``sim_library``), whose ``profile`` names the material."""
+        from .service import now, uid
+        family = family_of(profile)
         project, owner = self._task(p)
         taken = {r['name'] for r in self.store.list('robots') if r.get('project_id') == owner}
         name = required_text(p.get('name') or f'{profile["vendor"]} {profile["model"]} 仿真', '机器人名称', 100)
@@ -289,7 +291,8 @@ class SimProfiles:
         robot = {'id': uid('robot'), 'project_id': owner, 'name': name, 'family': profile['type'], 'endpoint': '',
                  'token': secrets.token_urlsafe(32), 'status': 'unconnected', 'capabilities': [],
                  'sim': {'kind': SIM_KIND, 'adapter': 'brainos.mujoco_body:body', 'enabled': True, 'state': 'starting',
-                         'profile_id': profile['id'], 'start_timeout_s': START_TIMEOUT_S},
+                         'profile_id': profile['id'], 'start_timeout_s': START_TIMEOUT_S,
+                         **({'library': profile['library']} if profile.get('library') else {})},
                  'created_at': now()}
         state_dir = sims.root / robot['id']
         state_dir.mkdir(parents=True, exist_ok=True)

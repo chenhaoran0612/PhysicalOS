@@ -156,7 +156,7 @@ class PackageParseTest(ParseCase):
     def test_a_package_without_metadata_is_filled_in_by_a_person(self):
         data = files.zip_bytes({"blob/readme.txt": b"nothing to see here" * 10})
         result = self.upload_parsed("plain.zip", data)
-        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["status"], "stored")           # issue #98: kept, not a failure
         self.assertEqual(result["missing"], ["名称", "版本", "适用架构"])
         saved = self.ok(self.confirm(result["material"]["id"], {
             "revision": result["revision"], "values": {"package_name": "plain", "package_version": "1.0",

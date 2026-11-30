@@ -209,7 +209,7 @@ class EveryAccountReads(PublicCase):
         stranger = self.register("someone@else.test")
         model = self.public_one(stranger, "unitree-go2.zip")
         detail = self.ok(self.get(f"/library/materials/{model['id']}", stranger))
-        self.assertEqual((detail["public"], detail["read_only"], detail["status"]), (True, True, "parsed"))
+        self.assertEqual((detail["public"], detail["read_only"], detail["status"]), (True, True, "usable"))   # issue #98: a model that was read
         response = self.content(stranger, model["id"])
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.content, model_zip())

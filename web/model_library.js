@@ -44,8 +44,9 @@ function mlProducts(serverList, robots) {
 function mlModelsOf(product, models) {
   const mine = (models || []).filter(m => m.kind === ML_KIND && mlKey(m) === mlKey(product))
     .sort((a, b) => Number(b.created_at || 0) - Number(a.created_at || 0));
-  return {current: mine.find(m => m.status === 'usable') || null, others: mine.filter(m => m.status !== 'usable'),
-    older: mine.filter(m => m.status === 'usable').slice(1)};
+  // Issue #98: a model the cloud could read is 「可用」 at once; one that an older cloud left in 「待确认」 is used all the same.
+  const ready = mine.filter(m => m.status === 'usable'), current = ready[0] || mine.find(m => m.status === 'parsed') || null;
+  return {current, others: mine.filter(m => m !== current && m.status !== 'usable'), older: ready.slice(1)};
 }
 
 // Which brand and model the page shows: the one chosen, else the one chosen last in this browser, else the only one.
@@ -148,11 +149,11 @@ function mlModelNotice(product) {
   if (found.current) {
     const m = found.current;
     return `<p class="inline-note ml-model-in-use">仿真使用的机器人模型：<b>${h(m.filename)}</b>（版本 ${h(m.version)}）。` +
-      '要换，上传新版本并核对确认。</p>';
+      '要换，上传新版本：解析出来的最新一份用于仿真。</p>';
   }
-  const waiting = found.others.filter(m => m.status === 'parsed' || m.status === 'parsing').length;
+  const waiting = found.others.filter(m => m.status === 'parsing').length;
   const text = waiting
-    ? `这个品牌型号有 ${waiting} 份机器人模型还没有确认为“可用”：在下面的列表里核对解析结果并确认后，仿真才能用它。`
+    ? `这个品牌型号有 ${waiting} 份机器人模型正在解析：解析出来就可以用于仿真，不需要确认。`
     : '这个品牌型号还没有可用的机器人模型：仿真需要它（URDF 或 MJCF；SDF、USD、STP 只保存，仿真暂时用不了）。';
   return notice(h(text) + ' ' + mlButton('上传机器人模型', 'upload-model', 'secondary small', key), true);
 }
@@ -187,7 +188,7 @@ function mlPurposeSync(form) {
   if (hint) {
     hint.textContent = model
       ? '一个 .urdf 或 MJCF 的 .xml；或把它和用到的网格文件（MJCF 还有它引用的 .xml）打成一个 .zip / .tar.gz。网格只读 .stl、.obj、.msh。' +
-        'SDF（.sdf）、USD（.usd 等）、STP（.stp、.step）也能保存，但仿真暂时用不了。解析后由人核对确认，确认的那一份用于仿真。'
+        'SDF（.sdf）、USD（.usd 等）、STP（.stp、.step）也能保存，但仿真暂时用不了。解析出来就可以用于仿真，最新的一份在用。'
       : `可以多选，下面的标注对所选文件都适用。${materialLibrary.formats?.supported || ''}`;
   }
 }
@@ -384,7 +385,7 @@ const mlBaseApi = api;
   // A robot model's row names its format and says whether a simulation uses it; every row can be moved.
   materialRow = m => {
     const shown = {...m, format: ML_FORMATS[m.format] || m.format};
-    if (m.kind === ML_KIND && m.status === 'usable' && mlState.modelsLoaded && mlModelsOf(m, mlState.models).current?.id === m.id) shown.status = 'in_use';
+    if (m.kind === ML_KIND && ['usable', 'parsed'].includes(m.status) && mlState.modelsLoaded && mlModelsOf(m, mlState.models).current?.id === m.id) shown.status = 'in_use';
     return baseRow(shown).replace(/(<button[^>]*data-library-action="delete")/, found => mlButton('改品牌型号', 'move', 'secondary small', m.id) + found);
   };
   // "上传资料" asks what the files are for and which brand and model they belong to. The form keeps its name

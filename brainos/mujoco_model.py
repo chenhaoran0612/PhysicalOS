@@ -39,7 +39,7 @@ MOVABLE = ('revolute', 'continuous', 'prismatic')
 MAX_NAME = 200
 COMPILER = {'meshdir': 'meshes', 'strippath': 'false', 'discardvisual': 'false', 'fusestatic': 'false',
             'balanceinertia': 'true', 'boundmass': '0.001', 'boundinertia': '0.000001'}
-FORMAT = 2                      # bump when what prepare() writes changes: older directories are rebuilt
+FORMAT = 3                      # bump when what prepare() writes changes: older directories are rebuilt (3: issue #98)
 MODEL_SUFFIXES = ('.urdf', '.xml')     # issue #77: an MJCF model is an .xml (mujoco_mjcf.py)
 
 
@@ -272,15 +272,24 @@ def _joints(root):
     return joints
 
 
-def write_mesh(member, members, meshes_dir, written, unusable):
+def write_mesh(member, members, meshes_dir, written, unusable, thinned=None):
     """The file under ``meshes/`` that archive member ``member`` became (written once), or ``None`` when it is
-    missing or cannot be loaded. ``written``/``unusable`` carry what was decided already."""
+    missing or cannot be loaded. ``written``/``unusable`` carry what was decided already. Issue #98: a mesh
+    MuJoCo would refuse as it is (too many triangles, an OBJ's own normals) is rewritten; ``thinned`` collects
+    the names of those that lost detail."""
     target = written.get(member) if member else None
     if member and target is None and member not in unusable and len(written) < MAX_MESHES:
         suffix = '.' + member.lower().rsplit('.', 1)[-1]
         data = members[member]
         if suffix == '.stl':
             data = _binary_stl(data)
+            if data and struct.unpack_from('<I', data, 80)[0] > mujoco_compat.MUJOCO_STL_FACES:
+                count = len(thinned) if thinned is not None else 0
+                data, _before = mujoco_compat.thin_stl(data) if count < mujoco_compat.MAX_THINNED else (None, 0)
+                if data and thinned is not None:
+                    thinned.append(member.rsplit('/', 1)[-1][:80])
+        elif suffix == '.obj':
+            data = mujoco_compat.plain_obj(data)
         if data and suffix in MESH_SUFFIXES:
             target = f'm{len(written)}{suffix}'
             (meshes_dir / target).write_bytes(data)
@@ -293,6 +302,7 @@ def write_mesh(member, members, meshes_dir, written, unusable):
 def _rewrite(root, members, meshes_dir, warnings):
     """Point every mesh at a file under ``meshes/``; take out the shapes whose mesh cannot be loaded."""
     written, dropped, unusable = {}, [], set()       # a member that cannot be used is looked at once, however often it is named
+    thinned, bare = [], {}
     for link in root.findall('link'):
         for shape in list(link):
             if shape.tag not in ('visual', 'collision'):
@@ -302,15 +312,21 @@ def _rewrite(root, members, meshes_dir, warnings):
                 continue
             reference = mesh.get('filename', '')
             member = _match(reference, members) if members else None
-            target = write_mesh(member, members, meshes_dir, written, unusable)
+            target = write_mesh(member, members, meshes_dir, written, unusable, thinned)
             if target is None:
                 link.remove(shape)
                 dropped.append(reference.replace('\\', '/').rsplit('/', 1)[-1][:80])
+                bare.setdefault(link.get('name'), set()).add(shape.tag)
             else:
                 mesh.set('filename', target)
     if dropped:
         names = list(dict.fromkeys(dropped))
-        warnings.append(f'有 {len(names)} 个网格文件没有或读不了（例如 {"、".join(names[:5])}），仿真里对应的部分不显示、不参与碰撞')
+        drawn = mujoco_compat.stand_in(root, bare)       # issue #98: a robot without any of its meshes can still be seen
+        shown = (f'；其中 {drawn} 个连杆一个形状也没有了，按关节位置画了简单的方块和圆柱代替（不是真实外形）' if drawn else '')
+        warnings.append(f'有 {len(names)} 个网格文件没有或读不了（例如 {"、".join(names[:5])}），仿真里对应的部分不显示、不参与碰撞{shown}')
+    if thinned:
+        names = list(dict.fromkeys(thinned))
+        warnings.append(f'有 {len(names)} 个网格的三角形超过 MuJoCo 的上限（20 万），已简化（例如 {"、".join(names[:3])}）：外形不变，细节少一些')
     return len(written)
 
 
@@ -320,6 +336,7 @@ def _prepare_urdf(data, members, dest, warnings):
     meshes_dir.mkdir()
     for extra in [child for child in root if child.tag in ('mujoco', 'gazebo', 'transmission')]:
         root.remove(extra)
+    mujoco_compat.repair_urdf(root, warnings)        # issue #98
     meshes = _rewrite(root, members, meshes_dir, warnings)
     links = [link.get('name') for link in root.findall('link') if link.get('name')]
     if not links:
@@ -392,4 +409,5 @@ def model_file(meta):
     return 'model.xml' if isinstance(meta, dict) and meta.get('model_format') == 'mjcf' else 'model.urdf'
 
 
+from . import mujoco_compat  # noqa: E402  (issue #98)
 from . import mujoco_mjcf  # noqa: E402  (issue #77; it uses the helpers above, so it is imported after them)

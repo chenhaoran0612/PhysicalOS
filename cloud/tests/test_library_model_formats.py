@@ -190,7 +190,7 @@ class ModelFormatsKind(ParseCase):
         self.assertEqual((material["kind"], material["format"]), ("model", "mjcf"))
         self.parse_all(rounds=2)
         result = self.result(material["id"])
-        self.assertEqual((result["kind"], result["status"]), ("urdf", "parsed"))
+        self.assertEqual((result["kind"], result["status"]), ("urdf", "usable"))   # issue #98
         self.assertIn("hip_pitch", [j["name"] for j in result["values"]["joints"]])
         self.assertEqual(self.ok(self.confirm(material["id"], {"revision": result["revision"]}))["status"], "usable")
 
@@ -199,7 +199,7 @@ class ModelFormatsKind(ParseCase):
         material = self.model("duck.zip", data)
         self.parse_all(rounds=2)
         result = self.result(material["id"])
-        self.assertEqual((result["status"], result["values"]["robot_name"]), ("parsed", "scene"))
+        self.assertEqual((result["status"], result["values"]["robot_name"]), ("usable", "scene"))   # issue #98
 
     def test_sdf_and_usd_are_kept_with_words_that_say_the_simulation_cannot_use_them(self):
         cases = (("demo.sdf", SDF, "sdf", "SDF"), ("demo.usda", USDA, "usd", "USD"), ("demo.usdc", USDC, "usd", "USD"),

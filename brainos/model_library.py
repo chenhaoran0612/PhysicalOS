@@ -32,8 +32,12 @@ def _fold(value):
 
 
 def product_key(product):
-    """What two brands-and-models are compared by; ``''`` for none."""
-    return f"{_fold(product.get('vendor'))}\n{_fold(product.get('model'))}" if product else ''
+    """What two brands-and-models are compared by; ``''`` for none. Issue #98: by their full names, so a
+    material kept under ``zs`` / ``L2U`` and a robot of 智身科技 / 钢镚 L2-U are the same brand and model."""
+    if not product or not isinstance(product.get('vendor'), str) or not isinstance(product.get('model'), str):
+        return ''
+    product = robot_model.full(product['vendor'], product['model'])
+    return f"{_fold(product.get('vendor'))}\n{_fold(product.get('model'))}"
 
 
 def of_material(material):
@@ -58,7 +62,7 @@ def listing(library, robot, filters=None, limit=50):
     """The materials the cloud lists for ``robot``: those of its brand and model, and those still bound
     to it alone. The cloud's filters are not trusted: every row is checked with :func:`owned`."""
     filters = {k: v for k, v in (filters or {}).items() if v is not None}
-    product = robot_model.of(robot)
+    product = robot_model.full_product(robot_model.of(robot))      # issue #98: the cloud is asked by the full names
     rows, seen, full = [], set(), False
     for query in ([{'vendor': product['vendor'], 'model': product['model']}] if product else []) + [{'device_id': robot['id']}]:
         answer = library.list({**filters, **query, 'limit': limit})
@@ -110,7 +114,7 @@ class ModelLibrary:
         done, results = dict(self._done()), []
         robots = self.store.list('robots') if robots is None else robots
         for robot in robots:
-            product = robot_model.of(robot)
+            product = robot_model.full_product(robot_model.of(robot))      # issue #98
             key = product_key(product)
             if not key or robot.get('sim') or done.get(robot['id']) == key:
                 continue

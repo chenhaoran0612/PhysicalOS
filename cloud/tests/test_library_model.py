@@ -89,7 +89,7 @@ class ModelKind(ParseCase):
         self.assertEqual((material["kind"], material["format"], material["status"]), ("model", "urdf", "parsing"))
         self.parse_all(rounds=2)
         result = self.result(material["id"])
-        self.assertEqual((result["kind"], result["status"]), ("urdf", "parsed"))
+        self.assertEqual((result["kind"], result["status"]), ("urdf", "usable"))   # issue #98
         self.assertEqual([j["name"] for j in result["values"]["joints"]], ["shoulder", "elbow", "rail", "spin", "mount"])
         confirmed = self.ok(self.confirm(material["id"], {"revision": result["revision"]}))
         self.assertEqual(confirmed["status"], "usable")
@@ -101,7 +101,7 @@ class ModelKind(ParseCase):
                 self.assertEqual((material["kind"], material["status"]), ("model", "parsing"))
                 self.parse_all(rounds=2)
                 result = self.result(material["id"])
-                self.assertEqual((result["kind"], result["status"]), ("urdf", "parsed"))
+                self.assertEqual((result["kind"], result["status"]), ("urdf", "usable"))   # issue #98
                 self.assertEqual(result["values"]["robot_name"], "demo_dog")
                 self.assertTrue(any("thigh.dae" in w for w in result["warnings"]), result["warnings"])
 
