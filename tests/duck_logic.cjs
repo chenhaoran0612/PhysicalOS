@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const sandbox = {};
 vm.createContext(sandbox);
 const d = vm.runInContext(readFileSync('web/duck.js', 'utf8') +
-  '\n;({duckKit, duckScore, duckOrigin, duckRobots, duckReason, duckRunLine, duckSpark, duckFigure, duckAgo, duckTrainingSource, duckShowRow, duckTrainingBlock, duckStage, duckHead, duckSkillLine, duckSeconds, duckRelease, duckEvidenceBlock, duckAcceptance, duckTraining, duckVersions})', sandbox);
+  '\n;({duckKit, duckScore, duckOrigin, duckRobots, duckReason, duckRunLine, duckSpark, duckFigure, duckAgo, duckTrainingSource, duckShowRow, duckTrainingBlock, duckStage, duckHead, duckSkillLine, duckSeconds, duckRelease, duckEvidenceBlock, duckAcceptance, duckTraining, duckVersions, duckKits, duckChosen, duckKitQuery, duckTabs, duckState})', sandbox);
 
 let checks = 0;
 const ok = (condition, what) => { assert.ok(condition, what); checks += 1; };
@@ -143,5 +143,40 @@ ok(!nasty.includes('<img') && !nasty.includes('<b>x') && !nasty.includes('<i>1')
 const trained = d.duckTrainingBlock({source: 'live', tasks: [{id: 'water', title: '单脚探水', active: true, best: null, latest: null, evaluations: 84, series: [],
   release: {round: 132, update: 1, fixed: [10, 10], independent: [10, 10], seconds: [16.76, 16.78]}, run_count: 7, run_steps: 1154432}]}, 5);
 ok(trained.includes('交付的版本') && trained.includes('10/10 · 10/10') && trained.includes('7 轮') && trained.includes('1,154,432 步'), 'the table has the delivered version and the training');
+
+// ---- issue #101: a second duck with skill models
+const MICRO = {profile_id: 'microduck-adp102', vendor: 'Microduck', model: 'AD-P102', adapter: 'brainos.duck_body:body', shows: SHOWS, engine: {}};
+const WONDER = {profile_id: 'hiwonder-wonderduck', vendor: '幻尔科技', model: 'WonderDuck', adapter: 'brainos.duck_body:wonderduck',
+  shows: [{id: 'penalty', title: '假动作点球', packaged: true}, {id: 'bow_roll', title: '鞠躬鞠过头', packaged: false}], engine: {}};
+same(d.duckKits().length, 0, 'no state: no ducks');
+sandbox.state = {duck_kit: MICRO};
+same(d.duckKits().map(k => k.profile_id), ['microduck-adp102'], 'a state from before the second duck still shows the one');
+sandbox.state = {duck_kit: MICRO, duck_kits: [MICRO, WONDER, {profile_id: 'empty', shows: []}]};
+same(d.duckKits().map(k => k.profile_id), ['microduck-adp102', 'hiwonder-wonderduck'], 'a duck without shows has no tab');
+same(d.duckKit().profile_id, 'microduck-adp102', 'the first duck is shown until another is chosen');
+same(d.duckChosen(d.duckKits(), 'nobody').profile_id, 'microduck-adp102', 'an unknown choice falls back to the first');
+same(d.duckKitQuery(), '', 'the first duck is asked for as it always was');
+same(d.duckTabs([MICRO], 'microduck-adp102'), '', 'one duck: no tabs');
+const tabs = d.duckTabs(d.duckKits(), 'hiwonder-wonderduck');
+ok(tabs.includes('data-duck-kit="hiwonder-wonderduck"') && /aria-selected="true" data-duck-kit="hiwonder-wonderduck"/.test(tabs) && tabs.includes('幻尔科技 · WonderDuck<span>1</span>'),
+  'a tab per duck, the chosen one marked, with how many packages it has');
+d.duckState.kit = 'hiwonder-wonderduck';
+same(d.duckKit().model, 'WonderDuck', 'the chosen duck is the one that is read');
+same(d.duckKitQuery(), '&kit=hiwonder-wonderduck', 'the other duck is named when its video is asked for');
+ok(d.duckHead(d.duckKit()).includes('/robot_images/hiwonder-wonderduck.webp'), 'the head shows the chosen duck\'s picture');
+const two = [{id: 'a', sim: {adapter: 'brainos.duck_body:body'}}, {id: 'b', sim: {adapter: 'brainos.duck_body:wonderduck'}}];
+same(d.duckRobots(two, d.duckKit().adapter).map(r => r.id), ['b'], 'only the simulated robots of the chosen duck');
+same(d.duckRobots(two).map(r => r.id), ['a'], 'and the Microduck\'s without an adapter named');
+d.duckState.kit = '';
+same(d.duckOrigin({round: 17, update: 8750, device: 'NVIDIA A100'}), '第 17 轮第 8750 次更新 · NVIDIA A100', 'no step count: none is shown');
+same(d.duckTrainingSource({source: 'snapshot', dashboard: '', trained_on: '训练在 A100 服务器上进行'}, 5), '安装包里的记录，训练在 A100 服务器上进行', 'a duck trained elsewhere: no dashboard is spoken of');
+const swept = d.duckAcceptance({show: 'penalty', records: {protocol: {}, facts: [['力矩峰值', '<b>0.79</b> N·m']], real_robot: ['真机：18.6 秒，没摔'],
+  groups: [{id: 'fixed', name: '固定组', passed: 10, total: 10, cases: []}, {id: 'independent', name: '独立组', passed: 10, total: 10, cases: []},
+    {id: 'sweep-a', name: '延迟 3 步 · 6.4 V', passed: 10, total: 10, extra: true, min_s: 17.9, max_s: 17.9, cases: [{seed: 1, success: true}]},
+    {id: 'sweep-b', name: '延迟 6 步 · 8.4 V', passed: 9, total: 10, extra: true, cases: []}]}});
+ok(swept.includes('条件扫描 <b>19/20</b>') && swept.includes('延迟 6 步 · 8.4 V') && swept.includes('<span class="duck-fail">9/10'), 'the sweep is one table with a line per condition, a failed one marked');
+ok((swept.match(/duck-cases/g) || []).length === 3, 'the sweep\'s episodes are not listed one by one');
+ok(swept.includes('真机上跑过') && swept.includes('真机：18.6 秒，没摔') && swept.includes('&lt;b&gt;0.79') && !swept.includes('<b>0.79'), 'facts and real-robot lines are shown as text');
+ok(!d.duckAcceptance({show: 'x', records: {protocol: {}, groups: [{id: 'fixed', name: '固定组', passed: 1, total: 1, cases: []}]}}).includes('条件扫描'), 'no sweep, no table');
 
 console.log(`duck_logic: ${checks} checks passed`);

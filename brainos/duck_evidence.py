@@ -29,6 +29,7 @@ MAX_CASES = 200
 GROUPS = (('fixed', '固定组'), ('independent', '独立组'), ('zero', '独立组 · 只按编舞'))
 GROUP_FILES = {'cpu': ('evidence/cpu/fixed-cpu.json', 'evidence/cpu/independent-cpu.json', 'evidence/cpu/independent-zero-cpu.json'),
                'cuda': ('evidence/a100/fixed.json', 'evidence/a100/confirmation.json', 'evidence/a100/confirmation_zero.json')}
+EXTRA_GROUPS, SUMMARY, MAX_EXTRA_GROUPS = 'evidence/groups.json', 'evidence/summary.json', 40      # issue #101
 INDEX = '逐场索引.csv'
 INDEX_GROUPS = {'固定组': 'fixed', '独立组': 'independent'}
 STOP_REASONS = {'fixed_10_of_10': '固定组十个起姿全部通过后停止'}
@@ -112,7 +113,7 @@ def _cases(group, timing):
         timed = clock.get(episode['seed']) or {}
         rows.append({'seed': episode['seed'], 'success': episode.get('success') is True, 'steps': _whole(episode.get('steps')),
                      'reason': _text(episode.get('reason'), 60), 'return': _number(episode.get('episode_return')),
-                     'duration_s': _number(timed.get('seconds')), 'in_window': timed.get('in_window') if isinstance(timed.get('in_window'), bool) else None})
+                     'duration_s': _number(timed.get('seconds') if timed else episode.get('seconds')), 'in_window': timed.get('in_window') if isinstance(timed.get('in_window'), bool) else None})
     return rows
 
 
@@ -137,12 +138,23 @@ def read_package(path):
             device = str((identity.get('independent_evaluation_platform') or {}).get('device') or 'cpu').split(':')[0]
             files = GROUP_FILES['cuda' if device == 'cuda' else 'cpu']
             records = [_json(archive, names, listed, name) for name in files]
+            # Issue #101: a package may list more groups (the same seeds under other conditions: control delay,
+            # supply voltage, floor friction) and say in a few lines what was measured and what happened on the real robot.
+            more = _json(archive, names, listed, EXTRA_GROUPS) or {}
+            extra = []
+            for row in (more.get('groups') if isinstance(more.get('groups'), list) else [])[:MAX_EXTRA_GROUPS]:
+                if isinstance(row, dict) and isinstance(row.get('id'), str) and isinstance(row.get('file'), str) and row['file'].startswith('evidence/'):
+                    found = _json(archive, names, listed, row['file'])
+                    if found:
+                        extra.append((_text(row['id'], 40), _text(row.get('name'), 60) or _text(row['id'], 40), found))
+            summary = _json(archive, names, listed, SUMMARY) or {}
     except (zipfile.BadZipFile, OSError, ValueError, UnicodeDecodeError) as exc:
         if isinstance(exc, EvidenceError):
             raise
         raise EvidenceError(f'模型包里的记录读不出来：{type(exc).__name__}') from None
     timing = {'fixed': showtime.get('fixed'), 'independent': showtime.get('confirmation'), 'zero': None}
     groups = [_group(key, name, record, timing[key]) for (key, name), record in zip(GROUPS, records) if record]
+    groups += [{**_group(key, name, record, None), 'extra': True} for key, name, record in extra if key not in {g[0] for g in GROUPS}]
     config = manifest.get('optimization') if isinstance(manifest.get('optimization'), dict) else {}
     return {
         'checkpoint_sha256': _text(identity.get('checkpoint_sha256'), 64),
@@ -158,6 +170,9 @@ def read_package(path):
                      'max_s': _number(showtime.get('max_seconds')), 'program': _text(protocol.get('program'), 200),
                      'selection': _text(protocol.get('selection'), 800)},
         'groups': groups,
+        'facts': [[_text(row[0], 30), _text(row[1], 300)] for row in (summary.get('facts') if isinstance(summary.get('facts'), list) else [])[:20]
+                  if isinstance(row, list) and len(row) == 2 and isinstance(row[0], str) and isinstance(row[1], str)],
+        'real_robot': [_text(line, 400) for line in (summary.get('real_robot') if isinstance(summary.get('real_robot'), list) else [])[:20] if isinstance(line, str)],
     }
 
 

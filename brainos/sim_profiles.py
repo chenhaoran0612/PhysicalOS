@@ -91,9 +91,11 @@ PROFILES = (
      'source': {'licence_name': '厂家文件与署名非商用模型，不公开'}},
     # Issue #78: the second robot of 「其他」, simulated from the MJCF model of the vendor's training project (a
     # Microduck-based duck). Its meshes are CC BY-NC-SA: in the installer only, like the Microduck's.
-    {'id': 'hiwonder-wonderduck', 'vendor': '幻尔科技', 'model': 'WonderDuck', 'type': 'other', 'image': '', 'family': 'humanoid',
-     'source': {'private': 'hiwonder-wonderduck', 'mjcf': 'robot_groundcontact.xml',
-                'licence_name': '厂家资料：MJCF 为 Apache-2.0，网格为 CC BY-NC-SA 4.0（署名、非商用），不公开'}},
+    # Issue #101: that MJCF was the Pollen Microduck's, not this robot's. The WonderDuck is now simulated from the
+    # vendor's own WonderDuck model, with its fitted servo model and standing policy, by a kit of its own like the
+    # Microduck's (brainos/wonderduck_kit.py), and comes with the skill models trained for it.
+    {'id': 'hiwonder-wonderduck', 'vendor': '幻尔科技', 'model': 'WonderDuck', 'type': 'other', 'image': 'hiwonder-wonderduck', 'family': 'humanoid', 'duck': True,
+     'source': {'licence_name': '厂家文件，不公开'}},
     {'id': 'neuxmind-quadruped', 'vendor': 'NeuxMind 示例', 'model': '通用四足', 'type': 'quadruped', 'image': '', 'builtin': 'quadruped'},
     {'id': 'neuxmind-arm', 'vendor': 'NeuxMind 示例', 'model': '通用六轴机械臂', 'type': 'manipulator', 'image': '', 'builtin': 'arm'},
 )
@@ -193,7 +195,7 @@ class SimProfiles:
         if profile.get('builtin'):
             return ''
         if profile.get('duck'):
-            return self.platform.duck.problem()
+            return self.platform.duck_for(profile_id=profile['id']).problem()
         if not engine:
             return '这个安装里没有 MuJoCo 仿真引擎'
         if self._package(profile) is None:
@@ -268,7 +270,7 @@ class SimProfiles:
         if profile.get('builtin'):
             return self.platform.sims.add({**p, 'kind': profile['builtin']})
         if profile.get('duck'):
-            return self.platform.duck.add(self, profile, p)
+            return self.platform.duck_for(profile_id=profile['id']).add(self, profile, p)
         problem = self._problem(profile, self._engine())
         if problem:
             raise CodedError(f'「{profile["vendor"]} {profile["model"]}」现在不能添加：{problem}', 'sim_profile_unavailable')

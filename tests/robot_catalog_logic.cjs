@@ -139,6 +139,7 @@ const same = (actual, expected, what) => { assert.equal(actual, expected, what);
   same([type('智身科技', '钢镚 L2'), type('智身科技', '钢镚 L2-W'), type('智身科技', '钢镚 L2U'), type('智身科技', '钢镚 L1-W')].join(), 'quadruped,wheel_legged,wheel_legged,wheel_legged', 'quadruped and wheel-legged are told apart');
   same(rc.rcPicture({family: 'quadruped', product: {vendor: '智身科技', model: '钢镚 L2-W'}}).src, '/robot_images/type-wheel-legged.svg', 'and drawn apart');
   same(rc.rcPicture({family: 'quadruped', product: {vendor: 'zsibot', model: 'l2u'}}).src, '/robot_images/zsibot-l2u.webp', 'the L2U has its own picture, made from its URDF');
+  same(rc.rcPicture({family: 'other', product: {vendor: 'Hiwonder', model: 'WonderDuck'}}).src, '/robot_images/hiwonder-wonderduck.webp', 'issue #100: WonderDuck has its own picture, also by the brand\'s other spelling');
   const humanoids = rc.ROBOT_CATALOG.flatMap(b => b.models.filter(m => m.type === 'humanoid').map(m => b.vendor + ' ' + m.model));
   ok(humanoids.length >= 20, `humanoids can be chosen (${humanoids.length})`);
   for (const one of ['宇树科技 G1', '智元机器人 远征 A2', '优必选 Walker S2', '傅利叶 GR-1', '智身科技 银毅 NE01', 'Tesla Optimus']) ok(humanoids.includes(one), `${one} can be chosen`);

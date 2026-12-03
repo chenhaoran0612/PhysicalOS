@@ -28,10 +28,10 @@
 | 智元机器人 | A3 | 双足机器人 | [A3-A3U-robot-model](https://github.com/AgibotTech/A3-A3U-robot-model) `a3_t2d5` | 木兰宽松许可证第 2 版 | |
 | 智身科技 | 钢镚 L2-U | 轮足机器狗 | 厂家文件（URDF 和网格），不公开 | — | |
 | 星玑科技 | CS1 | 四足机械狗 | 厂家文件（从设备读到的 URDF），不公开 | — | **没有网格文件**：外形是按关节位置画出的方块和圆柱，不是真实外形；站立姿态是按 URDF 估的 |
-| 幻尔科技 | WonderDuck | 其他 | 厂家资料包里的 MJCF（`wonderduck_rl` 的 `robot_groundcontact.xml` 和网格），不公开 | MJCF Apache-2.0，网格 CC BY-NC-SA 4.0 | issue #78 加入，「其他」里的第二款。按 MJCF 模型仿真，仿真时按双足机器人走（`family: humanoid`），站高约 0.11 米；没有训练好的步态，行走直接移动机身 |
+| 幻尔科技 | WonderDuck | 其他 | 厂家训练工程里 WonderDuck 自己的 MuJoCo 模型（瘦身后放在它的技能模型包里），不公开 | 厂家文件，不公开 | issue #78 加入，「其他」里的第二款；当时用的 MJCF 其实是 Microduck 的模型。issue #101 起和 Microduck 一样自带套件：真实模型、舵机模型、站立策略和训练出的技能模型，见 [WONDERDUCK_SKILLS.md](WONDERDUCK_SKILLS.md) |
 | ~~NeuxMind 示例~~ | ~~通用四足、通用六轴机械臂~~ | — | 没有模型文件 | — | **不再提供**（issue #66，2026-11-28 用户：「neuxmind 例子还在需要删除」）：「添加仿真机器人」里没有这个品牌了。以前用它做出来的机器人和任务照旧能用；应用自己的测试仍按编号添加它 |
 
-「其他」类型下是 Microduck AD-P102（issue #63 加入、issue #65 归到这个类型，见 [DUCK_SKILLS.md](DUCK_SKILLS.md)；它不是按 URDF 建的，预览里的说明也不同）和幻尔 WonderDuck（issue #78，用户在 issue 评论里说它是「其他」里的第二个机器人；预览写“按这个型号的 MJCF 模型在 MuJoCo 里仿真”）。一个档案可以写 `family`，仿真按它走而不按类型（`sim_profiles.family_of`）：「其他」类型本身的 `custom` 仿真建不出来。某个类型下没有能添加的型号时，对话框里会写明。
+「其他」类型下是 Microduck AD-P102（issue #63 加入、issue #65 归到这个类型，见 [DUCK_SKILLS.md](DUCK_SKILLS.md)；它不是按 URDF 建的，预览里的说明也不同）和幻尔 WonderDuck（issue #78，用户在 issue 评论里说它是「其他」里的第二个机器人；预览写“按这个型号的 MJCF 模型在 MuJoCo 里仿真”）。一个档案可以写 `family`，仿真按它走而不按类型（`sim_profiles.family_of`）：「其他」类型本身的 `custom` 仿真建不出来。某个类型下没有能添加的型号时，对话框里会写明。 issue #101 起 WonderDuck 也不按 MJCF 建了，它和 Microduck 一样是自带套件的仿真（[WONDERDUCK_SKILLS.md](WONDERDUCK_SKILLS.md)）。
 
 对话框的大小不随所选类型变（issue #65）：预览框没有图片时和有图片时一样高（`web/sim_profiles.css` 的 `.sp-preview`）。原来选到没有图片的类型时对话框会矮 22 像素并重新居中，在桌面应用里表现为点击「其他」后画面闪一下、标题栏和按钮栏错位。验收脚本 `tests/sim_other_browser.cjs`（配 `tests/duck_browser_fixture.py`）逐个点类型，对比对话框各部分的位置和大小。
 

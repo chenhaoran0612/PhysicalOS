@@ -33,6 +33,11 @@ def main():
         kit, shows = duck_support.kit(Path(keep.name) / 'kit', ('nod', 'long', 'fall'), str(mujoco.__version__))
         (kit / 'training.json').write_text(json.dumps(duck_kit.trim_training(TRAINING)), encoding='utf-8')
         duck_kit.SHOWS, duck_kit.PACKAGED, duck_kit.BY_ID = shows, shows, {s['id']: s for s in shows}
+        # issue #101: and a made-up second duck in the same kit (tests/wonderduck_browser.cjs)
+        import wonderduck_support
+        from brainos import wonderduck_kit
+        theirs = wonderduck_support.kit(kit, ('nod', 'fall'), str(mujoco.__version__), wonderduck_kit, title='二号鸭')
+        wonderduck_kit.SHOWS, wonderduck_kit.PACKAGED, wonderduck_kit.BY_ID = theirs, theirs, {s['id']: s for s in theirs}
         os.environ['NEUXMIND_DUCK_KIT_DIR'] = str(kit)
         os.environ.setdefault('NEUXMIND_DUCK_DASHBOARD', 'http://127.0.0.1:9')       # nothing listens there
     import ux01_browser_fixture

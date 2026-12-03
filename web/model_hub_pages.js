@@ -85,7 +85,7 @@ function hubMore() {
 
 const hubViews = {
   models: () => hubLibraryPage(state, hubData, hubFilter, record => resultModelActions(record)) + hubMore(),
-  training: () => hubTrainingPage(state, hubData, jobTable(rows('jobs').filter(j => j.kind === 'training'), button('先登记训练数据', 'go-datasets', 'secondary small')), Boolean(state.duck_kit && state.duck_kit.shows.length)),
+  training: () => hubTrainingPage(state, hubData, jobTable(rows('jobs').filter(j => j.kind === 'training'), button('先登记训练数据', 'go-datasets', 'secondary small')), Boolean((state.duck_kits || [state.duck_kit]).some(k => k && k.shows.length))),
   datasets: () => hubDataPage(state, hubData),
   model: () => (hubOpenModel() ? hubModelPage(state, hubData, hubOpenModel()) : hubViews.models()),
   'model-improve': () => (hubOpenModel() ? hubImprovePage(state, hubData, hubOpenModel(), hubLiveDetail) : hubViews.training()),
@@ -237,9 +237,10 @@ function hubDialog(type, id) {
         `<div class="mh-pair">${field('通过条数（可选）', hubOptional('passed', '', 'number', 'min="0" step="1"'))}${field('评测条数（可选）', hubOptional('total', '', 'number', 'min="0" step="1"'))}</div>` +
         field('结果出处', input('source', '例如：训练机上的评测报告，2026-11-27')), 'eval-import', '导入', id);
     }
-    const ducks = hubDucks(state);
+    const ducks = hubDucks(state, model.kit);        // issue #101: of the model's own brand and model
+    const kit = (hubData.ducks || []).find(d => d.profile_id === model.kit) || hubData.duck;
     const robot = ducks.length ? field('仿真小鸭', hubSelect('robot_id', ducks.map(r => [r.id, r.name])), '评测期间这个仿真小鸭不能做别的。')
-      : notice('要有一个正在运行的仿真小鸭。 ' + (hubData.duck.available ? button('添加仿真小鸭', 'hub-duck-add', 'secondary small') : h(hubData.duck.problem)), true);
+      : notice('要有一个正在运行的仿真小鸭。 ' + (kit.available ? button('添加仿真小鸭', 'hub-duck-add', 'secondary small', kit.profile_id) : h(kit.problem)), true);
     return hubForm('在仿真里评测', '每个起姿运行一遍，由模型包自带的裁判判定。仿真里的结果不是现场证据。', base + robot, 'eval-run', '开始评测', id);
   }
   if (type === 'hub-round-add') {
@@ -399,7 +400,7 @@ async function hubAction(type, id) {
     return hubLoad();
   }
   if (type === 'hub-duck-add') {
-    await api('sims', {profile_id: hubData.duck.profile_id, project_id: projectId || undefined});
+    await api('sims', {profile_id: id || hubData.duck.profile_id, project_id: projectId || undefined});
     $('#dialog').close();
     toast('仿真小鸭正在启动，启动好以后再开始评测');
     return refresh(true);

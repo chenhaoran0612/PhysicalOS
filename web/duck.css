@@ -94,3 +94,11 @@
 .duck-ev-versions p{margin:4px 0 0;font-size:10.5px;color:var(--muted);font-variant-numeric:tabular-nums}
 @media (max-width:1100px){.duck-ev-grid{grid-template-columns:1fr}}
 @media (max-width:600px){.duck-ev{padding:16px}.duck-cases th,.duck-cases td{padding:6px 6px}.duck-cases td:first-child{font-size:10px}}
+/* issue #101: more than one duck has skill models */
+.duck-tabs{display:flex;gap:6px;padding:12px var(--duck-gap) 0;background:#fffdf5}
+.duck-tab{appearance:none;border:1px solid var(--line);border-bottom:0;background:#f6f4ec;color:var(--muted);font:inherit;font-size:12px;padding:8px 14px;border-radius:10px 10px 0 0;cursor:pointer;display:flex;align-items:center;gap:8px}
+.duck-tab span{font-size:10px;padding:1px 6px;border-radius:99px;background:rgba(0,0,0,.07)}
+.duck-tab[aria-selected="true"]{background:#fff8e1;color:var(--ink,#1c1c1c);font-weight:600}
+.duck-tab:hover{color:var(--ink,#1c1c1c)}
+.duck-tab:focus-visible{outline:2px solid #c98a00;outline-offset:1px}
+.duck-ev-real{margin:6px 0 0;padding-left:18px;font-size:11px;line-height:1.7;color:var(--muted)}

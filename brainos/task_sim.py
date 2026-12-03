@@ -148,7 +148,7 @@ class TaskSim:
         if profile and profile.get('builtin'):
             return {'kind': 'builtin', 'profile_id': profile['id'], 'builtin': profile['builtin'], 'name': '示例机器人（没有模型文件）'}
         if profile and profile.get('duck'):
-            problem = self.platform.duck.problem()
+            problem = self.platform.duck_for(profile_id=profile['id']).problem()
             if problem:
                 raise CodedError(f'「{label}」现在不能仿真：{problem}', 'sim_profile_unavailable')
             return {'kind': 'duck', 'profile_id': profile['id'], 'name': '小鸭自己的仿真和技能模型'}
@@ -224,10 +224,11 @@ class TaskSim:
         if product is not None:
             key, profile = robot_model.key(product), self._profile(product)
             if profile and profile.get('duck'):
-                packaged = [show for show in self.platform.duck.catalog()['shows'] if show.get('packaged')]
+                packaged = [show for show in self.platform.duck_for(profile_id=profile['id']).catalog()['shows'] if show.get('packaged')]
                 for show in packaged:
-                    add(duck_skills.PREFIX + show['id'], show['title'], show.get('summary') or '')
-                    rows[duck_skills.PREFIX + show['id']]['show'] = show['id']   # also a step that runs it: performed on its stage
+                    named = (show.get('skill') or {}).get('id') or duck_skills.PREFIX + show['id']     # issue #101: each duck's own prefix
+                    add(named, show['title'], show.get('summary') or '')
+                    rows[named]['show'] = show['id']   # also a step that runs it: performed on its stage
             for skill in sorted(self.store.list('skills'), key=lambda s: (s.get('created_at', ''), s['id'])):
                 if robot_scope.is_home(skill.get('project_id')) and robot_model.key(robot_model.of(skill)) == key:
                     add(skill.get('entrypoint'), skill.get('name'))
@@ -646,7 +647,7 @@ class TaskSim:
                     robot = sims.add({**ask, 'kind': model['builtin']})
                 else:
                     profiles = self.platform.sim_profiles
-                    robot = self.platform.duck.add(profiles, profiles._profile(model['profile_id']), ask)
+                    robot = self.platform.duck_for(profile_id=model['profile_id']).add(profiles, profiles._profile(model['profile_id']), ask)
             except Exception:
                 # Both save the robot before they start it: one that did not start is not left behind without a task.
                 for left in self.store.list('robots'):
@@ -741,7 +742,7 @@ class TaskSim:
         """A duck added before a skill model came into the kit does not have it: such a duck cannot be put on its stage."""
         if not row.get('show') or not robot['sim'].get('duck'):
             return True
-        return row['show'] in (self.platform.duck._config(robot).get('shows') or {})
+        return row['show'] in (self.platform.duck_for(robot=robot)._config(robot).get('shows') or {})
 
     def _set_active(self, task_id, skill_id):
         with self.lock:
@@ -791,7 +792,7 @@ class TaskSim:
                     robot = self.store.get('robots', robot['id'])
             self._set_active(task['id'], row['id'])
             if row.get('show') and robot['sim'].get('duck'):
-                self.platform.duck.stage({'robot_id': robot['id'], 'show': row['show']})
+                self.platform.duck_for(robot=robot).stage({'robot_id': robot['id'], 'show': row['show']})
             installed = self._install_missing(robot, row)
         return {**self._view(task, detail=True), 'installed_now': installed}
 

@@ -22,19 +22,36 @@ const DUCK_REASONS = {
 // ---------------------------------------------------------------- pure
 const duckEsc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 
+// Issue #101: more than one duck has skill models (`state.duck_kits`); the block shows one at a time.
+function duckKits() {
+  const all = typeof state === 'object' && state && Array.isArray(state.duck_kits) ? state.duck_kits : [];
+  const found = all.filter(k => k && Array.isArray(k.shows) && k.shows.length);
+  return found.length ? found : (typeof state === 'object' && state && state.duck_kit ? [state.duck_kit] : []);
+}
+function duckChosen(kits, wanted) {
+  return kits.find(k => k.profile_id === wanted) || kits[0] || {};
+}
+// The other duck is named in a request for a video; the Microduck's addresses are as they always were.
+function duckKitQuery() {
+  const first = typeof state === 'object' && state && state.duck_kit ? state.duck_kit.profile_id : '';
+  const chosen = duckKit().profile_id || '';
+  return chosen && chosen !== first ? `&kit=${encodeURIComponent(chosen)}` : '';
+}
 function duckKit(source) {
-  const raw = source || (typeof state === 'object' && state && state.duck_kit) || {};
+  const raw = source || duckChosen(duckKits(), typeof duckState === 'object' ? duckState.kit : '');
   return {...raw, shows: Array.isArray(raw.shows) ? raw.shows : [], available: raw.available === true,
     problem: String(raw.problem || ''), engine: raw.engine || {}};
 }
 const duckScore = pair => Array.isArray(pair) && pair.length === 2 ? `${pair[0]}/${pair[1]}` : '—';
 const duckSteps = n => typeof n === 'number' ? n.toLocaleString('en-US') : '—';
 function duckOrigin(origin) {
-  return origin ? `第 ${origin.round} 轮第 ${origin.update} 次更新 · ${duckSteps(origin.steps)} 步 · ${origin.device}` : '';
+  if (!origin) return '';
+  const steps = typeof origin.steps === 'number' ? ` · ${duckSteps(origin.steps)} 步` : '';        // issue #101: a model whose records give no step count
+  return `第 ${origin.round} 轮第 ${origin.update} 次更新${steps} · ${origin.device}`;
 }
 // The simulated ducks among the robots of the state (the state names a simulated robot's body, not its profile).
 const DUCK_ADAPTER = 'brainos.duck_body:body';
-const duckRobots = robots => (Array.isArray(robots) ? robots : []).filter(r => r && r.sim && r.sim.adapter === DUCK_ADAPTER);
+const duckRobots = (robots, adapter) => (Array.isArray(robots) ? robots : []).filter(r => r && r.sim && r.sim.adapter === (adapter || DUCK_ADAPTER));
 const duckReason = reason => DUCK_REASONS[reason] || String(reason || '');
 
 // What the stage says about a run. `asked`: the run this page asked for and has not seen answered yet.
@@ -73,12 +90,13 @@ function duckAgo(seconds, now) {
 function duckTrainingSource(training, now) {
   if (!training || training.source === 'none') return training && training.checking ? '正在询问本机的训练看板…' : '这个安装里没有训练记录，本机的训练看板也没有应答';
   const when = duckAgo(training.last_update || training.generated_at, now);
+  if (training.trained_on && training.source === 'snapshot') return `安装包里的记录${training.trained_on ? '，' + training.trained_on : ''}`;      // issue #101: trained elsewhere, nothing to ask on this computer
   if (training.source === 'live') return `来自本机的训练看板${when ? '，训练文件最后变更于' + when : ''}`;
   return `安装包里的记录${when ? '，训练文件最后变更于' + when : ''}；本机的训练看板没有应答`;
 }
 
 // ---------------------------------------------------------------- drawing
-const duckState = {root: null, robot: '', status: null, asked: null, replay: '', replayLabel: '', training: null, timer: 0, trainingTimer: 0,
+const duckState = {kit: '', root: null, robot: '', status: null, asked: null, replay: '', replayLabel: '', training: null, timer: 0, trainingTimer: 0,
   drawn: {}, busy: false, frame: 0, evidence: null};
 
 // Issue #67: a model with a package is a skill of the robot. `bound`: what the chosen simulated duck says
@@ -112,9 +130,17 @@ function duckShowRow(show, canRun, performing, bound, open) {
     + `</div><div class="duck-show-actions">${buttons}</div></li>`;
 }
 
+function duckTabs(kits, chosen) {
+  if (kits.length < 2) return '';
+  return `<div class="duck-tabs" role="tablist" aria-label="有技能模型的机器人">${kits.map(k => `<button type="button" role="tab" class="duck-tab" `
+    + `aria-selected="${k.profile_id === chosen ? 'true' : 'false'}" data-duck-kit="${duckEsc(k.profile_id)}">${duckEsc(k.vendor)} · ${duckEsc(k.model)}`
+    + `<span>${k.shows.filter(s => s.packaged).length}</span></button>`).join('')}</div>`;
+}
+
 function duckHead(kit) {
   const count = kit.shows.filter(s => s.packaged).length;
-  return `<header class="duck-head"><img src="/robot_images/microduck-adp102.webp" alt="" width="84" height="84">`
+  return duckTabs(duckKits(), kit.profile_id)
+    + `<header class="duck-head"><img src="/robot_images/${duckEsc(kit.profile_id || 'microduck-adp102')}.webp" alt="" width="84" height="84">`
     + `<div><span class="duck-eyebrow">技能模型</span><h2>${duckEsc(kit.vendor || 'Microduck')} · ${duckEsc(kit.model || 'AD-P102')}</h2>`
     + `<p>${count} 个模型包 · 在 MuJoCo ${duckEsc(kit.engine.mujoco || '')} 上验收和运行 · 仿真结果，不是现场证据</p>`
     + `<p class="duck-head-skills">仿真里训练出的每个模型都是这个品牌型号的技能：仿真小鸭自带，在「我的机器人」里可以运行，也可以编排进机器人应用。</p></div></header>`;
@@ -183,14 +209,22 @@ function duckAcceptance(evidence) {
   if (!r) return `<p class="duck-ev-none">${duckEsc(evidence.problem || '这个安装里没有它的模型包，也就没有逐场的验收记录。')}</p>`;
   const p = r.protocol || {};
   const span = typeof p.min_s === 'number' ? `，从起点开始到完整收尾用时在 ${p.min_s}–${p.max_s} 秒之间` : '';
-  const groups = r.groups.filter(g => g.id !== 'zero');
+  const groups = r.groups.filter(g => g.id !== 'zero' && !g.extra);
+  // Issue #101: the same seeds under other conditions (control delay, supply voltage, floor friction): one line per condition.
+  const extra = r.groups.filter(g => g.extra);
+  const sweep = extra.length ? `<div class="duck-ev-group"><h5>条件扫描 <b>${duckScore([extra.reduce((n, g) => n + g.passed, 0), extra.reduce((n, g) => n + g.total, 0)])}</b>`
+    + `<span>同样的起姿，换控制延迟、供电电压和地面摩擦各跑一遍</span></h5><div class="table-wrap"><table class="duck-table duck-cases"><thead><tr><th>条件</th><th>通过</th><th>用时</th></tr></thead><tbody>`
+    + extra.map(g => `<tr><td>${duckEsc(g.name)}</td><td>${g.passed === g.total ? '<span class="duck-pass">' : '<span class="duck-fail">'}${duckScore([g.passed, g.total])}</span></td>`
+      + `<td>${duckEsc(duckSeconds([g.min_s, g.max_s]))}</td></tr>`).join('') + '</tbody></table></div></div>' : '';
+  const facts = (r.facts || []).length ? `<dl class="duck-ev-facts">${r.facts.map(([name, value]) => `<div><dt>${duckEsc(name)}</dt><dd>${duckEsc(value)}</dd></div>`).join('')}</dl>` : '';
+  const real = (r.real_robot || []).length ? `<div class="duck-ev-group"><h5>真机上跑过</h5><ul class="duck-ev-real">${r.real_robot.map(line => `<li>${duckEsc(line)}</li>`).join('')}</ul></div>` : '';
   const zero = r.groups.find(g => g.id === 'zero'), independent = r.groups.find(g => g.id === 'independent');
   const control = zero && independent
     ? `<p class="duck-ev-control"><b>${duckScore([zero.passed, zero.total])}</b> 对照：独立组同样的十个起姿，只按编舞、不加训练出的修正。${zero.passed < zero.total ? `训练出的修正让它从 ${zero.passed} 个提高到 ${independent.passed} 个。` : '只按编舞也能通过，训练出的修正没有让它变差。'}</p>` : '';
   return `<p class="duck-ev-rule">每个起姿都要完整演完${duckEsc(span)}；固定组和独立组各十个起姿全部通过才算交付。仿真结果，不是现场证据。</p>`
     + groups.map(g => `<div class="duck-ev-group"><h5>${duckEsc(g.name)} <b>${duckScore([g.passed, g.total])}</b><span>${duckEsc(duckSeconds([g.min_s, g.max_s]))}</span></h5>`
       + `<div class="table-wrap"><table class="duck-table duck-cases"><thead><tr><th>起姿</th><th>结果</th><th>控制步数</th><th>用时</th><th>录像</th></tr></thead><tbody>${duckCaseRows(evidence.show, g)}</tbody></table></div></div>`).join('')
-    + control;
+    + sweep + facts + real + control;
 }
 
 function duckTraining(evidence, task) {
@@ -243,7 +277,7 @@ function duckPart(name, html) {
 
 function duckDraw() {
   if (!duckState.root) return;
-  const kit = duckKit(), ducks = duckRobots(typeof state === 'object' ? state.robots : []);
+  const kit = duckKit(), ducks = duckRobots(typeof state === 'object' ? state.robots : [], kit.adapter);
   if (!ducks.some(r => r.id === duckState.robot)) { duckState.robot = ducks.length ? ducks[0].id : ''; duckState.status = null; }
   duckPart('head', duckHead(kit));
   if (duckPart('stage', duckStage(kit, ducks))) {
@@ -327,7 +361,9 @@ async function duckTrainingPoll() {
   clearTimeout(duckState.trainingTimer);
   if (duckState.root && duckState.root.isConnected && !document.hidden) {
     try {
-      duckState.training = await api('duck/training', {});
+      const kit = duckKit().profile_id;
+      const training = await api('duck/training', {kit});
+      if (kit === duckKit().profile_id) duckState.training = training;          // not when another duck was chosen meanwhile
       duckDraw();
     } catch { /* the block keeps what it had */ }
   }
@@ -348,6 +384,17 @@ async function duckClick(event) {
   const target = event.target.closest('button');
   if (!target || !duckState.root.contains(target)) return;
   try {
+    if (target.dataset.duckKit) {
+      // Issue #101: another duck's skill models; what was shown of the first one is put away.
+      if (target.dataset.duckKit === duckKit().profile_id) return;
+      const video = duckState.root.querySelector('.duck-video');
+      if (video) { video.pause(); video.removeAttribute('src'); }
+      Object.assign(duckState, {kit: target.dataset.duckKit, robot: '', status: null, asked: null, replay: '', replayLabel: '', training: null, evidence: null});
+      duckDraw();
+      duckPoll();
+      duckTrainingPoll();
+      return;
+    }
     if (target.dataset.duckRun) {
       duckState.replay = '';
       duckState.asked = {run_id: '', show: target.dataset.duckRun};
@@ -355,13 +402,13 @@ async function duckClick(event) {
       duckState.asked = await api('sims/duck/perform', {robot_id: duckState.robot, show: target.dataset.duckRun});
       duckPoll();
     } else if (target.dataset.duckReplay) {
-      duckPlay(`/api/duck/replay?show=${encodeURIComponent(target.dataset.duckReplay)}`, '');
+      duckPlay(`/api/duck/replay?show=${encodeURIComponent(target.dataset.duckReplay)}${duckKitQuery()}`, '');
     } else if (target.dataset.duckRecording) {
       // Issue #79: the recording of one accepted episode plays on the stage.
       const [show, group, seed] = target.dataset.duckRecording.split('|');
       const title = (duckKit().shows.find(s => s.id === show) || {}).title || show;
-      duckPlay(`/api/duck/recording?show=${encodeURIComponent(show)}&group=${encodeURIComponent(group)}&seed=${encodeURIComponent(seed)}`,
-        `录像：${title} · ${group === 'fixed' ? '固定组' : '独立组'} · 起姿 ${seed}`);
+      duckPlay(`/api/duck/recording?show=${encodeURIComponent(show)}&group=${encodeURIComponent(group)}&seed=${encodeURIComponent(seed)}${duckKitQuery()}`,
+        `录像：${title} · ${group === 'fixed' ? '固定组' : group === 'independent' ? '独立组' : group} · 起姿 ${seed}`);
       duckState.root.querySelector('.duck-stage').scrollIntoView({block: 'nearest', behavior: 'smooth'});
     } else if (target.dataset.duckEvidence) {
       const show = target.dataset.duckEvidence;
@@ -370,7 +417,7 @@ async function duckClick(event) {
       duckDraw();
       duckState.root.querySelector('[data-duck-part="evidence"]').scrollIntoView({block: 'nearest', behavior: 'smooth'});
       let found;
-      try { found = await api('duck/evidence', {show}); } catch (error) { found = {show, error: error.message || '没有读到这个模型的记录'}; }
+      try { found = await api('duck/evidence', {show, kit: duckKit().profile_id}); } catch (error) { found = {show, error: error.message || '没有读到这个模型的记录'}; }
       if (duckState.evidence && duckState.evidence.show === show) { duckState.evidence = found; duckDraw(); }
     } else if ('duckEvidenceClose' in target.dataset) {
       const show = duckState.evidence && duckState.evidence.show;
@@ -410,7 +457,7 @@ function duckRoot() {
   if (duckState.root) return duckState.root;
   const root = document.createElement('section');
   root.className = 'duck';
-  root.setAttribute('aria-label', 'Microduck AD-P102 的技能模型');
+  root.setAttribute('aria-label', '技能模型');
   root.innerHTML = '<div data-duck-part="head"></div><div class="duck-body"><div data-duck-part="stage"></div><div data-duck-part="shows"></div></div>'
     + '<div class="duck-ev" data-duck-part="evidence" hidden></div><div class="duck-training" data-duck-part="training"></div>';
   root.addEventListener('click', duckClick);
@@ -446,7 +493,7 @@ if (typeof views === 'object' && typeof document === 'object' && document.queryS
   views[DUCK_ROUTE] = () => {
     const html = base();
     const kit = duckKit();
-    if (!state.user || !kit.shows.length) return html;
+    if (!state.user || !(kit.shows || []).length) return html;
     return uxInsertAfterHead(html, '<div data-duck-slot></div>');
   };
   new MutationObserver(duckMount).observe(document.getElementById('main'), {childList: true});

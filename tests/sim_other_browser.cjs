@@ -82,7 +82,8 @@ const DUCK = 'microduck-adp102';
     await form.locator('[name=sim_vendor]').selectOption('幻尔科技');
     await page.waitForFunction(() => document.querySelector('#dialog [name=profile_id]')?.value === 'hiwonder-wonderduck');
     const wonderSaid = await preview.innerText();
-    must(wonderSaid.includes('幻尔科技 · WonderDuck') && wonderSaid.includes('MJCF'), 'The preview does not describe WonderDuck: ' + wonderSaid);
+    // issue #101: it is simulated from a kit of its own now (its real model and its trained skill models), like the Microduck
+    must(wonderSaid.includes('幻尔科技 · WonderDuck') && wonderSaid.includes('技能模型') && !wonderSaid.includes('MJCF') && !wonderSaid.includes('URDF'), 'The preview does not describe WonderDuck: ' + wonderSaid);
     must(!(await chosen()).disabled, 'WonderDuck cannot be added');
     await shot('sim78-02-wonderduck');
     await form.locator('[name=sim_vendor]').selectOption('Microduck');

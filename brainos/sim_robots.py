@@ -204,7 +204,7 @@ class SimRobots:
             robot['sim'].pop('error', None)
             self.platform.store.put('robots', robot)
             if robot['sim'].get('duck'):
-                self.platform.duck.refresh(robot_id)        # issue #79: it performs the packages of this installation
+                self.platform.duck_for(robot=robot).refresh(robot_id)        # issue #79: it performs the packages of this installation
             proc = SimProcess(robot_id, robot['sim']['adapter'], self.root / robot_id, robot['token'])
             try:
                 url = proc.start(robot['sim'].get('start_timeout_s') or START_TIMEOUT_S)   # issue #51: a MuJoCo body builds its model first
@@ -224,7 +224,7 @@ class SimRobots:
                 self.platform.connect_robot({'robot_id': robot_id})
                 robot_caps.refresh(self.platform, self.platform.store.get('robots', robot_id))
                 if robot['sim'].get('duck'):
-                    self.platform.duck.bind_skills(robot_id)     # issue #67: its trained skill models are its skills
+                    self.platform.duck_for(robot=robot).bind_skills(robot_id)     # issue #67: its trained skill models are its skills
             except ValueError as exc:
                 robot = self.platform.store.get('robots', robot_id)
                 robot['sim'].update(state='failed', error='仿真机器人已启动，但连接检查没有通过：' + str(exc))

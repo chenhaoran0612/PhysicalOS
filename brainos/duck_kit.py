@@ -21,6 +21,7 @@ import json
 import os
 import secrets
 import shutil
+import sys
 import threading
 import time
 import urllib.error
@@ -398,8 +399,11 @@ def video_response(data, range_header=None):
 
 
 class DuckKit:
-    def __init__(self, platform, kit=None):
+    def __init__(self, platform, kit=None, product=None):
         self.platform, self.store = platform, platform.store
+        # issue #101: which duck this kit is of. A module with this one's names (PROFILE_ID, VENDOR, MODEL, SHOWS, ...);
+        # this module itself is the Microduck's, brainos/wonderduck_kit.py the WonderDuck's.
+        self.p = product or sys.modules[__name__]
         self.kit = Path(kit) if kit else None
         self.root = Path(self.store.root) / 'duck-kit'       # one unpacked copy per package content
         self.lock = threading.Lock()
@@ -410,8 +414,13 @@ class DuckKit:
         self._recorded = None                                # issue #79: the recordings bundle of the kit
 
     # ------------------------------------------------------------ what is here
-    def _dir(self):
+    def _base(self):
         return self.kit or duck_paths.kit_dir()
+
+    def _dir(self):
+        # issue #101: a second duck's packages are a folder of their own inside the kit; the physics engine is shared
+        sub = getattr(self.p, 'KIT_SUBDIR', '')
+        return self._base() / sub if sub else self._base()
 
     def _zip(self, show):
         """The package of a show when the kit has it (any checksum: it is checked when it is unpacked)."""
@@ -421,10 +430,10 @@ class DuckKit:
         return path if isinstance(entry, dict) and path.is_file() else None
 
     def _engine(self):
-        kit = read_kit(self._dir()) or {}
+        kit = read_kit(self._base()) or {}
         if isinstance(kit.get('engine'), dict) and kit['engine'].get('installed'):
             return ''                                        # a kit for tests: the MuJoCo that is installed
-        path = duck_paths.engine_dir(self._dir())
+        path = duck_paths.engine_dir(self._base())
         return path if (path / 'mujoco' / '__init__.py').is_file() else None
 
     def problem(self):
@@ -433,7 +442,7 @@ class DuckKit:
             return '这个安装包里没有它的机器人模型和技能模型'
         if self._engine() is None:
             return '这个安装包里没有技能模型验收时用的物理引擎'
-        if not any(self._zip(show) for show in PACKAGED):
+        if not any(self._zip(show) for show in self.p.PACKAGED):
             return '这个安装包里没有它的技能模型包'
         return ''
 
@@ -441,7 +450,7 @@ class DuckKit:
         """The skill models for the page (part of the state the page reads; nothing here changes on a timer)."""
         kit, problem = read_kit(self._dir()) or {}, self.problem()
         shows = []
-        for show in SHOWS:
+        for show in self.p.SHOWS:
             shows.append({'id': show['id'], 'title': show['title'], 'summary': show['summary'], 'status': show['status'],
                           'status_name': STATUS_NAMES[show['status']], 'origin': show.get('origin'),
                           'acceptance': show.get('acceptance'), 'note': show.get('note', ''),
@@ -453,14 +462,15 @@ class DuckKit:
                           'history': [{'round': old['origin']['round'], 'update': old['origin']['update'], 'device': old['origin'].get('device', ''),
                                        'acceptance': old['acceptance'], 'independent_from': old.get('independent_from'), 'package': old['package']}
                                       for old in show.get('history', ())]})
-        return {'profile_id': PROFILE_ID, 'vendor': VENDOR, 'model': MODEL, 'available': not problem, 'problem': problem,
-                'engine': dict(ENGINE), 'built_at': kit.get('built_at'), 'shows': shows,
-                'dashboard': dashboard_url(), 'showtime': SHOWTIME, 'recordings': self._recordings().path.is_file()}
+        return {'profile_id': self.p.PROFILE_ID, 'vendor': self.p.VENDOR, 'model': self.p.MODEL, 'available': not problem, 'problem': problem,
+                'adapter': self.p.ADAPTER,                   # issue #101: how the page tells this duck's simulated robots from another's
+                'engine': dict(self.p.ENGINE), 'built_at': kit.get('built_at'), 'shows': shows,
+                'dashboard': self.p.dashboard_url(), 'showtime': self.p.SHOWTIME, 'recordings': self._recordings().path.is_file()}
 
     # ------------------------------------------------------------ packages
     def _registered(self, show_id):
         """``(show, zip path)`` of a show whose package in the kit is the one :data:`SHOWS` names."""
-        show = BY_ID.get(show_id) if isinstance(show_id, str) else None
+        show = self.p.BY_ID.get(show_id) if isinstance(show_id, str) else None
         path = self._zip(show) if show else None
         if path is None:
             raise CodedError('这个安装里没有这个技能模型', 'duck_show_missing')
@@ -506,10 +516,11 @@ class DuckKit:
 
     # ------------------------------------------------------------ what the training project recorded (issue #79)
     def _recordings(self):
-        place = self._dir() / RECORDINGS['kit']
+        bundle = self.p.RECORDINGS or {'kit': 'recordings.zip', 'sha256': ''}       # issue #101: a duck without a recordings bundle
+        place = self._dir() / bundle['kit']
         with self.lock:
             if self._recorded is None or self._recorded.path != place:
-                self._recorded = duck_evidence.Recordings(place, RECORDINGS['sha256'])
+                self._recorded = duck_evidence.Recordings(place, bundle['sha256'])
             return self._recorded
 
     def _records(self, show):
@@ -529,7 +540,7 @@ class DuckKit:
     def evidence(self, p):
         """How a skill model was trained and accepted, episode by episode (route ``duck/evidence``): the records
         in its package, which accepted episodes have a recording, and the versions before it."""
-        show = BY_ID.get(p.get('show')) if isinstance(p.get('show'), str) else None
+        show = self.p.BY_ID.get(p.get('show')) if isinstance(p.get('show'), str) else None
         if show is None:
             raise CodedError('没有这个技能模型', 'duck_show_missing')
         records, problem = None, ''
@@ -558,7 +569,7 @@ class DuckKit:
 
     def recording(self, show_id, group, seed):
         """The bytes of the recording of one accepted episode of the model in the kit, or ``None``."""
-        show = BY_ID.get(show_id) if isinstance(show_id, str) else None
+        show = self.p.BY_ID.get(show_id) if isinstance(show_id, str) else None
         if show is None or not show.get('package') or group not in ('fixed', 'independent') or not isinstance(seed, int):
             return None
         try:
@@ -574,7 +585,7 @@ class DuckKit:
     def _usable(self):
         """``({show id: package checksum}, why one was refused)`` of the packages in the kit that can be used."""
         shows, refused = {}, ''
-        for show in PACKAGED:
+        for show in self.p.PACKAGED:
             if self._zip(show):
                 try:
                     self.package(show['id'])
@@ -608,31 +619,31 @@ class DuckKit:
         from .service import now, uid
         problem = self.problem()
         if problem:
-            raise CodedError(f'「{VENDOR} {MODEL}」现在不能添加：{problem}', 'sim_profile_unavailable')
+            raise CodedError(f'「{self.p.VENDOR} {self.p.MODEL}」现在不能添加：{problem}', 'sim_profile_unavailable')
         shows, refused = self._usable()
         if not shows:
-            raise CodedError(f'「{VENDOR} {MODEL}」现在不能添加：{refused or "没有可以用的技能模型包"}', 'sim_profile_unavailable')
+            raise CodedError(f'「{self.p.VENDOR} {self.p.MODEL}」现在不能添加：{refused or "没有可以用的技能模型包"}', 'sim_profile_unavailable')
         project, owner = profiles._task(p)
         taken = {r['name'] for r in self.store.list('robots') if r.get('project_id') == owner}
-        name = required_text(p.get('name') or f'{VENDOR} {MODEL} 仿真', '机器人名称', 100)
+        name = required_text(p.get('name') or f'{self.p.VENDOR} {self.p.MODEL} 仿真', '机器人名称', 100)
         base, n = name, 2
         while name in taken:
             name, n = f'{base} {n}', n + 1
         sims = self.platform.sims
         robot = {'id': uid('robot'), 'project_id': owner, 'name': name, 'family': profile['type'], 'endpoint': '',
                  'token': secrets.token_urlsafe(32), 'status': 'unconnected', 'capabilities': [],
-                 'sim': {'kind': SIM_KIND, 'adapter': ADAPTER, 'enabled': True, 'state': 'starting', 'duck': True,
-                         'profile_id': profile['id'], 'start_timeout_s': START_TIMEOUT_S},
+                 'sim': {'kind': self.p.SIM_KIND, 'adapter': self.p.ADAPTER, 'enabled': True, 'state': 'starting', 'duck': True,
+                         'profile_id': profile['id'], 'start_timeout_s': self.p.START_TIMEOUT_S},
                  'created_at': now()}
         state_dir = sims.root / robot['id']
         state_dir.mkdir(parents=True, exist_ok=True)
         config = {'packages_root': str(self.root), 'shows': shows, 'default_show': next(iter(shows)),
-                  'vendor': VENDOR, 'model': MODEL, 'name': name, 'instance_id': 'duck-' + robot['id'][-12:],
+                  'vendor': self.p.VENDOR, 'model': self.p.MODEL, 'name': name, 'instance_id': 'duck-' + robot['id'][-12:],
                   'view_dir': str(state_dir / 'view'), 'control_dir': str(state_dir / 'duck'),
                   **({'kit_dir': str(self.kit)} if self.kit else {})}
         (state_dir / 'duck.json').write_text(json.dumps(config, ensure_ascii=False), encoding='utf-8')
         self.store.put('robots', robot)
-        self.platform.audit('robot.sim_added', {'robot_id': robot['id'], 'kind': SIM_KIND, 'profile_id': profile['id']}, owner)
+        self.platform.audit('robot.sim_added', {'robot_id': robot['id'], 'kind': self.p.SIM_KIND, 'profile_id': profile['id']}, owner)
         return {**sims.start(robot['id']), 'project_id': project['id'] if project else ''}
 
     # ------------------------------------------------------------ its skills (issue #67)
@@ -644,7 +655,7 @@ class DuckKit:
             if not (robot.get('sim') or {}).get('duck') or not robot.get('endpoint'):
                 return {}
             have = self._config(robot).get('shows', {})
-            bound = duck_skills.bind(self.platform, robot, [show for show in PACKAGED if show['id'] in have])
+            bound = duck_skills.bind(self.platform, robot, [show for show in self.p.PACKAGED if show['id'] in have])
             robot = self.store.get('robots', robot_id)
             if robot['sim'].get('skills') != bound:
                 robot['sim']['skills'] = bound
@@ -688,7 +699,7 @@ class DuckKit:
     def perform(self, p):
         """Ask a simulated duck to perform one show from HOME (route ``sims/duck/perform``)."""
         robot = self._duck(p)
-        show = BY_ID.get(p.get('show')) if isinstance(p.get('show'), str) else None
+        show = self.p.BY_ID.get(p.get('show')) if isinstance(p.get('show'), str) else None
         if show is None or not show.get('package'):
             raise CodedError('请选择一个有技能模型包的节目', 'duck_show_missing')
         config = self._config(robot)
@@ -776,7 +787,7 @@ class DuckKit:
         if not isinstance(data, dict) or not isinstance(data.get('tasks'), list):
             return None
         # a kit built before issue #81 still has the removed show's progress
-        return {**data, 'tasks': [t for t in data['tasks'] if not (isinstance(t, dict) and t.get('id') in REMOVED)]}
+        return {**data, 'tasks': [t for t in data['tasks'] if not (isinstance(t, dict) and t.get('id') in self.p.REMOVED)]}
 
     def _refresh(self, url):
         live = None
@@ -789,7 +800,7 @@ class DuckKit:
     def training(self, p=None):
         """The training progress (route ``duck/training``): from the dashboard on this computer when it
         answers, else the copy that came with the kit. Never waits for the dashboard."""
-        url = dashboard_url()
+        url = self.p.dashboard_url()
         with self.lock:
             cached = dict(self._training)
             stale = time.time() - cached['at'] > TRAINING_FRESH_S

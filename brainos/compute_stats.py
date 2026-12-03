@@ -182,7 +182,7 @@ class ComputeStats:
         """Names of the model library's models: the saved ones and the Microduck's skill models, which are not saved."""
         from . import duck_kit
         hub = self.platform.model_hub
-        return self.store.list('hub_models') + [hub._duck_model(show) for show in duck_kit.SHOWS]
+        return self.store.list('hub_models') + [hub._duck_model(show) for show in hub._shows()]
 
     def _sessions(self):
         """Every session with only ``SESSION_FIELDS`` (picked by SQLite, so the events are not parsed)."""

@@ -41,7 +41,9 @@ let failed = async () => {};
   must(await main.locator('.page-head h1').innerText() === '模型库', 'The page is not titled 模型库');
   must(await main.locator('.page-head .eyebrow').innerText() === 'MODEL LIBRARY', 'The English line of the title is missing');
   must(await main.locator('.page-head p').count() === 0, 'The head has a sentence under the title');
-  must(await main.locator('.mh-count strong').innerText() === '3', 'The board does not count the three skill models of the kit');
+  // issue #101: the fixture's kit has a second duck with two more skill models
+  const builtIn = await page.evaluate(() => (state.duck_kits || [state.duck_kit]).reduce((n, k) => n + k.shows.length, 0));
+  must(builtIn === 5 && await main.locator('.mh-count strong').innerText() === '5', 'The board does not count the skill models of the kit (three of the duck, two of the second duck)');
   must(await main.locator('.mh-cat').count() === 9, 'The board does not list the nine categories');
   must((await card('节目 nod').locator('.mh-metric strong').innerText()) === '100%', 'The card of a delivered skill model does not lead with its success rate');
   must((await card('节目 nod').locator('.mh-product').innerText()) === 'Microduck AD-P102', 'The card does not name the brand and model');

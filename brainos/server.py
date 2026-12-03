@@ -281,8 +281,9 @@ def make_handler(application):
                 from .duck_kit import replay_response,video_response
                 query=parse_qs(urlparse(self.path).query)
                 wanted,seed=query.get('show',[''])[0],query.get('seed',[''])[0]
-                answer=(video_response(application.workspace(user).duck.recording(wanted,query.get('group',[''])[0],int(seed) if seed.isascii() and seed.isdigit() and len(seed)<=10 else None),self.headers.get('Range'))
-                        if path=='/api/duck/recording' else replay_response(application.workspace(user).duck.replay(wanted),self.headers.get('Range')))
+                duck=application.workspace(user).duck_for({'kit':query.get('kit',[''])[0]})         # issue #101: which duck's model
+                answer=(video_response(duck.recording(wanted,query.get('group',[''])[0],int(seed) if seed.isascii() and seed.isdigit() and len(seed)<=10 else None),self.headers.get('Range'))
+                        if path=='/api/duck/recording' else replay_response(duck.replay(wanted),self.headers.get('Range')))
                 if answer is None:
                     return self.respond({'error':'这个技能模型没有录像'},404)
                 status,headers,body=answer
@@ -472,12 +473,12 @@ def make_handler(application):
                         'task-sim/enter':service.task_sim.enter,'task-sim/install':service.task_sim.install,
                         'robots/run-skill':service.run_robot_skill,
                         # issue #63: a simulated Microduck performs a trained skill model; the training progress
-                        'sims/duck/perform':service.duck.perform,'sims/duck/stop':service.duck.stop,'sims/duck/status':service.duck.status,
-                        'duck/training':service.duck.training,
+                        'sims/duck/perform':lambda p:service.duck_for(p).perform(p),'sims/duck/stop':lambda p:service.duck_for(p).stop(p),'sims/duck/status':lambda p:service.duck_for(p).status(p),      # issue #101: the kit of the robot's own duck
+                        'duck/training':lambda p:service.duck_for(p).training(p),
                         # ux05-fix (Q7-03): global safety watch (stop not obeyed, latch guard, calibration)
                         'robots/safety':service.robot_safety,
                         'skills/examples':service.skill_examples,
-                        'duck/evidence':service.duck.evidence,                      # issue #79: how a duck's skill model was trained and accepted
+                        'duck/evidence':lambda p:service.duck_for(p).evidence(p),                      # issue #79: how a duck's skill model was trained and accepted
                         'cloud/probe':service.cloud.probe,
                         'cloud/configure':service.cloud.configure,
                         'cloud/register':service.cloud.register,

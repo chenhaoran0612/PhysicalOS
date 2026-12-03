@@ -50,7 +50,8 @@ def run(ctx, seed=None):
 
 
 def skill_id(show):
-    return PREFIX + show['id']
+    # issue #101: another duck's shows have the same names (penalty, water, ...); its skills carry its own prefix
+    return (show.get('skill_prefix') or PREFIX) + show['id']
 
 
 def version(show):
