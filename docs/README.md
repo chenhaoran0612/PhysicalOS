@@ -47,7 +47,7 @@
 | [PUBLIC_LIBRARY.md](PUBLIC_LIBRARY.md) | 公共资料库：所有账号都能读、只有平台运营人员能改的一组资料；`library-import --dir` 导入；收集脚本 `scripts/library_collect.py` 和来源表，收集的数据不在仓库里（issue #78） |
 | [LIBRARY_PARSE_COMPAT.md](LIBRARY_PARSE_COMPAT.md) | 资料库解析失败的原因和修复：WeKnora 读 PDF 不能并发、失败时云平台自己读文字；源码压缩包不当安装包；机器人模型读出来就「可用」；MuJoCo 不接受的 URDF 写法怎么改；「添加仿真机器人」列出资料库里的模型；品牌型号只显示全名；部署时要做的（issue #98） |
 | [PRODUCT_NAME.md](PRODUCT_NAME.md) | 产品名称 AgentOS for Physical Agent、应用和安装包的名字、数据目录在第一次启动时改名、登录页（issue #55、#99） |
-| [WONDERDUCK_SKILLS.md](WONDERDUCK_SKILLS.md) | 幻尔 WonderDuck 的六个技能、两只鸭按品牌型号分开的模型库和训练数据、套件怎么做（issue #100、#101） |
+| [WONDERDUCK_SKILLS.md](WONDERDUCK_SKILLS.md) | 幻尔 WonderDuck 的 16 个技能（7 个训练出的、9 个出厂动作）、两只鸭分开的模型库和训练数据、真机记录和演出流程、套件怎么做（issue #100、#101） |
 | [ROBOT_DETAIL.md](ROBOT_DETAIL.md) | 机器人「能力与技能」对话框的顺序、折叠和给浏览器脚本用的 openRobotDetailFolds（issue #103） |
 | [SKILL_TRAINING_PLAN.md](SKILL_TRAINING_PLAN.md) | 在系统里训练技能的五步规划和等用户定的四件事（issue #101） |
 | [ROBOT_NO_TASK.md](ROBOT_NO_TASK.md) | 添加机器人不需要任务，也不会顺带建任务；任务在创建时绑定机器人（issue #56） |
