@@ -1,4 +1,4 @@
-AgentOS for Physical Agent 0.21.24 — macOS Apple Silicon 开发预览
+AgentOS for Physical Agent 0.21.25 — macOS Apple Silicon 开发预览
 
 要求：Apple Silicon（M1 或更新），macOS 13 或更新。
 安装：将 AgentOS for Physical Agent.app 拖入 Applications，然后打开。
