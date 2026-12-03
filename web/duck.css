@@ -122,3 +122,23 @@
 .duck-curve-runs summary{cursor:pointer;color:var(--ink);padding:4px 0;width:fit-content}
 .duck-curve-runs summary:focus-visible{outline:2px solid var(--green);outline-offset:2px;border-radius:4px}
 .duck-curve-runs tr[data-chosen] td{font-weight:600;color:var(--ink)}
+
+/* issue #101: the real robot's runs, the ready-made actions, the show */
+.duck-ev-ran { margin-top: 18px; }
+.duck-ev-ran tr[data-status="failed"] .duck-real-mark { color: var(--red, #b42318); font-weight: 600; }
+.duck-ev-ran tr[data-status="succeeded"] .duck-real-mark { color: var(--green); }
+.duck-actions-title { margin: 22px 0 8px; font-size: 15px; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.duck-actions-title span { font-size: 12px; font-weight: 400; color: var(--muted); }
+.duck-chip.duck-factory { background: var(--surface); color: var(--muted); border: 1px solid var(--line); }
+.duck-set-box { margin-top: 22px; padding: 18px 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.duck-set-head { display: flex; gap: 16px; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; }
+.duck-set-head h3 { margin: 2px 0 4px; }
+.duck-set-head p { margin: 0; color: var(--muted); font-size: 13px; max-width: 64ch; }
+.duck-set-acts { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.duck-set-acts li { display: grid; grid-template-columns: 26px 1fr; column-gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; font-size: 13px; }
+.duck-set-acts li b { grid-row: span 2; align-self: center; text-align: center; font-variant-numeric: tabular-nums; color: var(--muted); }
+.duck-set-acts li small { color: var(--muted); font-size: 12px; }
+.duck-set-have { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.duck-set-item { font-size: 12px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+.duck-set-item[data-have="true"] { color: var(--green); border-color: currentColor; }
+.duck-set-real { margin: 12px 0 0; font-size: 13px; }

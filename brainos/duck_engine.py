@@ -73,13 +73,13 @@ def png(rgb):
             + chunk(b'IDAT', zlib.compress(rows, 1)) + chunk(b'IEND', b''))
 
 
-def load(package):
-    """``(env, policy, facts)`` of a show package. The weights file says which show it is and which engine
+def load(package, show=''):
+    """``(env, policy, facts)`` of a show package (``show``: which of its tasks, for a package that has several). The weights file says which show it is and which engine
     version it was trained and accepted on; the package's own files were checked when it was unpacked."""
     from .duck_policy import CheckpointError, file_sha256, load_policy
     package = Path(package)
     if (package / SHOW_MANIFEST).is_file():         # issue #101: a show that is one ONNX skill (the WonderDuck's)
-        return load_skill(package)
+        return load_skill(package, show)
     weights = sorted(package.glob('*.pt'))
     if len(weights) != 1 or not (package / SCENE).is_file():
         raise EngineError('技能模型包里缺少（唯一的）权重文件或场景文件')
@@ -140,13 +140,19 @@ class SkillEnv:
                                                            'reason': info.get('reason') or ''}
 
 
-def load_skill(package):
-    """``(env, policy, facts)`` of a package whose show is one ONNX skill (``show.json`` says which file)."""
+def load_skill(package, show=''):
+    """``(env, policy, facts)`` of a package whose show is one ONNX skill (``show.json`` says which file).
+    A package of the robot's ready-made actions lists them in ``tasks``; ``show`` then says which one to run."""
     from .duck_policy import file_sha256
     try:
         manifest = json.loads((package / SHOW_MANIFEST).read_text(encoding='utf-8'))
         task, skill, wanted = str(manifest['id']), package / str(manifest['skill']), str(manifest['mujoco'])
         project = (package / str(manifest.get('project') or 'project')).resolve()
+        tasks = manifest.get('tasks')
+        if tasks is not None:
+            if not isinstance(tasks, list) or show not in tasks:
+                raise EngineError('这个动作包里没有这个动作')
+            task = str(show)
     except (OSError, ValueError, KeyError, TypeError):
         raise EngineError('技能模型包的说明文件读不出来') from None
     root = package.resolve()
@@ -342,6 +348,7 @@ def main(argv=None):
     parser.add_argument('--package', required=True)
     parser.add_argument('--view', default='')
     parser.add_argument('--engine', default='')
+    parser.add_argument('--show', default='')
     args = parser.parse_args(argv)
     # Events go to the real stdout; anything the package's code prints goes to the log.
     events = os.fdopen(os.dup(1), 'w', encoding='utf-8')
@@ -381,7 +388,7 @@ def main(argv=None):
     try:
         if args.engine:
             use_engine(args.engine)
-        env, policy, facts = load(args.package)
+        env, policy, facts = load(args.package, args.show)
     except EngineError as exc:
         emit('error', message=str(exc))
         return 1

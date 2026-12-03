@@ -38,7 +38,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from brainos import duck_evidence, duck_kit, wonderduck_kit  # noqa: E402
+from brainos import duck_evidence, duck_kit, duck_real, wonderduck_kit  # noqa: E402
 
 PRIVATE_ENV = 'NEUXMIND_PRIVATE_DUCK'
 DEFAULT_PRIVATE = Path.home() / 'code' / 'PhysicalOS-private' / 'duck'
@@ -198,6 +198,20 @@ The packages run on the physics engine in ../engine (the versions they were acce
 """
 
 
+# Issue #101: what the kit brings besides the packages: the recorded runs on the real robot, the fixed show.
+WONDERDUCK_EXTRA = ((duck_real.REAL_FILE, '真机运行记录'), (duck_real.SCRIPT_FILE, '演出流程'))
+
+
+def wonderduck_packages():
+    """One entry per package file: every skill model, and the one package the ready-made actions share."""
+    seen, out = set(), []
+    for show in tuple(wonderduck_kit.PACKAGED) + tuple(getattr(wonderduck_kit, 'ACTIONS', ())):
+        if show['package'] not in seen:
+            seen.add(show['package'])
+            out.append(show)
+    return out
+
+
 def wonderduck_private(named, duck_private):
     return Path(named or os.environ.get(WONDERDUCK_PRIVATE_ENV) or duck_private.parent / 'wonderduck')
 
@@ -206,7 +220,7 @@ def collect_wonderduck(source, private):
     """Copy the WonderDuck's packages and training records from its training project into the private folder."""
     (private / 'shows').mkdir(parents=True, exist_ok=True)
     problems = 0
-    for show in wonderduck_kit.PACKAGED:
+    for show in wonderduck_packages():
         path, target = source / WONDERDUCK_DELIVERY / show['package'], private / 'shows' / show['package']
         if not path.is_file():
             say(f'  没有找到 WonderDuck 的 {show["id"]}：{path}')
@@ -233,6 +247,13 @@ def collect_wonderduck(source, private):
         say('  已保存 WonderDuck 的训练曲线')
     else:
         say('  没有找到 WonderDuck 的训练曲线')
+    for name, what in WONDERDUCK_EXTRA:
+        extra = source / WONDERDUCK_DELIVERY / name
+        if extra.is_file() and duck_real.MAX_BYTES >= extra.stat().st_size:
+            shutil.copyfile(extra, private / name)
+            say(f'  已保存 WonderDuck 的{what}')
+        else:
+            say(f'  没有找到 WonderDuck 的{what}')
     return problems
 
 
@@ -244,22 +265,27 @@ def build_wonderduck(out, private):
     place = out / wonderduck_kit.KIT_SUBDIR
     (place / 'shows').mkdir(parents=True)
     shows = {}
-    for show in wonderduck_kit.PACKAGED:
-        path = private / 'shows' / show['package']
+    for show in wonderduck_packages():
+        path, name = private / 'shows' / show['package'], show.get('bundle') or show['id']
         if not path.is_file() or sha256(path) != show['sha256']:
-            say(f'  WonderDuck 的 {show["id"]} 没有登记的那一份技能模型包，没有收进套件')
+            say(f'  WonderDuck 的 {name} 没有登记的那一份技能模型包，没有收进套件')
             continue
-        shutil.copyfile(path, place / 'shows' / (show['id'] + '.zip'))
-        shows[show['id']] = {'package': show['package'], 'sha256': show['sha256'], 'size': path.stat().st_size}
+        shutil.copyfile(path, place / 'shows' / (name + '.zip'))
+        shows[name] = {'package': show['package'], 'sha256': show['sha256'], 'size': path.stat().st_size}
     training = private / 'training.json'
     if training.is_file():
         shutil.copyfile(training, place / 'training.json')
     curves = private / duck_kit.CURVES_FILE
     if curves.is_file():
         shutil.copyfile(curves, place / duck_kit.CURVES_FILE)
+    extra = {}
+    for name, _what in WONDERDUCK_EXTRA:
+        extra[name.split('.')[0]] = (private / name).is_file()
+        if extra[name.split('.')[0]]:
+            shutil.copyfile(private / name, place / name)
     (place / 'NOTICE.txt').write_text(WONDERDUCK_NOTICE, encoding='utf-8')
     kit = {'schema': 'duck.kit.v1', 'built_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), 'shows': shows,
-           'engine': {**wonderduck_kit.ENGINE, 'shared': True}, 'training': training.is_file(), 'curves': curves.is_file(), 'recordings': None}
+           'engine': {**wonderduck_kit.ENGINE, 'shared': True}, 'training': training.is_file(), 'curves': curves.is_file(), **extra, 'recordings': None}
     (place / 'kit.json').write_text(json.dumps(kit, ensure_ascii=False, indent=1), encoding='utf-8')
     size = sum(p.stat().st_size for p in place.rglob('*') if p.is_file())
     say(f'WonderDuck：{len(shows)} 个技能模型包，共 {size / 1e6:.1f} MB → {place}')

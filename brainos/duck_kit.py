@@ -467,9 +467,23 @@ class DuckKit:
     def _zip(self, show):
         """The package of a show when the kit has it (any checksum: it is checked when it is unpacked)."""
         kit = read_kit(self._dir())
-        entry = (kit or {}).get('shows', {}).get(show['id']) if show.get('package') else None
-        path = self._dir() / 'shows' / (show['id'] + '.zip')
+        name = show.get('bundle') or show['id']             # the robot's ready-made actions share one package
+        entry = (kit or {}).get('shows', {}).get(name) if show.get('package') else None
+        path = self._dir() / 'shows' / (name + '.zip')
         return path if isinstance(entry, dict) and path.is_file() else None
+
+    def _actions(self):
+        """The robot's ready-made actions (not trained by us; skills all the same). Empty for a duck without any."""
+        return tuple(getattr(self.p, 'ACTIONS', ()))
+
+    def _runnable(self):
+        """Everything a simulated robot can run: the skill models with a package, then the ready-made actions."""
+        return tuple(self.p.PACKAGED) + self._actions()
+
+    def _find(self, show_id):
+        if not isinstance(show_id, str):
+            return None
+        return self.p.BY_ID.get(show_id) or next((a for a in self._actions() if a['id'] == show_id), None)
 
     def _engine(self):
         kit = read_kit(self._base()) or {}
@@ -508,12 +522,14 @@ class DuckKit:
         return {'profile_id': self.p.PROFILE_ID, 'vendor': self.p.VENDOR, 'model': self.p.MODEL, 'available': not problem, 'problem': problem,
                 'adapter': self.p.ADAPTER,                   # issue #101: how the page tells this duck's simulated robots from another's
                 'engine': dict(self.p.ENGINE), 'built_at': kit.get('built_at'), 'shows': shows,
+                'actions': [{'id': a['id'], 'title': a['title'], 'summary': a['summary'], 'packaged': bool(self._zip(a)),
+                             'skill': duck_skills.describe(a)} for a in self._actions()],
                 'dashboard': self.p.dashboard_url(), 'showtime': self.p.SHOWTIME, 'recordings': self._recordings().path.is_file()}
 
     # ------------------------------------------------------------ packages
     def _registered(self, show_id):
         """``(show, zip path)`` of a show whose package in the kit is the one :data:`SHOWS` names."""
-        show = self.p.BY_ID.get(show_id) if isinstance(show_id, str) else None
+        show = self._find(show_id)
         path = self._zip(show) if show else None
         if path is None:
             raise CodedError('这个安装里没有这个技能模型', 'duck_show_missing')
@@ -583,11 +599,11 @@ class DuckKit:
     def evidence(self, p):
         """How a skill model was trained and accepted, episode by episode (route ``duck/evidence``): the records
         in its package, which accepted episodes have a recording, and the versions before it."""
-        show = self.p.BY_ID.get(p.get('show')) if isinstance(p.get('show'), str) else None
+        show = self._find(p.get('show'))
         if show is None:
             raise CodedError('没有这个技能模型', 'duck_show_missing')
         records, problem = None, ''
-        if show.get('package'):
+        if show.get('package') and not show.get('action'):       # a ready-made action was not trained: it has no such records
             try:
                 records = self._records(show)
             except CodedError as exc:
@@ -604,12 +620,18 @@ class DuckKit:
                          for case in group['cases']]
                 groups.append({**group, 'cases': cases})
             records = {**records, 'groups': groups}
-        return {'show': show['id'], 'title': show['title'], 'records': records, 'problem': problem,
+        return {'show': show['id'], 'title': show['title'], 'records': records, 'problem': problem, 'action': bool(show.get('action')),
                 'curves': read_curves(self._dir() / CURVES_FILE, show['id']),          # issue #101: how each training run went
+                'real': self.set().of_skill(show['id']),             # issue #101: how it went on the real robot
                 'versions': [{'current': current, 'round': v['origin']['round'], 'update': v['origin']['update'], 'steps': v['origin'].get('steps'),
                               'device': v['origin'].get('device', ''), 'acceptance': v['acceptance'], 'seconds': v.get('seconds'),
                               'independent_from': v.get('independent_from'), 'package': v['package'], 'sha256': v['sha256'],
-                              'in_kit': current and bool(self._zip(show))} for v, current in versions(show)]}
+                              'in_kit': current and bool(self._zip(show))} for v, current in ([] if show.get('action') else versions(show))]}
+
+    def set(self):
+        """Issue #101: this duck's recorded real runs and show script, and making its whole set in the workspace."""
+        from .duck_real import DuckReal                      # it reads the run records' own helpers; they do not load this module
+        return DuckReal(self.platform, self)
 
     def recording(self, show_id, group, seed):
         """The bytes of the recording of one accepted episode of the model in the kit, or ``None``."""
@@ -629,7 +651,7 @@ class DuckKit:
     def _usable(self):
         """``({show id: package checksum}, why one was refused)`` of the packages in the kit that can be used."""
         shows, refused = {}, ''
-        for show in self.p.PACKAGED:
+        for show in self._runnable():
             if self._zip(show):
                 try:
                     self.package(show['id'])
@@ -699,7 +721,7 @@ class DuckKit:
             if not (robot.get('sim') or {}).get('duck') or not robot.get('endpoint'):
                 return {}
             have = self._config(robot).get('shows', {})
-            bound = duck_skills.bind(self.platform, robot, [show for show in self.p.PACKAGED if show['id'] in have])
+            bound = duck_skills.bind(self.platform, robot, [show for show in self._runnable() if show['id'] in have])
             robot = self.store.get('robots', robot_id)
             if robot['sim'].get('skills') != bound:
                 robot['sim']['skills'] = bound
@@ -743,7 +765,7 @@ class DuckKit:
     def perform(self, p):
         """Ask a simulated duck to perform one show from HOME (route ``sims/duck/perform``)."""
         robot = self._duck(p)
-        show = self.p.BY_ID.get(p.get('show')) if isinstance(p.get('show'), str) else None
+        show = self._find(p.get('show'))
         if show is None or not show.get('package'):
             raise CodedError('请选择一个有技能模型包的节目', 'duck_show_missing')
         config = self._config(robot)

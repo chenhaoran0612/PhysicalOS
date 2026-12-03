@@ -20,7 +20,7 @@ What is different about this robot:
   ``brainos.duck_body.wonderduck``), and its skills are called ``wonderduck.<show>``: both ducks have shows
   called ``penalty``, ``water`` and so on.
 """
-from .duck_kit import DELIVERED, TRAINING
+from .duck_kit import DELIVERED
 
 PROFILE_ID = 'hiwonder-wonderduck'
 VENDOR, MODEL = '幻尔科技', 'WonderDuck'
@@ -102,9 +102,41 @@ SHOWS = (
           acceptance={'fixed': [10, 10], 'independent': [10, 10]}, sweep=[70, 70],
           independent_from=944415470, independent_seeds=[944415470, 989603512, 1305038816, 1574587614, 1681070935, 2452334178, 2668388856, 3766374094, 4115231252, 4210866767],
           seconds=[16.06, 16.08], skill_sha256='ecf79122e6d74903596352f907bffd9c03e99adfdee3332ccbf725af8f7ec4eb'),
-    # Still being trained on the GPU server when issue #101 was done: listed, without a package.
-    _show(id='bow_roll', title='鞠躬鞠过头', status=TRAINING,
-          summary='渐深鞠躬后贴地前滚一圈再起身。还在训练，没有通过验收，这个安装里没有它的技能文件。'),
+    # Accepted on 2026-12-02 (160/160), after the six. The acceptance ran on the exported file; the file in the
+    # package is the one the real robot loads, the same graph with a guard against a division by zero.
+    _show(id='bow_roll', title='鞠躬鞠过头',
+          summary='渐深鞠躬，贴地前滚一圈，落脚停半拍，补浅鞠躬，回正，向左席歪头致意，转向右席致意，转回正中整理姿势，正中俯身谢幕，昂首收礼。约 20 秒。',
+          package='WonderDuck-bow_roll-r28-i16750.zip',
+          sha256='5f3abee2a9484a9bd319b495175479bd9b646845e75714261adf3f8b49224fff',
+          origin={'round': 28, 'update': 16750, 'device': 'NVIDIA A100'},
+          acceptance={'fixed': [10, 10], 'independent': [10, 10]}, sweep=[140, 140],
+          independent_from=44985716, independent_seeds=[44985716, 481623064, 2268734607, 772725304, 3084777707, 3630716475, 3816301885, 3657224577, 4213394294, 176511886],
+          seconds=[20.14, 20.24], skill_sha256='49dd625131857bb8bf33de97ab41f9a7ab3701aa7981817af97ece7c416dff3a'),
 )
 BY_ID = {show['id']: show for show in SHOWS}
 PACKAGED = tuple(show for show in SHOWS if show.get('package'))
+
+# The robot's ready-made actions (issue #101, third round): the vendor's own control policies, not trained by
+# us. They are skills of a simulated WonderDuck like the shows, but they are no skill models: they stay out of
+# ``SHOWS`` (the model library and the training pages), have no training or acceptance records, and share
+# one package (``bundle``), whose runner is told which action to run. Whether one "went through" is the
+# package's own plain rule (standing and still at the end, walked or turned far enough), not an acceptance.
+ACTIONS_PACKAGE = {'bundle': 'actions', 'package': 'WonderDuck-actions-v1.zip',
+                   'sha256': 'dd3e4d966cbae42b6014f0436dbaf50c8552d4cea8a5cade096a7de7456111ad'}
+
+
+def _action(action_id, title, summary):
+    return _show(id=action_id, title=title, summary=summary, action=True, **ACTIONS_PACKAGE)
+
+
+ACTIONS = (
+    _action('get_up', '起身', '从趴着、仰躺或侧躺的姿势翻身站起来，站稳 2 秒。'),
+    _action('rest', '坐下休息', '慢慢坐下，然后松开关节，坐着不动。'),
+    _action('look_around', '站立展示', '站着左右转头，身体前后俯仰、左右侧倾，再回正。'),
+    _action('walk_forward', '向前走', '向前走 4 秒（约 0.55 米），停稳。'),
+    _action('turn_left', '原地左转', '原地向左转 3 秒（约 150°），停稳。'),
+    _action('turn_right', '原地右转', '原地向右转 3 秒（约 140°），停稳。'),
+    _action('sit_and_stand', '坐下再站起', '坐下，坐 2 秒，再站起来站稳。'),
+    _action('kick_right', '右脚踢球', '用右脚把面前的小球踢出去，收脚站稳。'),
+    _action('ground_pick', '地面拾取', '俯身把嘴探到地面，再起身站稳。'),
+)

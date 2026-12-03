@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const sandbox = {};
 vm.createContext(sandbox);
 const d = vm.runInContext(readFileSync('web/duck.js', 'utf8') +
-  '\n;({duckKit, duckScore, duckOrigin, duckRobots, duckReason, duckRunLine, duckSpark, duckCurves, duckFigure, duckAgo, duckTrainingSource, duckShowRow, duckTrainingBlock, duckStage, duckHead, duckSkillLine, duckSeconds, duckRelease, duckEvidenceBlock, duckAcceptance, duckTraining, duckVersions, duckKits, duckChosen, duckKitQuery, duckTabs, duckState})', sandbox);
+  '\n;({duckKit, duckScore, duckOrigin, duckRobots, duckReason, duckRunLine, duckSpark, duckCurves, duckFigure, duckAgo, duckTrainingSource, duckShowRow, duckTrainingBlock, duckStage, duckHead, duckSkillLine, duckSeconds, duckRelease, duckEvidenceBlock, duckAcceptance, duckTraining, duckVersions, duckKits, duckChosen, duckKitQuery, duckTabs, duckState, duckReal, duckActions, duckSetBlock, duckWhen, duckUnit})', sandbox);
 
 let checks = 0;
 const ok = (condition, what) => { assert.ok(condition, what); checks += 1; };
@@ -195,5 +195,37 @@ ok(drawn.includes('<tr data-chosen="true"><td>v2&lt;i&gt; · 交付的版本</td
 const training_only = d.duckCurves({runs: [{number: 1, label: '12-02 00:22', first: 4501, last: 4600, logged: 9, points: [[4501, 3, 5], [4600, 4, 6]]}], delivered: null});
 ok(training_only.includes('还没有交付的版本') && training_only.includes('第 4501 次迭代之前的日志没有留下') && !training_only.includes('duck-curve-dot'), 'a show still in training has no mark; missing early logs are said');
 ok(d.duckShowRow({...SHOWS[2], curves: true}, true, false).includes('data-duck-evidence'), 'a show without a package but with curves opens its records');
+
+// issue #101, third round: the real robot's runs, the ready-made actions, the show
+same(d.duckReal(null) + d.duckReal({runs: []}), '', 'no real runs, nothing drawn');
+same(d.duckUnit(7.96, ' V') + d.duckUnit(undefined, ' V'), '8 V—', 'a figure is rounded to one place; none is a dash');
+ok(d.duckWhen('nonsense') === '' && /^\d+ 月 \d+ 日 \d\d:\d\d$/.test(d.duckWhen('2026-12-02T16:05:00+08:00')), 'a time is month, day, hour and minute');
+const realDrawn = d.duckReal({total: 3, passed: 1, serial: 'WD<1>', source: '真机日志<b>', runs: [
+  {started_at: '2026-12-02T16:05:00+08:00', kind: 'show', variant: 'full<i>', status: 'succeeded', seconds: 18.62, max_tilt_deg: 21.04, battery_v: 7.9, hottest_servo_c: 41},
+  {started_at: '2026-12-02T17:00:00+08:00', kind: 'skill', status: 'failed', fell_at_s: 9.33, seconds: 9.33},
+  {started_at: '2026-12-02T18:00:00+08:00', kind: 'odd<b>', status: 'failed'}]});
+ok(realDrawn.includes('跑过 <b>3</b> 次，<b>1</b> 次做完没摔') && realDrawn.includes('WD&lt;1&gt;') && realDrawn.includes('真机日志&lt;b&gt;'), 'how often it ran and how often it went through; serial and source as text');
+ok(realDrawn.includes('整场演出（full&lt;i&gt;）') && realDrawn.includes('<td>18.6 秒</td><td>21°</td><td>7.9 V</td><td>41 °C</td>'), 'a run names its occasion and its figures');
+ok(realDrawn.includes('第 9.33 秒摔倒') && realDrawn.includes('没有做完') && realDrawn.includes('odd&lt;b&gt;') && realDrawn.includes('不等于通过验收'), 'a fall says when; an unknown occasion is shown as text; no referee is said');
+const KIT = {actions: [{id: 'get_up', title: '起身<b>', summary: '从坐姿站起来。', packaged: true, skill: 'wonderduck.get_up'},
+  {id: 'rest', title: '坐下休息', summary: '坐下卸电。', packaged: false, skill: 'wonderduck.rest'}]};
+same(d.duckActions({}, true, false, {}, '') + d.duckActions({actions: []}, true, false, {}, ''), '', 'a duck without ready-made actions has no such list');
+const listed = d.duckActions(KIT, true, false, {}, 'rest');
+ok((listed.match(/duck-factory/g) || []).length === 2 && listed.includes('起身&lt;b&gt;') && listed.includes('不是我们训练的'), 'each action is marked as ready-made, its name shown as text');
+ok(listed.includes('data-duck-run="get_up" >') && !listed.includes('data-duck-run="rest"') && listed.includes('这个安装里没有它的动作包'), 'only a packaged action can be run');
+ok(listed.includes('data-duck-evidence="rest" aria-expanded="true"') && listed.includes('data-duck-evidence="get_up" aria-expanded="false"'), 'the open one is marked');
+ok(d.duckActions(KIT, true, true, {}, '').includes('data-duck-run="get_up" disabled') && d.duckActions(KIT, false, false, {}, '').includes('data-duck-run="get_up" disabled'), 'no run while another is on, or without a robot');
+const SET = {model: 'WonderDuck', script: {title: '小黄鸭演出', about: '按顺序做完每一幕<b>', acts: [{number: 1, title: '问好', skills: ['get_up', 'gone']}],
+  skills: {get_up: {title: '起身'}}}, real: {runs: 35, serial: 'WD1'}, imported: 0, notes: ['还没有真机<i>']};
+same(d.duckSetBlock(null) + d.duckSetBlock({model: 'x'}), '', 'no show script, no block');
+const empty = d.duckSetBlock(SET, false);
+ok(empty.includes('WonderDuck 小黄鸭演出') && empty.includes('<b>1</b><span>问好</span><small>起身 → gone</small>') && empty.includes('做完每一幕&lt;b&gt;'), 'the acts in order, each with its skills by name');
+ok((empty.match(/data-have="false"/g) || []).length === 4 && empty.includes('data-duck-setup >建立演出任务'), 'nothing made yet: the button makes it');
+ok(empty.includes('真机运行记录 <b>35</b> 次（序列号 WD1），已导入 <b>0</b> 次') && empty.includes('接入真机后再建立一次') && empty.includes('还没有真机&lt;i&gt;'), 'real runs wait for the real robot; notes as text');
+ok(d.duckSetBlock(SET, true).includes('data-duck-setup disabled>正在建立…'), 'being made: the button waits');
+const whole = d.duckSetBlock({...SET, sim_robot_id: 'r', task_id: 't', application_id: 'a', real_robot_id: 'w', imported: 35, notes: []}, false);
+ok((whole.match(/data-have="true"/g) || []).length === 4 && whole.includes('再检查一次') && !whole.includes('接入真机后'), 'everything there: the button only checks');
+ok(d.duckSetBlock({...SET, sim_robot_id: 'r', task_id: 't', application_id: 'a', real_robot_id: 'w', imported: 3}, false).includes('建立演出任务'), 'real runs not all in: still to be made');
+ok(d.duckEvidenceBlock({show: 'get_up', action: true, real: null}, null).includes('出厂动作') && d.duckEvidenceBlock({show: 'get_up', action: true}, null).includes('还没有真机记录'), 'an action opens with its real runs only');
 
 console.log(`duck_logic: ${checks} checks passed`);

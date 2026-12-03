@@ -480,6 +480,7 @@ def make_handler(application):
                         # ux05-fix (Q7-03): global safety watch (stop not obeyed, latch guard, calibration)
                         'robots/safety':service.robot_safety,
                         'skills/examples':service.skill_examples,
+                        'duck/set':lambda p:service.duck_for(p).set().overview(p),'duck/setup':lambda p:service.duck_for(p).set().setup(p),'duck/real/import':lambda p:service.duck_for(p).set().import_runs(p),      # issue #101: a duck's show script and recorded real runs; its whole set
                         'duck/evidence':lambda p:service.duck_for(p).evidence(p),                      # issue #79: how a duck's skill model was trained and accepted
                         'cloud/probe':service.cloud.probe,
                         'cloud/configure':service.cloud.configure,

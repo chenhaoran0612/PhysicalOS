@@ -97,7 +97,7 @@ function duckTrainingSource(training, now) {
 
 // ---------------------------------------------------------------- drawing
 const duckState = {kit: '', root: null, robot: '', status: null, asked: null, replay: '', replayLabel: '', training: null, timer: 0, trainingTimer: 0,
-  drawn: {}, busy: false, frame: 0, evidence: null};
+  drawn: {}, busy: false, frame: 0, evidence: null, set: null, setting: false};
 
 // Issue #67: a model with a package is a skill of the robot. `bound`: what the chosen simulated duck says
 // about it (`{installed, error}`), nothing when no duck is chosen or it has not answered yet.
@@ -303,19 +303,77 @@ function duckVersions(evidence) {
     + `${v.seconds ? ' · ' + duckEsc(duckSeconds(v.seconds)) : ''} · ${duckEsc(v.device)}${v.steps ? ' · ' + duckEsc(duckSteps(v.steps)) + ' 步' : ''}</p></li>`).join('')}</ol>`;
 }
 
+// ---------------------------------------------------------------- issue #101: the real robot's runs, the ready-made actions, the show
+const DUCK_REAL_KIND = {show: '整场演出', skill: '单独运行', check: '检查'};
+const duckWhen = iso => { const t = new Date(iso); return Number.isFinite(t.getTime())
+  ? `${t.getMonth() + 1} 月 ${t.getDate()} 日 ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}` : ''; };
+const duckUnit = (value, unit) => typeof value === 'number' ? `${Math.round(value * 10) / 10}${unit}` : '—';
+
+// How a skill went on the real robot: the answer's `real` ({runs, passed, total, source, serial}) or nothing.
+function duckReal(real) {
+  if (!real || !Array.isArray(real.runs) || !real.runs.length) return '';
+  const rows = real.runs.map(r => `<tr data-status="${duckEsc(r.status)}"><td>${duckEsc(duckWhen(r.started_at))}</td>`
+    + `<td>${duckEsc(DUCK_REAL_KIND[r.kind] || r.kind)}${r.variant ? '（' + duckEsc(r.variant) + '）' : ''}</td>`
+    + `<td><span class="duck-real-mark">${r.status === 'succeeded' ? '做完，没摔' : r.fell_at_s != null ? `第 ${duckEsc(r.fell_at_s)} 秒摔倒` : '没有做完'}</span></td>`
+    + `<td>${duckUnit(r.seconds, ' 秒')}</td><td>${duckUnit(r.max_tilt_deg, '°')}</td><td>${duckUnit(r.battery_v, ' V')}</td><td>${duckUnit(r.hottest_servo_c, ' °C')}</td></tr>`).join('');
+  return `<section class="duck-ev-ran" aria-label="真机记录"><h4>真机记录</h4><p class="duck-ev-sum">在真机上跑过 <b>${real.total}</b> 次，<b>${real.passed}</b> 次做完没摔。`
+    + `${real.serial ? `真机序列号 ${duckEsc(real.serial)}。` : ''}</p>`
+    + `<div class="table-wrap"><table class="duck-table"><thead><tr><th>时间</th><th>场合</th><th>结果</th><th>用时</th><th>最大倾斜</th><th>开跑前电压</th><th>舵机最高温度</th></tr></thead><tbody>${rows}</tbody></table></div>`
+    + (real.source ? `<p class="duck-ev-none">数据来源：${duckEsc(real.source)}。真机上没有裁判，「做完，没摔」不等于通过验收。</p>` : '') + '</section>';
+}
+
+function duckActionRow(action, canRun, performing, bound, open) {
+  return `<li class="duck-show duck-action" data-duck-show="${duckEsc(action.id)}"><div class="duck-show-main"><h3>${duckEsc(action.title)} <span class="duck-chip duck-factory">出厂动作</span></h3>`
+    + `<p>${duckEsc(action.summary)}</p>${duckSkillLine(action, bound)}`
+    + (action.packaged ? '' : '<p class="duck-note">这个安装里没有它的动作包。</p>')
+    + `</div><div class="duck-show-actions">`
+    + (action.packaged ? `<button type="button" class="button small" data-duck-run="${duckEsc(action.id)}" ${canRun && !performing ? '' : 'disabled'}>运行</button>` : '')
+    + `<button type="button" class="button small secondary" data-duck-evidence="${duckEsc(action.id)}" aria-expanded="${open ? 'true' : 'false'}">真机记录</button></div></li>`;
+}
+
+function duckActions(kit, canRun, performing, bound, open) {
+  const actions = Array.isArray(kit.actions) ? kit.actions : [];
+  if (!actions.length) return '';
+  return `<h3 class="duck-actions-title">出厂动作<span>机器人自带的控制策略，不是我们训练的；在仿真里同样是技能</span></h3>`
+    + `<ul class="duck-shows">${actions.map(a => duckActionRow(a, canRun, performing, bound[a.id], a.id === open)).join('')}</ul>`;
+}
+
+// The duck's show and what the account has of it. `set`: the answer of `duck/set` (or of `duck/setup`), `busy`: being made.
+function duckSetBlock(set, busy) {
+  if (!set || !set.script) return '';
+  const script = set.script, real = set.real;
+  const acts = script.acts.map(a => `<li><b>${a.number}</b><span>${duckEsc(a.title)}</span><small>${a.skills.map(n => duckEsc((script.skills[n] || {}).title || n)).join(' → ')}</small></li>`).join('');
+  const have = [[set.sim_robot_id, '仿真机器人'], [set.task_id, '演出任务'], [set.application_id, '演出应用'], [set.real_robot_id, '真机']]
+    .map(([id, name]) => `<span class="duck-set-item" data-have="${id ? 'true' : 'false'}">${name}${id ? '：有' : '：还没有'}</span>`).join('');
+  const done = set.sim_robot_id && set.task_id && set.application_id && (!real || !set.real_robot_id || set.imported >= real.runs);
+  const notes = (set.notes || []).map(n => `<p class="duck-note">${duckEsc(n)}</p>`).join('');
+  return `<section class="duck-set-box" aria-label="演出流程"><div class="duck-set-head"><div><span class="duck-eyebrow">演出流程</span><h3>${duckEsc(set.model)} ${duckEsc(script.title)}</h3>`
+    + `<p>${duckEsc(script.about)}</p></div><button type="button" class="button" data-duck-setup ${busy ? 'disabled' : ''}>${busy ? '正在建立…' : done ? '再检查一次' : '建立演出任务'}</button></div>`
+    + `<ol class="duck-set-acts">${acts}</ol><div class="duck-set-have">${have}</div>`
+    + (real ? `<p class="duck-set-real">真机运行记录 <b>${real.runs}</b> 次${real.serial ? `（序列号 ${duckEsc(real.serial)}）` : ''}，已导入 <b>${set.imported || 0}</b> 次。`
+      + `${set.real_robot_id ? '' : '在「我的机器人」里接入真机后再建立一次，记录会挂到它名下。'}</p>` : '')
+    + notes + '</section>';
+}
+
+async function duckSetLoad() {
+  const kit = duckKit().profile_id;
+  try { const found = await api('duck/set', {kit}); if (duckKit().profile_id === kit) { duckState.set = found; duckDraw(); } } catch { duckState.set = null; }
+}
+
 // The panel of one model. `evidence`: the answer of `duck/evidence` (or `{show, loading}`), `training`: of `duck/training`.
 function duckEvidenceBlock(evidence, training) {
   if (!evidence) return '';
-  const title = (duckKit().shows.find(s => s.id === evidence.show) || {}).title || evidence.title || evidence.show;
+  const title = (duckKit().shows.concat(duckKit().actions || []).find(s => s.id === evidence.show) || {}).title || evidence.title || evidence.show;
   const head = `<div class="duck-ev-head"><div><span class="duck-eyebrow">训练与验收</span><h3>${duckEsc(title)}</h3></div>`
     + '<button type="button" class="button small secondary" data-duck-evidence-close>收起</button></div>';
   if (evidence.loading) return `${head}<p class="duck-ev-none" role="status">正在读取这个模型的训练和验收记录…</p>`;
   if (evidence.error) return `${head}<p class="duck-ev-none">${duckEsc(evidence.error)}</p>`;
   const task = ((training && training.tasks) || []).find(t => t.id === evidence.show) || null;
+  if (evidence.action) return head.replace('训练与验收', '出厂动作') + (duckReal(evidence.real) || '<p class="duck-ev-none">这个动作还没有真机记录。</p>');
   return head + '<div class="duck-ev-grid">'
     + `<section aria-label="训练过程"><h4>训练过程</h4>${duckTraining(evidence, task)}</section>`
     + `<section aria-label="验收结果"><h4>验收结果</h4>${duckAcceptance(evidence)}</section></div>`
-    + duckCurves(evidence.curves)
+    + duckCurves(evidence.curves) + duckReal(evidence.real)
     + `<section class="duck-ev-history" aria-label="历次版本"><h4>历次交付的版本</h4>${duckVersions(evidence)}</section>`;
 }
 
@@ -341,7 +399,9 @@ function duckDraw() {
   const canRun = Boolean(duckState.robot) && Boolean(status && status.running);
   const bound = (duckState.robot && status && status.skills) || {};
   const open = duckState.evidence && duckState.evidence.show;
-  duckPart('shows', `<ul class="duck-shows">${kit.shows.map(s => duckShowRow(s, canRun, performing, bound[s.id], s.id === open)).join('')}</ul>`);
+  duckPart('shows', `<ul class="duck-shows">${kit.shows.map(s => duckShowRow(s, canRun, performing, bound[s.id], s.id === open)).join('')}</ul>`
+    + duckActions(kit, canRun, performing, bound, open));
+  duckPart('set', duckSetBlock(duckState.set, duckState.setting));
   duckPart('evidence', duckEvidenceBlock(duckState.evidence, duckState.training));
   duckState.root.querySelector('[data-duck-part="evidence"]').hidden = !duckState.evidence;
   duckPart('training', duckTrainingBlock(duckState.training, Date.now() / 1000));
@@ -440,10 +500,11 @@ async function duckClick(event) {
       if (target.dataset.duckKit === duckKit().profile_id) return;
       const video = duckState.root.querySelector('.duck-video');
       if (video) { video.pause(); video.removeAttribute('src'); }
-      Object.assign(duckState, {kit: target.dataset.duckKit, robot: '', status: null, asked: null, replay: '', replayLabel: '', training: null, evidence: null});
+      Object.assign(duckState, {kit: target.dataset.duckKit, robot: '', status: null, asked: null, replay: '', replayLabel: '', training: null, evidence: null, set: null});
       duckDraw();
       duckPoll();
       duckTrainingPoll();
+      duckSetLoad();
       return;
     }
     if (target.dataset.duckRun) {
@@ -487,6 +548,15 @@ async function duckClick(event) {
       duckState.asked = null;
       duckState.status = await api('sims/duck/stop', {robot_id: duckState.robot, home: 'duckHome' in target.dataset});
       duckDraw();
+    } else if ('duckSetup' in target.dataset) {
+      // Issue #101: the duck's whole set: a simulated robot with its skills, the show as a task and an application, the real runs.
+      duckState.setting = true;
+      duckDraw();
+      try { duckState.set = await api('duck/setup', {kit: duckKit().profile_id}); } finally { duckState.setting = false; }
+      await refresh(true);
+      toast(duckState.set.missing && duckState.set.missing.length ? '已建立，有几个技能还没有装上' : '演出任务已经建立');
+      duckDraw();
+      duckPoll();
     } else if ('duckAdd' in target.dataset) {
       target.disabled = true;
       toast('正在启动仿真小鸭…');
@@ -510,7 +580,8 @@ function duckRoot() {
   root.className = 'duck';
   root.setAttribute('aria-label', '技能模型');
   root.innerHTML = '<div data-duck-part="head"></div><div class="duck-body"><div data-duck-part="stage"></div><div data-duck-part="shows"></div></div>'
-    + '<div class="duck-ev" data-duck-part="evidence" hidden></div><div class="duck-training" data-duck-part="training"></div>';
+    + '<div class="duck-ev" data-duck-part="evidence" hidden></div><div class="duck-set" data-duck-part="set"></div>'
+    + '<div class="duck-training" data-duck-part="training"></div>';
   root.addEventListener('click', duckClick);
   // A video that is taken out of the page and put back (a redraw) stops; it goes on if it was playing.
   root.addEventListener('playing', () => { duckState.playing = true; }, true);
@@ -534,6 +605,7 @@ function duckMount() {
     if (duckState.replay && duckState.playing) root.querySelector('.duck-video').play().catch(() => {});
     duckPoll();
     duckTrainingPoll();
+    duckSetLoad();
   } else {
     duckDraw();
   }

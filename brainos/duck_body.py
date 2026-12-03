@@ -81,7 +81,7 @@ class Engine:
         self.error = ''
         self._on_event = on_event
         self._write = threading.Lock()
-        args = ['--package', str(package), '--view', str(config.get('view_dir') or '')]
+        args = ['--package', str(package), '--view', str(config.get('view_dir') or ''), '--show', str(show)]
         if config.get('engine_dir'):
             args += ['--engine', str(config['engine_dir'])]
         log = open(log_path, 'ab')
