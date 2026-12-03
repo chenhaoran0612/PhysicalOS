@@ -5,6 +5,8 @@
 
 ## 现在的状态
 
+**#102 已合进 integration（2026-12-02，8bc1493，未打包、未推送）。** #102 会话在用户写「提交并交付」后交付 f1b37b2：对话框打开时焦点不再落在关闭按钮上，按钮 28×28、叉 16×16，主对话框和 #sub-dialog 都覆盖；新文件 web/dialog_close.js / .css，index.html 和 server.py 各加一行。测试（8bc1493）：test_dialog_close 通过，全部 *_logic.cjs 通过；浏览器 dialog_close、icons、style、safety_limits、robot_dialogs、connection_verify、model_hub_history、cloud_skills、duck_training_data、robots_page 在 WebKit 10/10、加 ux02 在 Chromium 11/11 通过。升级检查脚本仍丢失，打包时若重建，页面文件清单要加这两个新文件。
+
 **#78 的后续修正已合进 integration（2026-12-02，0322e83，未打包、未推送）。** 用户说「交给 #78 修」；#78 会话在用户选「提交并交付」后交付 e673aa3：资料库在页面上选了类型后，列表重新读取只选回这个类型的品牌型号，选空类型不再跳回（`web/library_picker.js` 包一层 mlPick；刚打开页面仍按记住的打开）；library_picker 浏览器脚本等列表读完再检查，逻辑测试 31 项；library_public 在 reload 前等请求跑完，只在 reload 那一下忽略 WebKit 的 access control 页面错误。测试（0322e83）：library_picker_logic 通过；library_picker、library_public、sim_library、mujoco_sim 在 WebKit 和 Chromium 上都通过，WebKit 上 library_picker / library_public 再连跑 3 次都通过。0.21.24 验收里 WebKit 剩下的两个失败都已解决。
 
 **#101 已合进 integration（2026-12-02，b571856，未打包、未推送），等其他 issue 交付后一起打包。** #101 会话在用户说「Yes, commit and hand off」后交付 c1f1041（分支 feat/wonderduck-shows）：仿真的幻尔 WonderDuck 自带六个技能并在仿真里真的运行，模型库 / 训练与改进 / 训练与测试数据按品牌型号分成两只鸭；这个提交也带上了 #100 留下没提交的 WonderDuck 目录图片。合并无冲突；暂存树的小鸭套件已按新代码重做（`scripts/duck_kit.py build --offline`，`.build/duck-kit/wonderduck/` 六个包 54.2 MB，旧套件备份在 `.build/duck-kit.pre101/`）。测试（b571856，打包虚拟环境）：test_wonderduck_kit + test_duck_kit 59 通过（2 跳过），真实套件 RealKit 2 通过，PackagingTests 3 通过，duck_logic / robot_catalog_logic 通过；浏览器 WebKit 6 个（含 #101 会话没跑的 wonderduck）、真实套件的 wonderduck 在 WebKit 和 Chromium 上、Chromium 9 个，全部通过。冻结检查等打包时做。同时用户说「交给 #78 修」：资料库选空类型跳回的问题已转给 #78 会话。
