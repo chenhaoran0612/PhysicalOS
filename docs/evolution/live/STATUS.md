@@ -1,9 +1,11 @@
 # 实时进度 · 第 09 轮（R1 修复）
 
 > 总指挥（「合并、打包与文档维护」会话）维护，每次合并或打包后更新。本文件会被覆盖，历史见 [iterations/2026-11-19-iter09.md](../iterations/2026-11-19-iter09.md)，上一轮见 [iterations/2026-11-12-iter08.md](../iterations/2026-11-12-iter08.md)。
-> 更新：2026-11-30
+> 更新：2026-12-02
 
 ## 现在的状态
+
+**#101 已合进 integration（2026-12-02，b571856，未打包、未推送），等其他 issue 交付后一起打包。** #101 会话在用户说「Yes, commit and hand off」后交付 c1f1041（分支 feat/wonderduck-shows）：仿真的幻尔 WonderDuck 自带六个技能并在仿真里真的运行，模型库 / 训练与改进 / 训练与测试数据按品牌型号分成两只鸭；这个提交也带上了 #100 留下没提交的 WonderDuck 目录图片。合并无冲突；暂存树的小鸭套件已按新代码重做（`scripts/duck_kit.py build --offline`，`.build/duck-kit/wonderduck/` 六个包 54.2 MB，旧套件备份在 `.build/duck-kit.pre101/`）。测试（b571856，打包虚拟环境）：test_wonderduck_kit + test_duck_kit 59 通过（2 跳过），真实套件 RealKit 2 通过，PackagingTests 3 通过，duck_logic / robot_catalog_logic 通过；浏览器 WebKit 6 个（含 #101 会话没跑的 wonderduck）、真实套件的 wonderduck 在 WebKit 和 Chromium 上、Chromium 9 个，全部通过。冻结检查等打包时做。同时用户说「交给 #78 修」：资料库选空类型跳回的问题已转给 #78 会话。
 
 **0.21.24（build 58）已打包并部署到本机（2026-11-30 11:34），本机云平台按 #98 的新代码重建（数据库卷保留，导出在 `.build/cloud-backup-20261130-112252/`，旧镜像标为 `neuxmind-cloud:pre-0.21.24-20261130-112252`），main 快进到这一版，等用户验证。** 这一版在 0.21.23 上合进 #98（资料库解析失败、资料库模型直接可用、全名显示；云端加了 pypdf 7.2.0）和 #99（产品改名为 AgentOS for Physical Agent）。用户说「Package and rebuild」，又说「好了之后，合并部署推送到main」。改名后应用是「AgentOS for Physical Agent.app」，安装包是 `AgentOS-for-Physical-Agent-0.21.24-arm64.dmg/.pkg`；首次启动把数据文件夹从「NeuxMind Physical OS」改名为「AgentOS for Physical Agent」，两个旧名字都留成链接，后端用新文件夹。部署前数据文件夹整份复制到「NeuxMind Physical OS-backup-20261130-113408」，旧应用移到 `.build/merge-tools/`。云平台重建后 12 个 PDF 资料重新解析，全部成功，114 个模型可用。测试：spec 43、cloud 742（12 跳过）通过；桌面 2624 项第一次跑到一半进程崩溃（rc=139，没有回溯，以前出现过），用 faulthandler 重跑全部跑完，只有一项已知的计时不稳定用例失败；页面与测试脚本语法 247 个通过；`--freeze-check` 通过（realism ok / filament / filament）。浏览器验收在 2026-12-01 补跑（用户说「补跑浏览器验收脚本」；运行器重建在 `.build/merge-tools/run_browser_acceptance.sh`，按 d7ff4b6）：Chromium 85 个最终 84 个通过，WebKit 64 个最终 62 个通过。ux04/ux05 系列起初失败，是运行环境：脚本把测试技能写进系统临时目录，macOS 的 /var、/tmp 是符号链接，平台按设计拒绝，运行器改用 /private/tmp 后全过；task_sim、tokenfans（已知时序不稳定）、Chromium 的 library_picker、WebKit 的 harness_tasks 单独重跑通过。仍失败两个，在 #98 之前的 4661b39 上同样失败，不是这一版带来的：（1）WebKit 上 library_picker：资料库选一个没有资料的类型（如「四足机械狗」）后，列表重新读取时 `mlPick` 又按记住的品牌型号选回上一个类型，页面停在原来的类型；Chromium 上脚本凭时序通过，逻辑两边一样，像是产品问题（#78 第二轮的筛选）；（2）WebKit 上 library_public：四步检查都过，最后因 WebKit 导航打断 `/api/library/list` 请求产生的页面错误判失败，是脚本问题。；没有跑升级检查脚本，改名在真实数据文件夹上直接验证；宣传视频 `promo/` 里还是旧名字，待用户定。
 
