@@ -158,6 +158,8 @@ def make_handler(application):
             extra=extra or {'/connection_verify.js':('connection_verify.js','text/javascript; charset=utf-8'),'/connection_verify.css':('connection_verify.css','text/css; charset=utf-8')}.get(urlparse(self.path).path)
             # Issue #9: its own static file, likewise.
             extra=extra or {'/ssh_edit.js':('ssh_edit.js','text/javascript; charset=utf-8')}.get(urlparse(self.path).path)
+            # Issue #101 (2026-12-03): picking a private key file in the connection forms, likewise.
+            extra=extra or {'/ssh_key_file.js':('ssh_key_file.js','text/javascript; charset=utf-8'),'/ssh_key_file.css':('ssh_key_file.css','text/css; charset=utf-8')}.get(urlparse(self.path).path)
             # Issue #17: the link to a robot's management layer over SSH, likewise.
             extra=extra or {'/runtime_link.js':('runtime_link.js','text/javascript; charset=utf-8'),'/runtime_link.css':('runtime_link.css','text/css; charset=utf-8')}.get(urlparse(self.path).path)
             # Issue #19: installing the management layer from the console, likewise.

@@ -1,0 +1,5 @@
+/* The "pick a key file" row under a private-key box (web/ssh_key_file.js). */
+.ssh-key-file{display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.ssh-key-file .button{flex:none}
+.ssh-key-file small{flex:1;min-width:220px}
+.ssh-key-file small.bad{color:var(--red)}

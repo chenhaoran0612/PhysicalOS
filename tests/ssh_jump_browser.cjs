@@ -154,7 +154,7 @@ const fs = require('fs');
   if (await value('name') !== '192.168.9.9' || await value('route') !== 'direct') throw Error('Direct command not applied');
   await command.fill(`ssh -J ${cfg.jump_user}@127.0.0.1:${cfg.jump_port} -p ${cfg.target_port} ${cfg.target_user}@127.0.0.1`);
   await command.dispatchEvent('change');
-  await expectText(page.locator('#ssh-command-result'), ['已填好', '经跳板机', '本机 SSH Agent']);
+  await expectText(page.locator('#ssh-command-result'), ['已填好', '经跳板机', '本机 SSH 密钥']);
   const filled = {};
   for (const name of ['name', 'host', 'port', 'username', 'route', 'auth', 'jump_host', 'jump_port', 'jump_username', 'jump_auth']) {
     filled[name] = await value(name);

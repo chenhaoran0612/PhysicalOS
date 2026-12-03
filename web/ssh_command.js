@@ -1,5 +1,5 @@
 // Turn an ssh command line into connection fields. Pure functions: the command is never
-// executed and nothing is read from this machine (no ~/.ssh/config, no key files).
+// executed and nothing is read from this machine here (no ~/.ssh/config, no key files; at login the server tries the default key files).
 // Issue #15: several jump hosts in a row (-J a,b,c, ProxyJump=a,b,c, nested ssh commands).
 
 const SSH_VALUE_OPTIONS = 'BbcDEeFIiJLlmOopQRSWw';     // options followed by a value
@@ -205,16 +205,16 @@ function sshPlace(place, label) {
 
 function sshSharedNotes(found) {
   const notes = [];
-  if (found.agentForwarding) notes.push('命令里的 -A 已忽略：这里不做 Agent 转发，每一跳各自用本机的 SSH Agent 登录。');
+  if (found.agentForwarding) notes.push('命令里的 -A 已忽略：这里不做 Agent 转发，每一跳各自用本机的 SSH 密钥登录。');
   if (found.configFile) notes.push('命令里指定了配置文件（-F）。这里不读取 SSH 配置文件，其中的设置不会生效。');
-  if (found.keyFile) notes.push('命令里指定了密钥文件（-i）。这里不读取本机的密钥文件：请先用 ssh-add 把它加入 SSH Agent，或在下面粘贴私钥内容。');
+  if (found.keyFile) notes.push('命令里指定了密钥文件（-i）。这里只会试 ~/.ssh 里的默认密钥文件（id_ed25519、id_ecdsa、id_rsa），不读取命令指定的文件：请先用 ssh-add 把它加入 SSH Agent，或在下面粘贴私钥内容。');
   return notes;
 }
 
 // Options of an inner ssh of a nested command. They apply on a jump host, where nothing logs in from here.
 function sshInnerNotes(inner) {
   const notes = [];
-  if (inner.keyFile) notes.push('内层 ssh 的密钥文件（-i）是跳板机上的文件，这里用不到：每一跳都在本机登录，请确认本机的 SSH Agent 里有能登录的密钥，或在下面粘贴私钥内容。');
+  if (inner.keyFile) notes.push('内层 ssh 的密钥文件（-i）是跳板机上的文件，这里用不到：每一跳都在本机登录，请确认本机的 SSH Agent 或 ~/.ssh 里有能登录的密钥，或在下面粘贴私钥内容。');
   if (inner.configFile) notes.push('内层 ssh 指定了配置文件（-F）。解析名称时用的是跳板机上默认的 SSH 配置，那个文件里的设置不会生效；如果名称只写在那个文件里，请直接填写地址。');
   if (inner.agentForwarding) notes.push('内层 ssh 的 -A 已忽略：这里不做 Agent 转发。');
   return notes;
@@ -255,7 +255,7 @@ function sshParse(text) {
   const notes = [...sshPlaceNotes(last, checked[total], '', jumpLabel),
                  ...places.slice(0, total).flatMap((place, index) =>
                    sshPlaceNotes(place, checked[index], jumpLabel(index + 1), jumpLabel))];
-  if (last.on) notes.push('每一跳都在本机登录（本机的 SSH Agent、密钥或密码），不使用跳板机上保存的密钥。');
+  if (last.on) notes.push('每一跳都在本机登录（本机的 SSH 密钥、粘贴的私钥或密码），不使用跳板机上保存的密钥。');
   notes.push(...sshSharedNotes(invocations[0]), ...invocations.slice(1).flatMap(sshInnerNotes));
   if (invocations[invocations.length - 1].remote.length) notes.push(nested ? '已忽略内层 ssh 后面的远程命令。' : '已忽略命令末尾的远程命令。');
   const {resolveOn = null, plain = false, ...target} = checked[total];
