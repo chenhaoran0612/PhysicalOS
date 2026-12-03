@@ -17,6 +17,7 @@ async function robotDetailOpen(id, focus = '') {
   const detail = await api('robots/detail', {robot_id: id, project_id: projectId});
   if (!robotDetailIsCurrent(id)) return;          // the user moved on
   robotDetailRender(detail);
+  robotDetailArrange();
   if (typeof safetyPoll === 'function') safetyPoll(id);
   if (focus === 'skills') $('#robot-skills')?.scrollIntoView({block: 'start'});
 }
@@ -30,13 +31,16 @@ function capParams(row) {
 
 function capRow(row) {
   // ux01: lead with the Chinese name and what it lets the robot do; the raw ID is secondary.
+  // Issue #103: one line of name and kind, one line of what it does; only "moves the robot" is coloured.
   const declaredAs = row.declared_as ? `<small>设备声明为 ${h(row.declared_as)}</small>` : '';
   const mandatory = row.mandatory ? '<span class="tag">必备</span>' : '';
-  const safety = row.safety ? badge(row.safety_name, safetyBadgeClass[row.safety] || '') : badge('安全级未知', 'bad');
+  const safety = !row.safety ? badge('安全级未知', 'bad')
+    : row.safety === 'none' ? `<span class="cap-plain">${h(row.safety_name)}</span>`
+    : badge(row.safety_name, safetyBadgeClass[row.safety] || '');
   return `<div class="cap-row${row.standard ? '' : ' cap-nonstandard'}">` +
-    `<div class="cap-name"><b>${h(row.title)}</b>${mandatory}</div>` +
+    `<div class="cap-name"><b>${h(row.title)}</b>${mandatory}` +
+    `<span class="cap-tags"><span class="cap-plain">${h(row.kind_name)}</span>${safety}</span></div>` +
     `<p class="cap-does">${h(row.does || row.description)}</p>` +
-    `<div class="cap-tags">${badge(row.kind_name)}${safety}</div>` +
     `<details class="tech-detail cap-tech"><summary>技术细节</summary><p class="cap-desc"><span class="mono">${h(row.id)}</span>${declaredAs}` +
     `${row.does && row.does !== row.description ? ' · ' + h(row.description) : ''}</p>${capParams(row)}</details></div>`;
 }
@@ -46,11 +50,11 @@ function capabilitySection(caps) {
   const head = `<div class="section-head"><h3>它能做什么 <span class="badge-count">${caps.rows.length}</span></h3>` +
     `<span title="${h(caps.source_name)}">由机器人自己报告</span></div>`;
   if (!caps.rows.length) return head + notice(h(caps.note || '尚无能力信息'));
-  const summary = `<p class="inline-note">其中 ${motion} 项会让机器人运动，调用前需要现场授权，并受设备端安全监督（限速、限位、急停）。</p>` +
-    `<details class="tech-detail"><summary>技术细节</summary><p class="inline-note">来源：${h(caps.source_name)}；名称、类型与安全级来自 NeuxMind 能力标准 v${h(caps.local_spec_version)}。</p></details>`;
   const versionNote = caps.spec_version && caps.spec_version !== caps.local_spec_version
-    ? notice(`设备按能力标准 v${h(caps.spec_version)} 声明，本机为 v${h(caps.local_spec_version)}；名称可能有差异。`, true) : '';
-  return head + (caps.note ? notice(h(caps.note)) : '') + versionNote + summary +
+    ? `<p class="inline-note">设备按能力标准 v${h(caps.spec_version)} 声明，本机为 v${h(caps.local_spec_version)}；名称可能有差异。</p>` : '';
+  const summary = `<p class="inline-note rd-cap-note">${motion ? `其中 ${motion} 项会让机器人运动，调用前需要现场授权，并受设备端安全监督（限速、限位、急停）。` : '这些能力都不会让机器人运动。'}</p>` +
+    `<details class="tech-detail"><summary>技术细节</summary><p class="inline-note">来源：${h(caps.source_name)}；名称、类型与安全级来自 NeuxMind 能力标准 v${h(caps.local_spec_version)}。</p>${versionNote}</details>`;
+  return head + (caps.note ? notice(h(caps.note)) : '') + summary +
     `<div class="cap-list">${caps.rows.map(capRow).join('')}</div>`;
 }
 
@@ -60,39 +64,94 @@ function installedSkillsSection(robot, skills) {
     button('安装技能包', 'skillpkg-open', 'small', robot.id, !skills.available) + '</div></div>';
   if (!skills.available) return head + notice(h(skills.error || '暂不能读取已安装技能'));
   if (!skills.items.length) {
-    return head + empty('这台机器人还没有安装技能包', '可以从示例技能里直接选一个安装；也可以从本地技能文件夹安装。平台会先检查兼容性。');
+    return head + '<p class="rd-empty">这台机器人还没有安装技能包。点“安装技能包”从示例里选一个，或从本地技能文件夹安装；平台会先检查兼容性。</p>';
   }
-  return head + skills.items.map(s =>
-    `<div class="contract-line"><div class="section-head"><b>${h(s.title)} <span class="mono skill-key">${h(s.id)}@${h(s.version)}</span>` +
-    `${s.compatible ? '' : ' ' + badge('与当前本体不兼容', 'bad')}</b>` +
-    `${skillRunButton(robot, s)}</div>` +
-    `<p>${h(s.summary || s.description || '')}</p><div class="tags">${s.requires.map(r => `<span class="tag">${h(r.title)}</span>`).join('')}</div></div>`
-  ).join('') + (skillRunIsSim(robot) ? '' : `<p class="inline-note">在真机上运行技能前要确认现场安全；要反复执行或交付的工作，请编排成“机器人应用”，完成现场测试后部署。</p>`);
+  return head + '<div class="rd-skill-list">' + skills.items.map(s => {
+    const text = s.summary || s.description || '';
+    return `<div class="contract-line rd-skill"><div class="section-head"><b>${h(s.title)} <span class="mono skill-key">${h(s.id)}@${h(s.version)}</span>` +
+      `${s.compatible ? '' : ' ' + badge('与当前本体不兼容', 'bad')}</b>` +
+      `${skillRunButton(robot, s)}</div>` +
+      `<p title="${h(text)}">${h(text)}</p></div>`;
+  }).join('') + '</div>' +
+    (skillRunIsSim(robot) ? '' : `<p class="inline-note">在真机上运行技能前要确认现场安全；要反复执行或交付的工作，请编排成“机器人应用”，完成现场测试后部署。</p>`);
+}
+
+// ---- Issue #103: the dialog in the order a person uses it. What the robot is (one line), the skills
+// to run, what it can do, its safety state, and everything else folded under its own name.
+const RD_FOLD_KEY = 'brain-robot-detail-folds';
+
+function rdFoldsOpen() {
+  try { return JSON.parse(sessionStorage.getItem(RD_FOLD_KEY) || '[]'); } catch { return []; }
+}
+
+function rdFold(key, title, hint, body) {
+  return `<details class="rd-fold" data-rd-fold="${h(key)}"${rdFoldsOpen().includes(key) ? ' open' : ''}>` +
+    `<summary><b>${h(title)}</b>${hint ? `<span>${h(hint)}</span>` : ''}</summary><div class="rd-fold-body">${body}</div></details>`;
+}
+
+function rdFoldRemember(key, open) {
+  const rest = rdFoldsOpen().filter(k => k !== key);
+  try { sessionStorage.setItem(RD_FOLD_KEY, JSON.stringify(open ? rest.concat(key) : rest)); } catch { /* optional convenience */ }
+}
+
+function robotDetailStrip(robot, caps, simulated) {
+  const product = [caps.vendor, caps.model].filter(Boolean).join(' ') || '—';
+  return `<div class="rd-strip"><div class="rd-facts">` +
+    `<div><b>连接</b><span>${status(robot.status)}${simulated ? ' ' + simBadge() : ''}${robotEstop(robot).latched ? ' ' + badge('急停已锁存', 'bad') : ''}</span></div>` +
+    `<div><b>品牌 / 型号</b>${h(product)}</div>` +
+    // Issue #32: the type a person chose, by the platform's list; what the device reports beside it when it differs.
+    (typeof bodyTypeDetail === 'function' ? bodyTypeDetail(robot) : `<div><b>形态</b>${h(familyNames[robot.family] || robot.family)}</div>`) +
+    `</div><div class="button-row">${button('重新读取', 'detail-robots', 'secondary small', robot.id)}` +
+    `${button('连接检查', 'robot-connect', 'secondary small', robot.id)}</div></div>`;
 }
 
 function robotDetailRender(d) {
   const robot = d.robot, caps = d.capabilities;
   const simulated = caps.simulated || robot.manifest?.simulated;
-  const meta = `<div class="detail-meta"><div><b>机器人</b>${h(robot.name)}${simulated ? ' ' + simBadge() : ''}</div>` +
-    // Issue #32: the type a person chose, by the platform's list; what the device reports beside it when it differs.
-    (typeof bodyTypeDetail === 'function' ? bodyTypeDetail(robot) : `<div><b>形态</b>${h(familyNames[robot.family] || robot.family)}</div>`) +
-    `<div><b>连接</b>${status(robot.status)}${robotEstop(robot).latched ? ' ' + badge('急停已锁存', 'bad') : ''}</div>` +
-    `<div><b>厂商 / 型号</b>${h(caps.vendor || '—')} / ${h(caps.model || '—')}</div></div>`;
-  const cloudLink = `<div class="contract-line"><b>需要模型？</b><p>在云平台账户中查看适合这台机器人能力的模型。</p>` +
-    `${button('查看云平台可用模型', 'cloud-models-for', 'secondary small', robot.id)}</div>`;
-  const advanced = caps.source === 'v2'
-    ? `<details class="page-purpose"><summary>设备安全设置与端侧推理运行时</summary>` +
-      `<p class="inline-note">端侧推理运行时：${h((caps.model_runtimes || []).join('、') || '未声明')}</p>${json(caps.safety)}</details>`
-    : '';
-  $('#dialog-content').querySelector('.dialog-body').innerHTML =
-    meta +
-    // ux05-fix (Q7-03/Q7-05): e-stop, latch guard, "stop not obeyed" and calibration, for real robots too.
-    (typeof safetyDetailSection === 'function' && robot.status === 'connected' ? safetyDetailSection(robot.id) : '') +
-    // §6.2: the latest conformance summary sits next to the capability table.
-    `<div class="detail-split"><div>${capabilitySection(caps)}</div><div>${adaptConformanceSummary(adaptLatestReport(robot.id), {run: adaptRunFor(robot.id)})}</div></div>` +
-    installedSkillsSection(robot, d.skills) + cloudLink + advanced +
-    `<div class="button-row">${button('重新读取', 'detail-robots', 'secondary small', robot.id)}` +
-    `${button('连接检查', 'robot-connect', 'secondary small', robot.id)}</div>`;
+  const report = adaptLatestReport(robot.id);
+  const conformance = adaptConformanceSummary(report, {run: adaptRunFor(robot.id)});
+  // §6.2: a conformance report sits next to the capability table; without one the place is not kept for it.
+  const split = `<div class="detail-split${report ? '' : ' rd-single'}"><div>${capabilitySection(caps)}</div>${report ? `<div>${conformance}</div>` : ''}</div>`;
+  // ux05-fix (Q7-03/Q7-05): e-stop, latch guard, "stop not obeyed" and calibration, for real robots too.
+  const safety = `<section class="rd-section rd-safety" id="rd-safety"><div class="rd-safety-grid">` +
+    (typeof safetyDetailSection === 'function' && robot.status === 'connected' ? safetyDetailSection(robot.id) : '') + '</div></section>';
+  const folds = (report ? '' : rdFold('conformance', '一致性测试', '还没有报告', conformance)) +
+    rdFold('models', '云平台模型', '', `<div class="contract-line"><b>需要模型？</b><p>在云平台账户中查看适合这台机器人能力的模型。</p>` +
+      `${button('查看云平台可用模型', 'cloud-models-for', 'secondary small', robot.id)}</div>`) +
+    (caps.source === 'v2' ? rdFold('device', '设备安全设置与端侧推理运行时', '',
+      `<p class="inline-note">端侧推理运行时：${h((caps.model_runtimes || []).join('、') || '未声明')}</p>${json(caps.safety)}`) : '');
+  const body = $('#dialog-content').querySelector('.dialog-body');
+  body.classList.add('rd-body');
+  body.innerHTML = robotDetailStrip(robot, caps, simulated) +
+    `<section class="rd-section rd-skills">${installedSkillsSection(robot, d.skills)}</section>` +
+    `<section class="rd-section rd-caps">${split}</section>` + safety +
+    `<div class="rd-folds">${folds}</div>`;
+}
+
+// What other page scripts add to the dialog after robotDetailRender (安全限值, 远程调用, 程序和场景数据)
+// goes to its place here: the limits beside the e-stop state, the other two each under a fold.
+function robotDetailArrange() {
+  const body = document.querySelector('#dialog-content .dialog-body.rd-body');
+  if (!body) return;
+  const grid = body.querySelector('.rd-safety-grid'), limits = body.querySelector('#safety-limits-section');
+  if (grid && limits && limits.parentElement !== grid) grid.append(limits);
+  if (grid && !grid.children.length) grid.closest('.rd-safety').hidden = true;
+  const folds = body.querySelector('.rd-folds');
+  [['#robot-bundles', 'bundles'], ['#remote-calls', 'remote']].forEach(([selector, key]) => {
+    const section = body.querySelector(selector);
+    if (!folds || !section || section.closest('[data-rd-fold="' + key + '"]')) return;
+    const head = section.querySelector('.section-head');
+    folds.insertAdjacentHTML('afterbegin', rdFold(key, head?.querySelector('h3')?.textContent || '', head?.querySelector('span')?.textContent || '', ''));
+    folds.firstElementChild.querySelector('.rd-fold-body').append(section);
+  });
+}
+
+if (typeof document !== 'undefined' && document.addEventListener) {
+  // toggle does not bubble: listen on the way down. A fold a person opened stays open over "重新读取".
+  document.addEventListener('toggle', e => {
+    const key = e.target?.dataset?.rdFold;
+    if (key) rdFoldRemember(key, e.target.open);
+  }, true);
 }
 
 // ---------------------------------------------------------------- skill packages

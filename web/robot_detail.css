@@ -1,0 +1,80 @@
+/* Issue #103: 机器人能力与技能 in the order a person uses it. One line of what the robot is, the skills
+   to run, what it can do, its safety state; everything else under a fold with its own name. */
+.rd-body{--rd-soft:#f6f8f2;--rd-hair:#e7ecdf;--rd-label:#8a9a80;display:flex;flex-direction:column;gap:26px}
+.rd-body>*{margin:0;min-width:0}
+
+/* ---- what the robot is: one line */
+.rd-strip{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;padding-bottom:16px;border-bottom:1px solid var(--rd-hair)}
+.rd-facts{display:flex;flex-wrap:wrap;gap:12px 0;min-width:0}
+.rd-facts>div{display:flex;flex-direction:column;gap:5px;padding:0 22px;border-left:1px solid var(--rd-hair);font-size:12.5px;color:var(--ink);min-width:0}
+.rd-facts>div:first-child{padding-left:0;border-left:0}
+.rd-facts>div>b{font-size:10px;font-weight:500;letter-spacing:.04em;color:var(--rd-label)}
+.rd-facts .body-type-reported{display:inline;margin:0 0 0 8px;font-size:10.5px}
+.rd-facts>div{flex-direction:row;flex-wrap:wrap;align-items:baseline;align-content:flex-start;column-gap:0}
+.rd-facts>div>b{flex-basis:100%}
+.rd-strip .button-row{margin:0}
+
+/* ---- sections */
+.rd-section>.section-head,.rd-caps .section-head{margin:0 0 12px}
+.rd-body .section-head h3{font-size:14px}
+.rd-body .badge-count{margin-left:4px}
+.rd-empty{margin:0;padding:14px 16px;border-radius:8px;background:var(--rd-soft);font-size:12px;line-height:1.7;color:var(--muted)}
+
+/* ---- skills: what a person came to run */
+.rd-skill-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:10px}
+.rd-skill-list+.inline-note{margin:10px 0 0}
+.rd-body .rd-skill{margin:0;padding:12px 14px;border:1px solid var(--rd-hair);border-radius:8px;background:#fff;min-width:0;transition:border-color .15s,box-shadow .15s}
+.rd-body .rd-skill:hover{border-color:#cfdcc2;box-shadow:0 2px 10px #24332e0d}
+.rd-skill>.section-head{margin:0;gap:10px;align-items:flex-start}
+.rd-skill>.section-head>b{display:flex;flex-direction:column;gap:3px;min-width:0;font-size:13px;line-height:1.4}
+.rd-skill .skill-key{font-size:10px;font-weight:400;color:var(--rd-label);overflow-wrap:anywhere}
+.rd-skill>.section-head .badge{align-self:flex-start}
+.rd-skill>p{margin:8px 0 0;font-size:11.5px;line-height:1.65;color:var(--muted);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+
+/* ---- capabilities: name and kind on one line, what it does on the next */
+.rd-caps .detail-split.rd-single{display:block}
+.rd-caps .rd-cap-note{margin:0 0 4px}
+.rd-caps .cap-list{grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr));gap:0 28px;margin:10px 0 0}
+.rd-caps .cap-row{border:0;border-top:1px solid var(--rd-hair);border-radius:0;padding:11px 0 10px;background:none}
+.rd-caps .cap-row.cap-nonstandard{border-top-style:dashed;background:none}
+.rd-caps .cap-name{align-items:center;gap:6px}
+.rd-caps .cap-name b{font-size:12.5px;color:var(--ink)}
+.rd-caps .cap-name .tag{font-size:9.5px;padding:1px 6px}
+.rd-caps .cap-tags{margin:0 0 0 auto;align-items:center;gap:6px;flex-wrap:nowrap}
+.cap-plain{font-size:10px;color:var(--rd-label);white-space:nowrap}
+.cap-plain+.cap-plain::before{content:"·";margin-right:6px}
+.rd-caps .cap-does{font-size:11.5px;line-height:1.6;color:var(--muted);margin:4px 0 2px}
+.rd-caps .cap-tech>summary{font-size:10px}
+
+/* ---- safety: the e-stop state and the limits side by side */
+.rd-safety-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:12px;align-items:start}
+.rd-safety-grid>.contract-line{margin:0;padding:14px 16px;border:1px solid var(--rd-hair);border-radius:8px;background:var(--rd-soft);min-width:0}
+.rd-safety-grid .section-head{margin:0 0 8px}
+.rd-safety-grid .section-head h3{font-size:13px}
+.rd-safety-grid .inline-note{margin:6px 0 0}
+.rd-safety-grid .latch-guard.ok{margin:0;padding:0;border:0;background:none;font-size:11.5px;line-height:1.65;color:var(--muted)}
+/* a stop that was not obeyed or a latched e-stop is the first thing on the page */
+.rd-body:has(#robot-safety [data-safety-alert]) .rd-safety,
+.rd-body:has(#robot-safety [data-action="robot-reset"]) .rd-safety{order:-1}
+.rd-body:has(#robot-safety [data-safety-alert]) .rd-strip,
+.rd-body:has(#robot-safety [data-action="robot-reset"]) .rd-strip{order:-2}
+
+/* ---- the rest, each under its own name */
+.rd-folds{border-top:1px solid var(--rd-hair)}
+.rd-fold{border-bottom:1px solid var(--rd-hair)}
+.rd-fold>summary{display:flex;align-items:center;gap:12px;padding:13px 2px;cursor:pointer;list-style:none;font-size:12.5px;color:var(--ink);border-radius:6px;transition:background-color .15s}
+.rd-fold>summary::-webkit-details-marker{display:none}
+.rd-fold>summary:hover{background:var(--rd-soft)}
+.rd-fold>summary>b{font-weight:500}
+.rd-fold>summary>span{font-size:11px;color:var(--rd-label);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rd-fold>summary::after{content:"";margin-left:auto;flex:none;width:7px;height:7px;border-right:1.5px solid var(--rd-label);border-bottom:1.5px solid var(--rd-label);transform:rotate(-45deg);transition:transform .15s}
+.rd-fold[open]>summary::after{transform:rotate(45deg)}
+.rd-fold-body{padding:2px 2px 18px}
+.rd-fold-body>.contract-line{margin:0}
+/* the fold already carries the section's name and its side note */
+.rd-fold-body>section>.section-head:first-child,.rd-fold-body>.adapt-block>.section-head:first-child{display:none}
+.rd-fold-body>section{margin:0;padding:0;border:0}
+.rd-fold-body .empty{padding:18px 0 6px}
+
+@media(max-width:600px){.rd-facts{flex-direction:column}.rd-facts>div{padding:0;border-left:0}.rd-caps .cap-name{flex-wrap:wrap}.rd-caps .cap-tags{flex-wrap:wrap;margin-left:0;flex-basis:100%}}
+@media(prefers-reduced-motion:reduce){.rd-skill,.rd-fold>summary,.rd-fold>summary::after{transition:none}}
