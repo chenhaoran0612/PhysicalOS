@@ -116,7 +116,7 @@ function duckShowRow(show, canRun, performing, bound, open) {
   const chip = `<span class="duck-chip duck-${duckEsc(show.status)}">${duckEsc(show.status_name)}</span>`;
   const scores = show.acceptance ? `<span class="duck-score"><b>${duckScore(a.fixed)}</b> 固定组</span><span class="duck-score"><b>${duckScore(a.independent)}</b> 独立组</span>` : '';
   const timed = show.seconds ? `<span>每段 ${duckEsc(duckSeconds(show.seconds))}</span>` : '';
-  const records = show.packaged || (show.history || []).length
+  const records = show.packaged || (show.history || []).length || show.curves
     ? `<button type="button" class="button small secondary" data-duck-evidence="${duckEsc(show.id)}" aria-expanded="${open ? 'true' : 'false'}">训练与验收</button>` : '';
   const buttons = (show.packaged
     ? `<button type="button" class="button small" data-duck-run="${duckEsc(show.id)}" ${canRun && !performing ? '' : 'disabled'}>运行</button>`
@@ -246,6 +246,56 @@ function duckTraining(evidence, task) {
       : '<p class="duck-ev-none">本机的训练看板没有应答，这个安装也没有带上训练进展，所以这里没有历次训练。</p>');
 }
 
+// ---------------------------------------------------------------- issue #101: the curves of every training run
+const DUCK_CURVE = {width: 560, height: 150, left: 46, right: 8, top: 10, bottom: 22};
+const DUCK_CURVE_PARTS = [[1, '平均回报', '每一回合的奖励总和，在并行的机器人上取平均'], [2, '平均回合长度（步）', '一回合走了多少步才结束；越接近整段动作的长度，中途摔倒越少']];
+function duckCurveNumber(value) {
+  const size = Math.abs(value);
+  if (!size) return '0';
+  return size >= 1000 ? String(Math.round(value)) : size >= 10 ? value.toFixed(0) : value.toFixed(1);
+}
+// One chart: every run a line over the iterations, the delivered run drawn last and marked where the model was taken.
+function duckCurveChart(curves, column, name) {
+  const runs = curves.runs, all = runs.flatMap(r => r.points);
+  const x0 = Math.min(...runs.map(r => r.first)), x1 = Math.max(...all.map(p => p[0]));
+  const y0 = Math.min(0, ...all.map(p => p[column])), y1 = Math.max(...all.map(p => p[column]));
+  const g = DUCK_CURVE, w = g.width - g.left - g.right, h = g.height - g.top - g.bottom;
+  const px = v => (g.left + (x1 > x0 ? (v - x0) / (x1 - x0) : 0.5) * w).toFixed(1);
+  const py = v => (g.top + h - (y1 > y0 ? (v - y0) / (y1 - y0) : 0.5) * h).toFixed(1);
+  const mark = curves.delivered, chosen = mark ? runs.find(r => r.number === mark.run) : null;
+  const line = (run, kind) => `<polyline class="duck-curve-${kind}" points="${run.points.map(p => `${px(p[0])},${py(p[column])}`).join(' ')}"/>`;
+  let dot = '';
+  if (chosen) {
+    const at = chosen.points.reduce((best, p) => Math.abs(p[0] - mark.iteration) < Math.abs(best[0] - mark.iteration) ? p : best);
+    dot = `<line class="duck-curve-at" x1="${px(mark.iteration)}" x2="${px(mark.iteration)}" y1="${g.top}" y2="${g.top + h}"/>`
+      + `<circle class="duck-curve-dot" cx="${px(mark.iteration)}" cy="${py(at[column])}" r="3.5"/>`;
+  }
+  const label = `${name}：${runs.length} 次训练，迭代 ${x0} 到 ${x1}，数值 ${duckCurveNumber(y0)} 到 ${duckCurveNumber(y1)}`
+    + (chosen ? `；交付的版本在第 ${mark.iteration} 次迭代` : '');
+  return `<svg class="duck-curve" viewBox="0 0 ${g.width} ${g.height}" role="img" aria-label="${duckEsc(label)}">`
+    + `<line class="duck-curve-axis" x1="${g.left}" x2="${g.left + w}" y1="${g.top + h}" y2="${g.top + h}"/>`
+    + `<text class="duck-curve-tick" x="${g.left - 6}" y="${g.top + 4}" text-anchor="end">${duckCurveNumber(y1)}</text>`
+    + `<text class="duck-curve-tick" x="${g.left - 6}" y="${g.top + h}" text-anchor="end">${duckCurveNumber(y0)}</text>`
+    + `<text class="duck-curve-tick" x="${g.left}" y="${g.height - 6}">${x0}</text>`
+    + `<text class="duck-curve-tick" x="${g.left + w}" y="${g.height - 6}" text-anchor="end">第 ${x1} 次迭代</text>`
+    + runs.filter(r => r !== chosen).map(r => line(r, 'run')).join('') + (chosen ? line(chosen, 'chosen') : '') + dot + '</svg>';
+}
+function duckCurves(curves) {
+  if (!curves || !Array.isArray(curves.runs) || !curves.runs.length) return '';
+  const runs = curves.runs, mark = curves.delivered, chosen = mark ? runs.find(r => r.number === mark.run) : null;
+  const first = Math.min(...runs.map(r => r.first)), last = Math.max(...runs.map(r => r.last));
+  const sum = `有日志的训练 <b>${runs.length}</b> 次，迭代从第 <b>${first}</b> 次到第 <b>${last}</b> 次。`
+    + (chosen ? `交付的版本出自 <b>${duckEsc(chosen.label)}</b> 的第 <b>${mark.iteration}</b> 次迭代（绿线和圆点）。` : '还没有交付的版本。')
+    + (first > 0 ? `第 ${first} 次迭代之前的日志没有留下。` : '');
+  const rows = runs.slice().reverse().map(r => { const end = r.points[r.points.length - 1];
+    return `<tr${r === chosen ? ' data-chosen="true"' : ''}><td>${duckEsc(r.label)}${r === chosen ? ' · 交付的版本' : ''}</td><td>${r.first} – ${r.last}</td>`
+      + `<td>${duckCurveNumber(end[1])}</td><td>${duckCurveNumber(end[2])}</td></tr>`; }).join('');
+  return `<section class="duck-ev-curves" aria-label="训练曲线"><h4>训练曲线</h4><p class="duck-ev-sum">${sum}</p><div class="duck-curve-grid">`
+    + DUCK_CURVE_PARTS.map(([column, name, hint]) => `<figure><figcaption><b>${name}</b><span>${hint}</span></figcaption>${duckCurveChart(curves, column, name)}</figure>`).join('')
+    + `</div><details class="duck-curve-runs"><summary>每次训练的结束数值</summary><div class="table-wrap"><table class="duck-table"><thead><tr><th>训练</th><th>迭代</th><th>结束时的平均回报</th><th>结束时的回合长度</th></tr></thead><tbody>${rows}</tbody></table></div></details>`
+    + (curves.source ? `<p class="duck-ev-none">数据来源：${duckEsc(curves.source)}。一条线是一次训练；后一次通常从前一次的某个检查点接着训练，所以迭代范围会重叠。</p>` : '') + '</section>';
+}
+
 function duckVersions(evidence) {
   return `<ol class="duck-ev-versions">${(evidence.versions || []).map(v => `<li data-current="${v.current ? 'true' : 'false'}"><div><b>${duckEsc(duckVersionName(v))}</b>`
     + `<span>${v.current ? (v.in_kit ? '随这个安装带来' : '这个安装里没有它的模型包') : '旧版本，不随这个安装带来'}</span></div>`
@@ -265,6 +315,7 @@ function duckEvidenceBlock(evidence, training) {
   return head + '<div class="duck-ev-grid">'
     + `<section aria-label="训练过程"><h4>训练过程</h4>${duckTraining(evidence, task)}</section>`
     + `<section aria-label="验收结果"><h4>验收结果</h4>${duckAcceptance(evidence)}</section></div>`
+    + duckCurves(evidence.curves)
     + `<section class="duck-ev-history" aria-label="历次版本"><h4>历次交付的版本</h4>${duckVersions(evidence)}</section>`;
 }
 

@@ -295,6 +295,40 @@ class Hub(Case):
         self.assertEqual({p['robot_id'] for p in asked}, {'robot-wonder'})
 
 
+class Curves(Case):
+    """Issue #101, second round: how each training run went, from the kit's curves.json."""
+
+    def test_a_models_records_come_with_the_curves_of_every_training_run(self):
+        curves = self.app.wonderduck.evidence({'show': 'nod'})['curves']
+        self.assertEqual([(r['number'], r['label'], r['first'], r['last'], r['logged']) for r in curves['runs']],
+                         [(1, 'v1', 0, 3, 300), (2, 'v2', 2, 5, 400)])
+        self.assertEqual(curves['runs'][0]['points'], [[0, 1.5, 20.0], [1, 2.5, 40.0], [3, 6.0, 80.0]])     # malformed rows are dropped
+        self.assertEqual(curves['delivered'], {'run': 2, 'iteration': 4})
+        self.assertEqual(curves['source'], '训练服务器上每次训练的日志')
+
+    def test_the_page_is_told_which_shows_have_curves_and_the_other_duck_has_none(self):
+        kits = {k['profile_id']: k for k in self.app.snapshot()['duck_kits']}
+        self.assertEqual([s['curves'] for s in kits[wonderduck_kit.PROFILE_ID]['shows']], [True, False, False])
+        self.assertEqual([s['curves'] for s in kits[duck_kit.PROFILE_ID]['shows']], [False])
+        self.assertIsNone(self.app.wonderduck.evidence({'show': 'fall'})['curves'])
+        self.assertIsNone(self.app.duck.evidence({'show': 'nod'})['curves'])
+
+    def test_a_curves_file_that_is_not_one_shows_nothing(self):
+        path = self.kit / wonderduck_kit.KIT_SUBDIR / duck_kit.CURVES_FILE
+        made = ws.curves('nod')
+        for text in ('not json', '[]', json.dumps({'shows': {'nod': {'runs': 'x'}}}), json.dumps({'shows': {'nod': {'runs': [{'points': [[-1, 1, 1]]}]}}})):
+            path.write_text(text, encoding='utf-8')
+            self.assertIsNone(duck_kit.read_curves(path, 'nod'), text)
+        # a delivered mark outside the run it names is not shown
+        made['shows']['nod']['delivered'] = {'run': 1, 'iteration': 99}
+        path.write_text(json.dumps(made), encoding='utf-8')
+        self.assertIsNone(duck_kit.read_curves(path, 'nod')['delivered'])
+        self.assertFalse(self.app.wonderduck.catalog()['shows'][1]['curves'])
+        path.unlink()
+        self.assertIsNone(self.app.wonderduck.evidence({'show': 'nod'})['curves'])
+        self.assertEqual([s['curves'] for s in self.app.wonderduck.catalog()['shows']], [False, False, False])
+
+
 @unittest.skipUnless(HAVE_MUJOCO and (REAL_KIT / wonderduck_kit.KIT_SUBDIR / 'kit.json').is_file() and os.environ.get('NX_DUCK_REAL_KIT'),
                      'needs a built kit with the WonderDuck packages and NX_DUCK_REAL_KIT=1')
 class RealKit(unittest.TestCase):

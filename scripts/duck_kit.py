@@ -227,6 +227,12 @@ def collect_wonderduck(source, private):
         say('  已保存 WonderDuck 的训练记录')
     else:
         say('  没有找到 WonderDuck 的训练记录')
+    curves = source / WONDERDUCK_DELIVERY / duck_kit.CURVES_FILE
+    if curves.is_file() and duck_kit.MAX_CURVES_BYTES >= curves.stat().st_size:
+        shutil.copyfile(curves, private / duck_kit.CURVES_FILE)
+        say('  已保存 WonderDuck 的训练曲线')
+    else:
+        say('  没有找到 WonderDuck 的训练曲线')
     return problems
 
 
@@ -248,9 +254,12 @@ def build_wonderduck(out, private):
     training = private / 'training.json'
     if training.is_file():
         shutil.copyfile(training, place / 'training.json')
+    curves = private / duck_kit.CURVES_FILE
+    if curves.is_file():
+        shutil.copyfile(curves, place / duck_kit.CURVES_FILE)
     (place / 'NOTICE.txt').write_text(WONDERDUCK_NOTICE, encoding='utf-8')
     kit = {'schema': 'duck.kit.v1', 'built_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), 'shows': shows,
-           'engine': {**wonderduck_kit.ENGINE, 'shared': True}, 'training': training.is_file(), 'recordings': None}
+           'engine': {**wonderduck_kit.ENGINE, 'shared': True}, 'training': training.is_file(), 'curves': curves.is_file(), 'recordings': None}
     (place / 'kit.json').write_text(json.dumps(kit, ensure_ascii=False, indent=1), encoding='utf-8')
     size = sum(p.stat().st_size for p in place.rglob('*') if p.is_file())
     say(f'WonderDuck：{len(shows)} 个技能模型包，共 {size / 1e6:.1f} MB → {place}')

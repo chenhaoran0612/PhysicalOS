@@ -96,6 +96,19 @@ const WONDER = 'hiwonder-wonderduck', MICRO = 'microduck-adp102';
   must(await panel.locator('.duck-cases').count() === 3, 'The sweep is not one table next to the two groups');
   if (!real) must(text.includes('延迟 3 步 · 6.4 V · 摩擦 0.4') && text.includes('第 9.33 秒摔倒') && text.includes('0.94 N·m'), 'The made-up records are not shown as written');
   await shot('wonderduck-04-records');
+  // ---- the curves of every training run: two charts, the delivered run marked, a table behind a disclosure
+  const curves = panel.locator('.duck-ev-curves');
+  await curves.waitFor({timeout: 10000});
+  must(await curves.locator('svg.duck-curve').count() === 2, 'The training curves are not two charts');
+  must(await curves.locator('.duck-curve-dot').count() === 2 && await curves.locator('polyline.duck-curve-chosen').count() === 2, 'The delivered run is not marked in both charts');
+  const told = await curves.innerText();
+  must(real ? /有日志的训练 16 次/.test(told) && told.includes('v17') && told.includes('8750') : /有日志的训练 2 次/.test(told) && told.includes('v2'),
+    'The sentence above the curves does not name the runs and the delivered one: ' + told.slice(0, 200));
+  const box = await curves.locator('svg.duck-curve').first().boundingBox();
+  must(box && box.width > 200 && box.height > 50, 'The chart has no size: ' + JSON.stringify(box));
+  await curves.locator('summary').click();
+  must(await curves.locator('tbody tr').count() === (real ? 16 : 2) && await curves.locator('tr[data-chosen]').count() === 1, 'The table of runs is not complete');
+  await shot('wonderduck-curves');
   await panel.locator('[data-duck-evidence-close]').click();
 
   // ---- its replay is its own (both ducks may have a show of the same name)

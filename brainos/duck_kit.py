@@ -46,6 +46,8 @@ DEFAULT_DASHBOARD = 'http://127.0.0.1:8767'
 DASHBOARD_TIMEOUT_S = 30
 TRAINING_FRESH_S = 120                 # issue #79: one read of the dashboard costs seconds of CPU and ~0.5 GB at its peak
 MAX_TRAINING_BYTES = 512 * 1024 * 1024  # the dashboard's answer, unpacked (151 MB on 2026-11-28)
+CURVES_FILE = 'curves.json'
+MAX_CURVES_BYTES, MAX_CURVE_RUNS, MAX_CURVE_POINTS = 4 * 1024 * 1024, 200, 120   # issue #101: the kit's curves.json
 MAX_SNAPSHOT_BYTES = 64 * 1024 * 1024    # the kit's copy is the trimmed data (about 0.1 MB)
 MAX_TRAINING_ROUNDS = 400
 MAX_EVENTS = 600
@@ -327,6 +329,46 @@ TRAINING_FIELDS = frozenset((
     'historical_models', 'fixed', 'confirmation', 'zero', 'seeds', 'duration', 'min_s', 'max_s', 'training_device'))
 
 
+def _number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and value == value and abs(value) < 1e12
+
+
+def read_curves(path, show_id):
+    """The training curves of one show from a kit's ``curves.json`` (issue #101), or ``None``: every training
+    run that left a log as a line of ``[iteration, mean reward, mean episode length]``, and which run and
+    iteration the delivered model came from. The file is somebody else's data: only well-formed rows are kept."""
+    try:
+        if path.stat().st_size > MAX_CURVES_BYTES:
+            return None
+        data = json.loads(path.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return None
+    shows = data.get('shows') if isinstance(data, dict) else None
+    entry = shows.get(show_id) if isinstance(shows, dict) else None
+    if not isinstance(entry, dict) or not isinstance(entry.get('runs'), list):
+        return None
+    runs = []
+    for number, run in enumerate(entry['runs'][:MAX_CURVE_RUNS], 1):
+        points = [[int(p[0]), float(p[1]), float(p[2])] for p in (run.get('points') if isinstance(run, dict) else None) or []
+                  if isinstance(p, list) and len(p) == 3 and all(map(_number, p)) and p[0] >= 0][:MAX_CURVE_POINTS]
+        if not points:
+            continue
+        label = run.get('label') if isinstance(run.get('label'), str) and run['label'].strip() else f'第 {number} 次'
+        first = run.get('first')                    # the log's own first iteration: thinning moved the first point a little later
+        first = first if isinstance(first, int) and not isinstance(first, bool) and 0 <= first <= points[0][0] else points[0][0]
+        runs.append({'number': number, 'label': label.strip()[:40], 'first': first, 'last': points[-1][0],
+                     'logged': run['logged'] if isinstance(run.get('logged'), int) and not isinstance(run['logged'], bool) else len(points),
+                     'points': points})
+    if not runs:
+        return None
+    delivered = entry.get('delivered') if isinstance(entry.get('delivered'), dict) else {}
+    at = delivered.get('iteration')
+    chosen = next((r for r in runs if r['number'] == delivered.get('run') and _number(at) and r['first'] <= at <= r['last']), None)
+    return {'runs': runs, 'delivered': {'run': chosen['number'], 'iteration': int(at)} if chosen else None,
+            'source': data['source'].strip()[:120] if isinstance(data.get('source'), str) else '',
+            'generated_at': data['generated_at'] if _number(data.get('generated_at')) else None}
+
+
 def _slim(pairs):
     return {key: value for key, value in pairs if key in TRAINING_FIELDS}
 
@@ -449,12 +491,13 @@ class DuckKit:
     def catalog(self):
         """The skill models for the page (part of the state the page reads; nothing here changes on a timer)."""
         kit, problem = read_kit(self._dir()) or {}, self.problem()
-        shows = []
+        shows, curved = [], self._curved()
         for show in self.p.SHOWS:
             shows.append({'id': show['id'], 'title': show['title'], 'summary': show['summary'], 'status': show['status'],
                           'status_name': STATUS_NAMES[show['status']], 'origin': show.get('origin'),
                           'acceptance': show.get('acceptance'), 'note': show.get('note', ''),
                           'sha256': show.get('sha256', ''), 'packaged': bool(self._zip(show)),
+                          'curves': show['id'] in curved,              # issue #101: the kit has its training curves
                           # issue #67: a model with a package is a skill of the robot
                           'skill': duck_skills.describe(show) if show.get('package') else None,
                           # issue #79: its time on the show clock, its own independent group, the versions before it
@@ -562,6 +605,7 @@ class DuckKit:
                 groups.append({**group, 'cases': cases})
             records = {**records, 'groups': groups}
         return {'show': show['id'], 'title': show['title'], 'records': records, 'problem': problem,
+                'curves': read_curves(self._dir() / CURVES_FILE, show['id']),          # issue #101: how each training run went
                 'versions': [{'current': current, 'round': v['origin']['round'], 'update': v['origin']['update'], 'steps': v['origin'].get('steps'),
                               'device': v['origin'].get('device', ''), 'acceptance': v['acceptance'], 'seconds': v.get('seconds'),
                               'independent_from': v.get('independent_from'), 'package': v['package'], 'sha256': v['sha256'],
@@ -776,6 +820,22 @@ class DuckKit:
                 'has_frame': (view / 'frame.png').is_file()}
 
     # ------------------------------------------------------------ training
+    def _curved(self):
+        """The ids of the shows the kit's curves.json speaks of (read again only when the file changes)."""
+        path = self._dir() / CURVES_FILE
+        try:
+            stat = path.stat()
+            key = (str(path), stat.st_mtime_ns, stat.st_size)
+        except OSError:
+            return frozenset()
+        with self.lock:
+            if getattr(self, '_curved_key', None) == key:
+                return self._curved_ids
+        ids = frozenset(show['id'] for show in self.p.SHOWS if read_curves(path, show['id']))
+        with self.lock:
+            self._curved_key, self._curved_ids = key, ids
+        return ids
+
     def _snapshot(self):
         try:
             path = self._dir() / 'training.json'
