@@ -215,7 +215,12 @@ class SimRobots:
                 self.platform.store.put('robots', robot)
                 raise ValueError(str(exc)) from None
             with self.lock:
-                self.procs[robot_id] = proc
+                stale = self.closed                # close() ran while it started: nobody would stop this child
+                if not stale:
+                    self.procs[robot_id] = proc
+            if stale:
+                proc.stop()
+                raise ValueError('桌面服务正在退出')
             robot = self.platform.store.get('robots', robot_id)
             robot['endpoint'] = url
             robot['sim'].update(state='running', started_at=now())
