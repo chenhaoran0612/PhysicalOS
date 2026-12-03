@@ -311,6 +311,32 @@ def duck_smoke(backend,work):
     return {'duck':'ok','duck_show':ready['task'],'duck_engine':ready['mujoco'],'duck_steps':done['steps'],'duck_frame':(work/'view'/'frame.png').is_file()}
 
 
+def wonderduck_smoke(backend,work):
+    """Issue #101: the same for the WonderDuck: one of its skill models (an ONNX skill run through its package's own
+    runner and judge) is performed by the frozen backend on the packaged engine. Its packages import more of the
+    standard library than the bundle's own code does; a module the bundle lacks shows here."""
+    kit=backend.parent/'_internal'/'duck_kit'
+    packages=sorted((kit/'wonderduck'/'shows').glob('*.zip')) if (kit/'wonderduck'/'kit.json').is_file() else []
+    if not packages or not (kit/'engine'/'mujoco').is_dir():
+        return {'wonderduck':'no packages in this build'}
+    sys.path.insert(0,str(ROOT));from brainos import duck_kit
+    work=pathlib.Path(work)/'wonderduck';done={}
+    for path in packages:                       # every show has its own judge code: each is loaded and performed once
+        package=duck_kit.unpack(path,work/path.stem/'package')
+        child=subprocess.Popen([str(backend),'--nx-duck-engine','--package',str(package),'--view',str(work/path.stem/'view'),'--engine',str(kit/'engine')],
+                               stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,cwd=str(work))
+        try:
+            ready=json.loads(child.stdout.readline() or '{}')
+            assert ready.get('event')=='ready' and ready.get('mujoco')==duck_kit.ENGINE['mujoco'],(path.stem,ready,child.stderr.read()[-1500:] if child.poll() is not None else '')
+            child.stdin.write(json.dumps({'cmd':'show','id':'smoke'})+'\n');child.stdin.flush()
+            ended=next((e for e in map(json.loads,child.stdout) if e.get('event')=='done'),None)
+        finally:
+            child.stdin.close();child.wait(15)
+        assert ended and ended.get('success') is True,(path.stem,ended)
+        done[path.stem]=ended['steps']
+    return {'wonderduck':'ok','wonderduck_steps':done}
+
+
 def freeze_check(out=None):
     """Freeze the backend with the same arguments as the Mac build (current OS) and smoke-test it."""
     out=pathlib.Path(out or tempfile.mkdtemp(prefix='neuxmind-freeze-'))
@@ -326,6 +352,7 @@ def freeze_check(out=None):
         result.update(mujoco_smoke(backend,work))   # issue #51
     with tempfile.TemporaryDirectory(prefix='neuxmind-freeze-duck-') as work:
         result.update(duck_smoke(backend,work))   # issue #63
+        result.update(wonderduck_smoke(backend,work))   # issue #101
     print(json.dumps({'ok':True,'bundle':str(out/'dist'/'brainos-server'),**result},ensure_ascii=False,indent=2))
     return result
 

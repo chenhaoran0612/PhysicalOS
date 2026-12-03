@@ -37,8 +37,31 @@ INDEPENDENT_SEEDS = tuple(range(1_991_724_000, 1_991_724_010))
 ACCEPTANCE = (('fixed', FIXED), ('independent', INDEPENDENT))
 
 
-def _independent_id(first):
+def _independent_id(first, show=None):
+    if show is not None and _tag(show) != 'duck':
+        return f'{_ids(show)[4]}-{first}'
     return INDEPENDENT if first in (None, INDEPENDENT_SEEDS[0]) else f'{INDEPENDENT}-{first}'
+
+
+# Issue #101: a second duck (the WonderDuck) has skill models too. Its shows say which duck they are of
+# (``hub``, ``kit``, ``vendor``, ``model``, ``skill_prefix`` in brainos/wonderduck_kit.py); a show without
+# these is the Microduck's and keeps every id it had.
+def _tag(show):
+    return show.get('hub') or 'duck'
+
+
+def _ids(show):
+    """The id prefixes of a duck's model, version and evaluation, and the ids of its fixed and independent sets."""
+    tag = _tag(show)
+    return f'hubm-{tag}-', f'hubv-{tag}-', f'hube-{tag}-', f'hubs-{tag}-fixed', f'hubs-{tag}-independent'
+
+
+def _duck_product(show):
+    return {'vendor': show.get('vendor') or duck_kit.VENDOR, 'model': show.get('model') or duck_kit.MODEL}
+
+
+def _skill_name(show):
+    return (show.get('skill_prefix') or 'duck.') + show['id']
 ACCEPTANCE_SOURCE = '训练项目的验收记录'
 EVALUATION, TRAINING = 'evaluation', 'training'
 PURPOSES = {EVALUATION: '评测集', TRAINING: '训练集'}
@@ -97,9 +120,9 @@ class ModelHub:
         self.lock = threading.RLock()
         self.runner = Runner(self)
         # What an evaluation asks of a simulated duck; the tests put a made-up duck here.
-        self.perform = lambda p: platform.duck.perform(p)
-        self.status = lambda p: platform.duck.status(p)
-        self.halt = lambda p: platform.duck.stop(p)
+        self.perform = lambda p: self._duck_of(p).perform(p)
+        self.status = lambda p: self._duck_of(p).status(p)
+        self.halt = lambda p: self._duck_of(p).stop(p)
         self.poll_s = 0.2
         self._forget_removed()
         self.files.sweep(self._claimed())
@@ -145,10 +168,39 @@ class ModelHub:
             self.platform.audit('hub.removed_show_forgotten', {'shows': list(duck_kit.REMOVED), 'records': count})
         return count
 
+    # ------------------------------------------------------------ the ducks (issue #101: more than one)
+    def _kits(self):
+        return list(getattr(self.platform, 'ducks', None) or [self.platform.duck])
+
+    def _duck_of(self, p):
+        """The kit of the simulated duck a request names."""
+        choose = getattr(self.platform, 'duck_for', None)
+        return choose(p) if choose else self.platform.duck
+
+    def _kit(self, show):
+        return next((kit for kit in self._kits() if kit.p.PROFILE_ID == show.get('kit')), self.platform.duck)
+
+    def _shows(self):
+        return [show for kit in self._kits() for show in kit.p.SHOWS]
+
+    def _show(self, model):
+        """The show a built-in model is of, or ``None``."""
+        key = model.get('id') if isinstance(model, dict) else model
+        if not isinstance(key, str) or not key.startswith('hubm-'):
+            return None
+        return next((show for show in self._shows() if _ids(show)[0] + show['id'] == key), None)
+
     def runnable_show(self, show):
-        """Whether this installation has the package of a duck's skill model."""
+        """Whether this installation has the package of a (Micro)duck's skill model."""
         found = duck_kit.BY_ID.get(show)
         return bool(found and found.get('package') and self.platform.duck._zip(found))
+
+    def _runnable(self, model):
+        """The same for a built-in model of any duck (issue #101)."""
+        show = self._show(model)
+        if show is None or _tag(show) == 'duck':
+            return self.runnable_show(model.get('show'))
+        return bool(show.get('package') and self._kit(show)._zip(show))
 
     def known_duck(self, robot_id):
         """Whether ``robot_id`` is a simulated duck of this account (asked before an evaluation is recorded)."""
@@ -157,10 +209,14 @@ class ModelHub:
         except ValueError:
             return False
 
+    def _same_duck(self, robot_id, show):
+        """Issue #101: whether the simulated duck is of the brand and model the show's model was trained for."""
+        return self._duck_of({'robot_id': robot_id}) is self._kit(show)
+
     @staticmethod
     def _duck_model(show):
-        return {'id': DUCK_MODEL + show['id'], 'name': show['title'], 'category': catalog.MOTION, 'summary': show['summary'],
-                'product': {'vendor': duck_kit.VENDOR, 'model': duck_kit.MODEL}, 'builtin': True, 'show': show['id'],
+        return {'id': _ids(show)[0] + show['id'], 'name': show['title'], 'category': catalog.MOTION, 'summary': show['summary'],
+                'product': _duck_product(show), 'builtin': True, 'show': show['id'], 'kit': show.get('kit') or duck_kit.PROFILE_ID,
                 'note': show.get('note', ''), 'created_at': ''}
 
     @staticmethod
@@ -168,7 +224,7 @@ class ModelHub:
         """A version of a duck's skill model: the package in the kit, or (issue #79) one that came with an earlier release."""
         version = version or show
         origin, current = version.get('origin') or {}, version is show
-        return {'id': f"{DUCK_VERSION}{show['id']}-{version['sha256'][:12]}", 'model_id': DUCK_MODEL + show['id'],
+        return {'id': f"{_ids(show)[1]}{show['id']}-{version['sha256'][:12]}", 'model_id': _ids(show)[0] + show['id'],
                 'label': f"第 {origin.get('round', '?')} 轮 · 第 {origin.get('update', '?')} 次更新", 'builtin': True, 'round_id': '',
                 'superseded': not current,
                 'files': [{'id': '', 'filename': version['package'], 'size': None, 'sha256': version['sha256']}],
@@ -178,31 +234,41 @@ class ModelHub:
     def _duck_versions(self, show):
         return [self._duck_version(show, version) for version, _current in duck_kit.versions(show)]
 
-    @staticmethod
-    def _duck_sets():
-        base = {'purpose': EVALUATION, 'category': catalog.MOTION, 'product': {'vendor': duck_kit.VENDOR, 'model': duck_kit.MODEL},
-                'targets': {}, 'source': '训练项目登记的起姿', 'file': None, 'builtin': True, 'created_at': ''}
-        found = {FIXED: {**base, 'id': FIXED, 'name': '固定起姿组', 'seeds': list(FIXED_SEEDS), 'count': len(FIXED_SEEDS),
-                         'description': '训练时每次评估都用的十个起姿，所有模型和版本都一样。'}}
-        for show in duck_kit.SHOWS:
-            for version, _current in duck_kit.versions(show):
-                key = _independent_id(version.get('independent_from'))
-                if key in found:
-                    continue
-                seeds = duck_kit.seed_group(version['independent_from']) if version.get('independent_from') else INDEPENDENT_SEEDS
-                origin = version.get('origin') or {}
-                found[key] = {**base, 'id': key, 'name': f"独立起姿组 · {show['title']} 第 {origin.get('round', '?')} 轮",
-                              'seeds': list(seeds), 'count': len(seeds),
-                              'description': '为这一版在训练前登记好、训练中从不使用的十个起姿，用来确认模型不是只会固定的那十个。'}
-        if INDEPENDENT not in found:                 # the id issue #71 gave it stays usable for what refers to it
-            found[INDEPENDENT] = {**base, 'id': INDEPENDENT, 'name': '独立起姿组', 'seeds': list(INDEPENDENT_SEEDS), 'count': len(INDEPENDENT_SEEDS),
-                                  'description': '训练前就登记好、训练中从不使用的十个起姿，用来确认模型不是只会固定的那十个。'}
+    def _duck_sets(self):
+        found = {}
+        for kit in self._kits():
+            shows = list(kit.p.SHOWS)
+            if not shows:
+                continue
+            ours = _tag(shows[0]) == 'duck'
+            fixed = _ids(shows[0])[3]
+            fixed_seeds = FIXED_SEEDS if ours else duck_kit.seed_group(kit.p.HOME_SEEDS[0])
+            base = {'purpose': EVALUATION, 'category': catalog.MOTION, 'product': _duck_product(shows[0]),
+                    'targets': {}, 'source': '训练项目登记的起姿', 'file': None, 'builtin': True, 'created_at': ''}
+            found[fixed] = {**base, 'id': fixed, 'name': '固定起姿组' if ours else f"{_duck_product(shows[0])['model']} 的固定起姿",
+                            'seeds': list(fixed_seeds), 'count': len(fixed_seeds),
+                            'description': '训练时每次评估都用的十个起姿，所有模型和版本都一样。'}
+            for show in shows:
+                for version, _current in duck_kit.versions(show):
+                    key = _independent_id(version.get('independent_from'), show)
+                    if key in found:
+                        continue
+                    seeds = (version.get('independent_seeds') or
+                             (duck_kit.seed_group(version['independent_from']) if version.get('independent_from') else INDEPENDENT_SEEDS))
+                    origin = version.get('origin') or {}
+                    named = '独立起姿组' if ours else f"{_duck_product(show)['model']} 的独立起姿"
+                    found[key] = {**base, 'id': key, 'name': f"{named} · {show['title']} 第 {origin.get('round', '?')} 轮",
+                                  'seeds': list(seeds), 'count': len(seeds),
+                                  'description': '为这一版在训练前登记好、训练中从不使用的十个起姿，用来确认模型不是只会固定的那十个。'}
+            if ours and INDEPENDENT not in found:        # the id issue #71 gave it stays usable for what refers to it
+                found[INDEPENDENT] = {**base, 'id': INDEPENDENT, 'name': '独立起姿组', 'seeds': list(INDEPENDENT_SEEDS), 'count': len(INDEPENDENT_SEEDS),
+                                      'description': '训练前就登记好、训练中从不使用的十个起姿，用来确认模型不是只会固定的那十个。'}
         return list(found.values())
 
     def _duck_records(self, show):
         """Issue #79: the accepted episodes of the package in the kit, by group (``{}`` when it has none)."""
         try:
-            found = self.platform.duck.evidence({'show': show['id']}).get('records') or {}
+            found = self._kit(show).evidence({'show': show['id']}).get('records') or {}
         except (CodedError, ValueError, OSError):
             return {}
         return {group['id']: group for group in found.get('groups', [])}
@@ -224,16 +290,16 @@ class ModelHub:
         for version, current in duck_kit.versions(show):
             groups = self._duck_records(show) if current else {}
             version_id = self._duck_version(show, version)['id']
-            legacy = version.get('legacy') or 'independent_from' not in version
-            for key, set_id in ((key, FIXED if key == 'fixed' else _independent_id(version.get('independent_from'))) for key, _old in ACCEPTANCE):
+            legacy = _tag(show) == 'duck' and (version.get('legacy') or 'independent_from' not in version)
+            for key, set_id in ((key, _ids(show)[3] if key == 'fixed' else _independent_id(version.get('independent_from'), show)) for key, _old in ACCEPTANCE):
                 passed, total = (version.get('acceptance') or {}).get(key) or (None, None)
                 if not total:
                     continue
                 cases = [{**{k: c.get(k) for k in ('seed', 'success', 'steps', 'duration_s', 'return', 'recording')},
                           'reason': '' if c.get('success') else c.get('reason', '')}            # a passed episode needs no reason
                          for c in (groups.get(key) or {}).get('cases', [])]
-                results.append({'id': f"{DUCK_EVAL}{show['id']}-{key}" if legacy else f"{DUCK_EVAL}{show['id']}-{version['sha256'][:12]}-{key}",
-                                'model_id': DUCK_MODEL + show['id'], 'version_id': version_id, 'set_id': set_id,
+                results.append({'id': f"{DUCK_EVAL}{show['id']}-{key}" if legacy else f"{_ids(show)[2]}{show['id']}-{version['sha256'][:12]}-{key}",
+                                'model_id': _ids(show)[0] + show['id'], 'version_id': version_id, 'set_id': set_id,
                                 'mode': 'imported', 'status': 'done', 'metrics': self._duck_metrics(passed, total, cases),
                                 'passed': passed, 'total': total, 'source': ACCEPTANCE_SOURCE, 'round_id': '', 'error': '', 'created_at': '', 'finished_at': '',
                                 'cases': cases})
@@ -241,8 +307,9 @@ class ModelHub:
 
     # ------------------------------------------------------------ finding
     def _model(self, key):
-        if isinstance(key, str) and key.startswith(DUCK_MODEL) and key[len(DUCK_MODEL):] in duck_kit.BY_ID:
-            return self._duck_model(duck_kit.BY_ID[key[len(DUCK_MODEL):]])
+        builtin = self._show(key)
+        if builtin is not None:
+            return self._duck_model(builtin)
         try:
             if not isinstance(key, str):
                 raise ValueError('model')
@@ -255,7 +322,7 @@ class ModelHub:
 
     def _versions(self, model):
         """Newest first; the package that came with the app last."""
-        builtin = duck_kit.BY_ID.get(model.get('show') or '')
+        builtin = self._show(model)
         return self._of(VERSIONS, model['id']) + (self._duck_versions(builtin) if builtin else [])
 
     def _version(self, model, key):
@@ -274,7 +341,7 @@ class ModelHub:
         return found
 
     def _evaluations(self, model):
-        builtin = duck_kit.BY_ID.get(model.get('show') or '')
+        builtin = self._show(model)
         mine = sorted(self._of(EVALS, model['id']), key=lambda e: e.get('created_at', ''), reverse=True)        # newest first
         return mine + (self._duck_evaluations(builtin) if builtin else [])
 
@@ -332,10 +399,10 @@ class ModelHub:
     def _status(self, model, current, evaluations):
         if not current:
             if model.get('builtin'):                        # issue #79: a show the training project no longer delivers
-                return 'archived' if duck_kit.BY_ID[model['show']]['status'] == duck_kit.ARCHIVED else 'training'
+                return 'archived' if self._show(model)['status'] == duck_kit.ARCHIVED else 'training'
             return 'empty'
-        if current.startswith(DUCK_VERSION):
-            return duck_kit.BY_ID[model['show']]['status']
+        if model.get('builtin') and current.startswith(_ids(self._show(model))[1]):
+            return self._show(model)['status']
         latest = next((e for e in evaluations if e['version_id'] == current and e['status'] == 'done'), None)
         met = latest['judgement']['met'] if latest else None
         return 'unrated' if met is None else 'qualified' if met else 'below'
@@ -354,7 +421,7 @@ class ModelHub:
     def _skill(self, model, skills, links):
         """The skill a model has become: the one it was bound to, else (a duck's skill model) the skill made from it."""
         bound = next((s for s in skills if s['id'] == links.get(model['id'])), None)
-        made = None if bound or not model.get('show') else next((s for s in skills if s.get('entrypoint') == 'duck.' + model['show']), None)
+        made = None if bound or not model.get('show') else next((s for s in skills if s.get('entrypoint') == _skill_name(self._show(model) or {'id': model['show']})), None)
         found = bound or made
         return {'id': found['id'], 'name': found.get('name', ''), 'version': found.get('version', ''), 'auto': bound is None} if found else None
 
@@ -368,8 +435,9 @@ class ModelHub:
         status = self._status(model, current, evaluations)
         return {**{k: model.get(k) for k in ('id', 'name', 'category', 'summary', 'created_at')}, 'product': model.get('product'),
                 'builtin': bool(model.get('builtin')), 'show': model.get('show') or '', 'note': model.get('note', ''),
+                'kit': model.get('kit') or '',              # issue #101: which duck a built-in skill model is of
                 'status': status, 'status_name': STATUS_NAMES[status], 'current_version_id': current,
-                'versions': [{**v, 'runnable': bool(v.get('builtin')) and not v.get('superseded') and self.runnable_show(model.get('show'))} for v in versions],
+                'versions': [{**v, 'runnable': bool(v.get('builtin')) and not v.get('superseded') and self._runnable(model)} for v in versions],
                 'evaluations': evaluations, 'rounds': [self._round_view(model, r, evaluations) for r in records],
                 'skill': self._skill(model, skills, links)}
 
@@ -382,13 +450,16 @@ class ModelHub:
     def overview(self, p=None):
         """Everything the three pages draw (route ``model-hub/overview``)."""
         skills, links = self.store.list('skills'), {x['id']: x['skill_id'] for x in self.store.list(LINKS)}
-        models = [self._model_view(m, skills, links) for m in self.store.list(MODELS) + [self._duck_model(s) for s in duck_kit.SHOWS]]
+        models = [self._model_view(m, skills, links) for m in self.store.list(MODELS) + [self._duck_model(s) for s in self._shows()]]
         used = [e['set_id'] for e in self.store.list(EVALS)] + [key for r in self.store.list(ROUNDS) for key in (r['set_id'], *r.get('training_set_ids', []))]
-        used += [e['set_id'] for show in duck_kit.SHOWS for e in self._duck_evaluations(show)]
+        used += [e['set_id'] for show in self._shows() for e in self._duck_evaluations(show)]
         problem = self.platform.duck.problem()
         return {'categories': [{**c, 'measures': list(c['measures'])} for c in catalog.CATEGORIES], 'status_names': dict(STATUS_NAMES),
                 'models': models, 'sets': [self._set_view(s, used) for s in self._sets()],
                 'duck': {'available': not problem, 'problem': problem, 'profile_id': duck_kit.PROFILE_ID},
+                # issue #101: every duck with skill models, for the pages that offer 「添加仿真机器人」 per brand and model
+                'ducks': [{'profile_id': kit.p.PROFILE_ID, 'vendor': kit.p.VENDOR, 'model': kit.p.MODEL, 'available': not kit.problem(),
+                           'problem': kit.problem()} for kit in self._kits()],
                 'limits': {'file_bytes': self.files_limit()}}
 
     @staticmethod
@@ -552,7 +623,8 @@ class ModelHub:
         model = self._model(p.get('model_id'))
         version = self._version(model, p.get('version_id'))
         origin = version.get('origin') or {}
-        task = next((t for t in self.platform.duck.training().get('tasks', []) if t.get('id') == model.get('show')), None)
+        builtin = self._show(model)
+        task = next((t for t in (self._kit(builtin) if builtin else self.platform.duck).training().get('tasks', []) if t.get('id') == model.get('show')), None)
         rows = [r for r in (task or {}).get('series', []) if r[0] == origin.get('round') and r[1] == origin.get('update') and r[3]]
         kept = version.get('training_result') or {}         # issue #76: the dashboard's result, kept when the file was chosen from it
         rows = rows or ([[origin.get('round'), origin.get('update'), kept['passed'], kept['total'], None]] if kept.get('total') else [])
@@ -560,17 +632,19 @@ class ModelHub:
             raise CodedError('训练项目的评估记录里没有这一版（按它的训练轮次和更新次数找）。可以手动导入评测结果', 'hub_training_missing')
         _, _, passed, total, _ = rows[-1]
         source = f"训练项目的评估记录：第 {origin['round']} 轮第 {origin['update']} 次更新"
-        return self._imported(model, version, self._set(FIXED), {'success_rate': round(100 * passed / total, 2)}, passed, total, source, p.get('round_id'))
+        return self._imported(model, version, self._set(_ids(builtin)[3] if builtin else FIXED), {'success_rate': round(100 * passed / total, 2)}, passed, total, source, p.get('round_id'))
 
     def run_evaluation(self, p):
         """Run a packaged skill model of the duck once per start pose of a set on a simulated duck (route ``model-hub/evaluations/run``)."""
         model = self._model(p.get('model_id'))
         version = self._version(model, p.get('version_id'))
         evaluated = self._set(p.get('set_id'), EVALUATION, model['category'])
-        if not (version.get('builtin') and not version.get('superseded') and evaluated.get('seeds') and self.runnable_show(model.get('show'))):
+        if not (version.get('builtin') and not version.get('superseded') and evaluated.get('seeds') and self._runnable(model)):
             raise CodedError(NOT_RUNNABLE, 'hub_eval_not_runnable')
         if not isinstance(p.get('robot_id'), str) or not self.known_duck(p['robot_id']):
             raise CodedError('请先选择一个正在运行的仿真小鸭', 'hub_duck_needed')
+        if not self._same_duck(p['robot_id'], self._show(model)):
+            raise CodedError('这个仿真机器人不是这个技能模型的品牌和型号，请选择同一型号的仿真机器人', 'hub_duck_needed')
         with self.lock:
             self._slot(model, version, evaluated, p.get('round_id'))
             if self.runner.busy(p['robot_id']):
@@ -595,8 +669,8 @@ class ModelHub:
     def evaluation(self, p):
         """One evaluation with its runs (route ``model-hub/evaluations/detail``; asked while one is running)."""
         key = p.get('evaluation_id')
-        if isinstance(key, str) and key.startswith(DUCK_EVAL):
-            found = next((e for show in duck_kit.SHOWS for e in self._duck_evaluations(show) if e['id'] == key), None)
+        if isinstance(key, str) and key.startswith('hube-'):
+            found = next((e for show in self._shows() for e in self._duck_evaluations(show) if e['id'] == key), None)
             if found:
                 return self._evaluation_view(found, cases=True)
         return self._evaluation_view(self._evaluation(key), cases=True)

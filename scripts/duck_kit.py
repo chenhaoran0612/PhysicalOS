@@ -38,7 +38,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from brainos import duck_evidence, duck_kit  # noqa: E402
+from brainos import duck_evidence, duck_kit, wonderduck_kit  # noqa: E402
 
 PRIVATE_ENV = 'NEUXMIND_PRIVATE_DUCK'
 DEFAULT_PRIVATE = Path.home() / 'code' / 'PhysicalOS-private' / 'duck'
@@ -174,7 +174,86 @@ def collect(args):
         say(f'  已保存训练进展（{len(training["tasks"])} 个节目）')
     else:
         say('  训练看板没有应答，训练进展没有更新')
+    if args.wonderduck:                             # issue #101
+        problems += collect_wonderduck(Path(args.wonderduck).expanduser(), wonderduck_private(args.wonderduck_private, private))
     return 1 if problems else 0
+
+
+# ---------------------------------------------------------------- issue #101: the WonderDuck's packages
+WONDERDUCK_PRIVATE_ENV = 'NEUXMIND_PRIVATE_WONDERDUCK'
+WONDERDUCK_DELIVERY = 'app_kit/_out/packages'           # in its training project: what app_kit/pack.py writes
+WONDERDUCK_NOTICE = """WonderDuck skill models (AgentOS for Physical Agent, issue #101)
+
+This folder is not part of the app's own source. It holds, unchanged, the skill-model packages of the
+Hiwonder WonderDuck: per show one ONNX skill (the file the robot's own program loads), the judge it was
+accepted by, a slimmed copy of the vendor's MuJoCo model of the robot (collision shapes as convex hulls,
+display meshes with merged vertices), the vendor's fitted servo calibration and standing policy, the
+records of training and acceptance, and one replay video.
+
+The robot model, the calibration and the standing policy are the vendor's files (Hiwonder, from the
+robot's training project). They are for use inside this installation: internal use and demonstrations,
+not for redistribution.
+
+The packages run on the physics engine in ../engine (the versions they were accepted on).
+"""
+
+
+def wonderduck_private(named, duck_private):
+    return Path(named or os.environ.get(WONDERDUCK_PRIVATE_ENV) or duck_private.parent / 'wonderduck')
+
+
+def collect_wonderduck(source, private):
+    """Copy the WonderDuck's packages and training records from its training project into the private folder."""
+    (private / 'shows').mkdir(parents=True, exist_ok=True)
+    problems = 0
+    for show in wonderduck_kit.PACKAGED:
+        path, target = source / WONDERDUCK_DELIVERY / show['package'], private / 'shows' / show['package']
+        if not path.is_file():
+            say(f'  没有找到 WonderDuck 的 {show["id"]}：{path}')
+            problems += 1
+            continue
+        found = sha256(path)
+        if found != show['sha256']:
+            say(f'  WonderDuck 的 {show["id"]}：训练项目里的包已经换了（{found}），登记的是 {show["sha256"]}；没有复制')
+            problems += 1
+            continue
+        part = target.with_name(target.name + '.part')
+        shutil.copyfile(path, part)
+        os.replace(part, target)
+        say(f'  已复制 WonderDuck {show["id"]}  {target.stat().st_size} 字节')
+    training = source / WONDERDUCK_DELIVERY / 'training.json'
+    if training.is_file() and duck_kit.MAX_SNAPSHOT_BYTES >= training.stat().st_size:
+        shutil.copyfile(training, private / 'training.json')
+        say('  已保存 WonderDuck 的训练记录')
+    else:
+        say('  没有找到 WonderDuck 的训练记录')
+    return problems
+
+
+def build_wonderduck(out, private):
+    """``<kit>/wonderduck``: the WonderDuck's packages, next to the Microduck's and on the same engine."""
+    if not (private / 'shows').is_dir():
+        say(f'没有找到 WonderDuck 的资料目录 {private}：应用里 WonderDuck 显示为不能添加')
+        return
+    place = out / wonderduck_kit.KIT_SUBDIR
+    (place / 'shows').mkdir(parents=True)
+    shows = {}
+    for show in wonderduck_kit.PACKAGED:
+        path = private / 'shows' / show['package']
+        if not path.is_file() or sha256(path) != show['sha256']:
+            say(f'  WonderDuck 的 {show["id"]} 没有登记的那一份技能模型包，没有收进套件')
+            continue
+        shutil.copyfile(path, place / 'shows' / (show['id'] + '.zip'))
+        shows[show['id']] = {'package': show['package'], 'sha256': show['sha256'], 'size': path.stat().st_size}
+    training = private / 'training.json'
+    if training.is_file():
+        shutil.copyfile(training, place / 'training.json')
+    (place / 'NOTICE.txt').write_text(WONDERDUCK_NOTICE, encoding='utf-8')
+    kit = {'schema': 'duck.kit.v1', 'built_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), 'shows': shows,
+           'engine': {**wonderduck_kit.ENGINE, 'shared': True}, 'training': training.is_file(), 'recordings': None}
+    (place / 'kit.json').write_text(json.dumps(kit, ensure_ascii=False, indent=1), encoding='utf-8')
+    size = sum(p.stat().st_size for p in place.rglob('*') if p.is_file())
+    say(f'WonderDuck：{len(shows)} 个技能模型包，共 {size / 1e6:.1f} MB → {place}')
 
 
 def wheels(cache, offline):
@@ -249,6 +328,7 @@ def build(args):
     if not (private / 'shows').is_dir():
         say(f'没有找到小鸭的资料目录 {private}：套件是空的，应用里小鸭显示为不能添加')
         return 0
+    build_wonderduck(out, wonderduck_private(args.wonderduck_private, private))       # issue #101: on the same engine
     (out / 'shows').mkdir()
     shows = {}
     for show in duck_kit.PACKAGED:
@@ -289,11 +369,14 @@ def main(argv=None):
     one.add_argument('--from', dest='source', required=True)
     one.add_argument('--private', default='')
     one.add_argument('--no-training', action='store_true')
+    one.add_argument('--wonderduck', default='', help='the WonderDuck training project (issue #101), e.g. ~/code/wonderduck-rl')
+    one.add_argument('--wonderduck-private', default='')
     two = commands.add_parser('build')
     two.add_argument('--out', default=str(ROOT / '.build' / 'duck-kit'))
     two.add_argument('--private', default='')
     two.add_argument('--wheels', default=str(ROOT / '.build' / 'duck-kit-wheels'))
     two.add_argument('--offline', action='store_true')
+    two.add_argument('--wonderduck-private', default='')
     args = parser.parse_args(argv)
     return collect(args) if args.command == 'collect' else build(args)
 

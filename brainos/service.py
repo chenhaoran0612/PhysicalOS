@@ -115,6 +115,9 @@ class Platform:
         self.sim_library = SimLibrary(self)         # issue #98: and from every robot model the library keeps
         from .duck_kit import DuckKit
         self.duck = DuckKit(self)                   # issue #63: the Microduck's model, skill models and training
+        from . import wonderduck_kit                # issue #101: a second duck with trained skill models, the WonderDuck
+        self.wonderduck = DuckKit(self, product=wonderduck_kit)
+        self.ducks = (self.duck, self.wonderduck)
         from .task_sim import TaskSim
         self.task_sim = TaskSim(self)               # issue #66: 仿真试运行 by task: one saved environment and one simulated robot per task
         from .hardware_init import HardwareInit
@@ -182,6 +185,19 @@ class Platform:
             raise ValueError('所选资产不属于当前项目')
         return obj
 
+    def duck_for(self, p=None, robot=None, profile_id=None):
+        """Issue #101: the duck kit a request is about: named by its profile (``kit``), or that of the simulated
+        robot it names; the Microduck's when nothing says otherwise (as before there was a second duck)."""
+        p = p if isinstance(p, dict) else {}
+        wanted = profile_id or p.get('kit')
+        if not wanted and (robot is not None or isinstance(p.get('robot_id'), str)):
+            try:
+                robot = robot if robot is not None else self.store.get('robots', p['robot_id'])
+                wanted = (robot.get('sim') or {}).get('profile_id')
+            except ValueError:
+                wanted = None
+        return next((kit for kit in self.ducks if kit.p.PROFILE_ID == wanted), self.duck)
+
     def snapshot(self):
         result = {k: self.store.list(k) for k in ('projects', 'robots', 'services', 'models', 'datasets', 'skills', 'applications', 'jobs', 'evaluations', 'deployments', 'operations', 'scenes', 'model_deployments')}
         for kind in ('robots', 'services'):
@@ -199,6 +215,7 @@ class Platform:
         result['sim_catalog'] = self.sim_profiles.catalog()     # issue #54
         result['sim_catalog'] = self.sim_library.merged(result['sim_catalog'])     # issue #98: plus what the library has a model for
         result['duck_kit'] = self.duck.catalog()                # issue #63
+        result['duck_kits'] = [kit.catalog() for kit in self.ducks]     # issue #101: every duck that has trained skill models
         from . import sim_profiles
         result['product_aliases'] = sim_profiles.aliases()      # issue #54: other spellings of a brand and model
         result.update(events=self.store.list('events')[:80], agents=AGENTS, families=FAMILIES,

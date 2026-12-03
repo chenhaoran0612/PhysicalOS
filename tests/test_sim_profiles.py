@@ -365,6 +365,14 @@ class MjcfProfile(unittest.TestCase):
         self.assertEqual([(p['vendor'], p['model']) for p in others], [('Microduck', 'AD-P102'), ('幻尔科技', 'WonderDuck')])
         self.assertEqual(sim_profiles.family_of(others[1]), 'humanoid')
 
+    def test_every_picture_a_profile_names_is_there(self):
+        # issue #100: WonderDuck had no picture, so choosing it showed the drawing of its type
+        self.assertEqual(sim_profiles.BY_ID['hiwonder-wonderduck']['image'], 'hiwonder-wonderduck')
+        pictures = Path(sim_profiles.__file__).resolve().parent.parent / 'web' / 'robot_images'
+        for profile in sim_profiles.PROFILES:
+            if profile['image']:
+                self.assertTrue((pictures / (profile['image'] + '.webp')).is_file(), profile['id'])
+
 
 @unittest.skipUnless(HAVE_MUJOCO, 'needs the mujoco package')
 class RealPackages(unittest.TestCase):

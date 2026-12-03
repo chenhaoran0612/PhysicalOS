@@ -94,8 +94,14 @@ function hubLibraryFacts(st, data) {
 }
 
 // The simulated ducks that are running: where a packaged skill model can be evaluated.
-function hubDucks(st) {
-  return (st.robots || []).filter(r => r.sim && r.sim.adapter === HUB_DUCK_ADAPTER && r.sim.state === 'running');
+// Issue #101: `kit` (a model's `kit`, the profile of its duck) narrows them to the ducks of that brand and model.
+function hubDuckKit(st, kit) {
+  return (Array.isArray(st.duck_kits) ? st.duck_kits : []).find(k => k && k.profile_id === kit) || null;
+}
+function hubDucks(st, kit) {
+  const found = kit ? hubDuckKit(st, kit) : null;
+  const adapter = (found && found.adapter) || HUB_DUCK_ADAPTER;
+  return (st.robots || []).filter(r => r.sim && r.sim.adapter === adapter && r.sim.state === 'running');
 }
 
 // The evaluation that is running now, if one is (a simulated duck runs one at a time; the page follows the first).
@@ -360,7 +366,7 @@ function hubTrainingPage(st, data, jobs, duck) {
     `<div class="section-head mh-group-head"><h2>模型 <span class="badge-count">${models.length}</span></h2><span>选一个模型，一轮一轮地改进</span></div>` +
     (models.length ? `<div class="mh-wall" role="list">${models.map(m => hubTrainCard(data, m)).join('')}</div>`
       : `<div class="mh-empty"><p>模型库里还没有模型。</p>${button('去模型库添加', 'hub-back-models', 'secondary small')}</div>`) +
-    (duck ? '<div class="section-head mh-group-head"><h2>仿真舞台</h2><span>Microduck AD-P102 的技能模型在仿真小鸭身上运行</span></div><div data-duck-slot></div>' : '') +
+    (duck ? '<div class="section-head mh-group-head"><h2>仿真舞台</h2><span>训练出的技能模型在同一型号的仿真机器人身上运行</span></div><div data-duck-slot></div>' : '') +
     `<div class="section-head mh-group-head"><h2>训练任务</h2><div class="button-row">${button('新建训练任务', 'plan-choose', 'secondary small', 'training')}</div></div><section class="panel mh-jobs">${jobs}</section>`;
 }
 

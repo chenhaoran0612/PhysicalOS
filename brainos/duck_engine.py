@@ -43,6 +43,7 @@ DEFAULT_SEED = 1_700_003_000  # the first seed of the acceptance set: the run of
 MAX_SEED = 2 ** 32 - 1
 BEHIND_S = 0.5
 SCENE = 'reports/adp102/scene.xml'
+SHOW_MANIFEST = 'show.json'      # issue #101: a package whose show is one ONNX skill
 BASE_JOINT = 'trunk_base_freejoint'
 
 
@@ -77,6 +78,8 @@ def load(package):
     version it was trained and accepted on; the package's own files were checked when it was unpacked."""
     from .duck_policy import CheckpointError, file_sha256, load_policy
     package = Path(package)
+    if (package / SHOW_MANIFEST).is_file():         # issue #101: a show that is one ONNX skill (the WonderDuck's)
+        return load_skill(package)
     weights = sorted(package.glob('*.pt'))
     if len(weights) != 1 or not (package / SCENE).is_file():
         raise EngineError('技能模型包里缺少（唯一的）权重文件或场景文件')
@@ -108,6 +111,61 @@ def load(package):
     return env, policy, {'task': task, 'mujoco': str(mujoco.__version__), 'checkpoint_sha256': file_sha256(checkpoint),
                          'policy_sha256': policy.digest, 'iteration': policy.iteration, 'max_steps': int(env.max_steps),
                          'phases': [str(p) for p in getattr(getattr(env, 'spec', None), 'phases', ())]}
+
+
+class SkillEnv:
+    """Issue #101: a show that is one ONNX skill, behind the names ``serve`` uses. The package brings its own
+    runner (``app_kit/runner.py``: the show's judge, the servo model and the robot's standing policy, as the
+    training project accepted it); the skill is run inside it, so nothing is passed to ``step``."""
+
+    def __init__(self, run):
+        self.run = run
+        self.model, self.data = run.model, run.data
+        self.max_steps = int(run.max_steps)
+        self.spec = types.SimpleNamespace(phases=tuple(str(p) for p in getattr(run, 'phases', ())))
+
+    def reset(self, seed=0):
+        self.run.reset(int(seed))
+
+    def home_reset(self):
+        self.run.stand_reset()
+
+    def hold(self):
+        """One control step of standing: this robot's servos do not hold a fixed pose, its standing policy does."""
+        self.run.stand_step()
+
+    def step(self, _action=None):
+        info = self.run.step()
+        return None, 0.0, bool(info.get('done')), False, {'phase': info.get('phase') or '', 'success': info.get('success') is True,
+                                                           'reason': info.get('reason') or ''}
+
+
+def load_skill(package):
+    """``(env, policy, facts)`` of a package whose show is one ONNX skill (``show.json`` says which file)."""
+    from .duck_policy import file_sha256
+    try:
+        manifest = json.loads((package / SHOW_MANIFEST).read_text(encoding='utf-8'))
+        task, skill, wanted = str(manifest['id']), package / str(manifest['skill']), str(manifest['mujoco'])
+        project = (package / str(manifest.get('project') or 'project')).resolve()
+    except (OSError, ValueError, KeyError, TypeError):
+        raise EngineError('技能模型包的说明文件读不出来') from None
+    root = package.resolve()
+    if not skill.resolve().is_relative_to(root) or not project.is_relative_to(root) or not skill.is_file() or not (project / 'app_kit' / 'runner.py').is_file():
+        raise EngineError('技能模型包里缺少技能文件或它的运行程序')
+    digest = file_sha256(skill)
+    if manifest.get('skill_sha256') != digest:
+        raise EngineError('技能文件和说明文件里登记的不是同一份')
+    import mujoco
+    if str(mujoco.__version__) != wanted:
+        raise EngineError(f'这个技能模型是在 MuJoCo {wanted} 上验收的，这里的物理引擎是 {mujoco.__version__}，结果不会一样，所以不运行')
+    sys.path.insert(0, str(project))
+    try:
+        from app_kit.runner import ShowRun
+        env = SkillEnv(ShowRun(task, skill, root=project))
+    except Exception as exc:
+        raise EngineError(f'技能模型包的仿真环境没有建起来：{type(exc).__name__}: {str(exc)[:200]}') from None
+    return env, (lambda _obs: None), {'task': task, 'mujoco': str(mujoco.__version__), 'checkpoint_sha256': digest, 'policy_sha256': digest,
+                                      'iteration': manifest.get('iteration'), 'max_steps': env.max_steps, 'phases': list(env.spec.phases)}
 
 
 class Frames:
@@ -181,13 +239,15 @@ class Frames:
 def serve(env, policy, facts, commands, emit, view=None, clock=time.monotonic, sleep=time.sleep):
     """Stand, perform when asked, stand again; returns when the command stream ends."""
     frames = Frames(env, view)
-    env.reset(seed=0)
+    stand = getattr(env, 'home_reset', None) or (lambda: env.reset(seed=0))       # issue #101: a body that stands by a policy of its own
+    hold = getattr(env, 'hold', None)
+    stand()
     mode, obs, run_id, steps, phases, held, sim_time = 'hold', None, None, 0, [], 0.0, 0.0
 
     def home(failed_run=None):
         """Back to HOME. The package's own code does it; when that fails for a run, the run says so."""
         try:
-            env.reset(seed=0)
+            stand()
             return True
         except Exception as exc:
             if failed_run is not None:
@@ -258,8 +318,11 @@ def serve(env, policy, facts, commands, emit, view=None, clock=time.monotonic, s
                 emit('state', id=run_id, step=steps, phase=phase, progress=round(min(1.0, steps / max(1, env.max_steps)), 3))
         elif moving:
             try:
-                for _ in range(HOLD_SIM_STEPS):
-                    env.drive.step(env.home)
+                if hold is not None:
+                    hold()
+                else:
+                    for _ in range(HOLD_SIM_STEPS):
+                        env.drive.step(env.home)
             except Exception:                       # standing diverged: stop stepping, the next command starts from HOME
                 held = REST_AFTER_S
             held += CONTROL_DT

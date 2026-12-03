@@ -1,0 +1,133 @@
+const {gateSignIn} = require('./gate_helper.cjs');
+// Browser acceptance for issue #101: a second duck with skill models (the WonderDuck) on 「训练与改进」 and in
+// 「模型库」 — the two ducks as two tabs, a simulated WonderDuck of its own brand and model, one of its ONNX
+// skills run on it, its records (the sweep over conditions, what happened on the real robot), its replay,
+// and that the Microduck's block is as it was.
+// Start tests/duck_browser_fixture.py first (made-up kits; NX_DUCK_REAL_KIT=1 for the real ones).
+// Usage: node tests/wonderduck_browser.cjs [config.json] [screenshot-dir]     BRAIN_BROWSER=webkit for WebKit
+const playwright = require(process.env.BRAIN_PLAYWRIGHT_MODULE || 'playwright');
+const fs = require('fs');
+const path = require('path');
+
+const configPath = process.argv[2] || '/tmp/neuxmind-ux01-qa.json';
+const shots = process.argv[3] || 'artifacts';
+const engine = process.env.BRAIN_BROWSER === 'webkit' ? playwright.webkit : playwright.chromium;
+const WONDER = 'hiwonder-wonderduck', MICRO = 'microduck-adp102';
+
+(async () => {
+  const cfg = JSON.parse(fs.readFileSync(configPath));
+  fs.mkdirSync(shots, {recursive: true});
+  const browser = await engine.launch(engine === playwright.chromium ? {executablePath: process.env.BRAIN_CHROMIUM_PATH} : {});
+  const page = await browser.newPage({viewport: {width: 1440, height: 900}});
+  page.setDefaultTimeout(20000);
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push(m.text()); });
+  const shot = name => page.screenshot({path: path.join(shots, name + '.png'), fullPage: true});
+  const must = (ok, message) => { if (!ok) throw Error(message); };
+  const block = page.locator('.duck');
+  const line = block.locator('.duck-line');
+  const says = async (text, timeout = 30000) => {
+    const until = Date.now() + timeout;
+    for (;;) {
+      const now = await line.innerText();
+      if (now.includes(text)) return now;
+      if (Date.now() > until) throw Error(`The stage never said 「${text}」; it says 「${now}」`);
+      await page.waitForTimeout(100);
+    }
+  };
+  const tab = id => block.locator(`.duck-tab[data-duck-kit="${id}"]`);
+  const head = () => block.locator('.duck-head h2').innerText();
+
+  await page.goto(cfg.url + '/#training');
+  const secret = 'wd' + Math.random().toString(36).slice(2, 10) + '101x';
+  await gateSignIn(page, {name: '两只鸭', email: `duck101-${Date.now()}@example.test`, password: secret});
+  await block.waitFor();
+  const kits = await page.evaluate(() => state.duck_kits);
+  must(kits.length === 2 && kits[0].profile_id === MICRO && kits[1].profile_id === WONDER, 'The state does not carry the two ducks');
+  const wonder = kits[1], real = !wonder.shows.some(s => s.id === 'nod');
+  must(wonder.available && wonder.vendor === '幻尔科技' && wonder.model === 'WonderDuck', 'The WonderDuck kit is not available: ' + wonder.problem);
+
+  // ---- two tabs; the Microduck first, as before
+  must(await block.locator('.duck-tab').count() === 2, 'There are not two tabs');
+  must((await head()) === 'Microduck · AD-P102' && await tab(MICRO).getAttribute('aria-selected') === 'true', 'The Microduck is not shown first');
+  const microShows = await block.locator('.duck-show').count();
+  await tab(WONDER).click();
+  await page.waitForFunction(() => document.querySelector('.duck-head h2').innerText === '幻尔科技 · WonderDuck');
+  must(await tab(WONDER).getAttribute('aria-selected') === 'true', 'The chosen tab is not marked');
+  must(await block.locator('.duck-show').count() === wonder.shows.length, 'Not every skill model of the WonderDuck is listed');
+  must(await block.locator('.duck-head img').evaluate(i => i.complete && i.naturalWidth > 0 && i.src.endsWith('/robot_images/hiwonder-wonderduck.webp')), 'The picture of the WonderDuck did not load');
+  const first = wonder.shows.find(s => s.packaged);
+  must((await block.locator(`.duck-show[data-duck-show="${first.id}"] .duck-skill code`).innerText()) === 'wonderduck.' + first.id, 'Its skill does not carry its own prefix');
+  must((await block.locator('.duck-empty').innerText()).includes('还没有仿真小鸭'), 'Without a simulated WonderDuck the stage does not say so');
+  await page.waitForFunction(() => /安装包里的记录/.test(document.querySelector('.duck-training-head p').innerText));
+  must(!(await block.locator('.duck-training-head p').innerText()).includes('看板没有应答'), 'The training source speaks of a dashboard this duck does not have');
+  must(await block.locator('.duck-training-head a').count() === 0, 'There is a link to a dashboard that does not exist');
+  await shot('wonderduck-01-tab');
+
+  // ---- a simulated WonderDuck: a robot of its own brand and model, not offered to the Microduck's tab
+  await block.locator('[data-duck-add]').click();
+  await says('站在起点，可以开始', 120000);
+  const robot = await page.evaluate(() => duckRobots(state.robots, duckKit().adapter)[0]);
+  must(robot && robot.status === 'connected' && robot.product.vendor === '幻尔科技' && robot.product.model === 'WonderDuck', 'The simulated robot is not a connected WonderDuck');
+  must(await page.evaluate(() => duckRobots(state.robots).length) === 0, 'The simulated WonderDuck is also counted as a Microduck');
+  await page.waitForFunction(id => document.querySelector(`.duck-show[data-duck-show="${id}"] .duck-skill`).dataset.tone === 'good', first.id, {timeout: 30000});
+
+  // ---- one of its skills, run on it
+  const show = real ? 'penalty' : 'nod';
+  await block.locator(`[data-duck-run="${show}"]`).click();
+  if (real) {
+    await says('歪头瞄球', 60000);
+    must(await block.locator('[data-duck-stop]').isVisible(), 'No stop button while performing');
+    await page.locator('.duck-frame:not([hidden])').waitFor();
+    await shot('wonderduck-02-performing');
+  }
+  const said = await says('完整演完', 90000);
+  if (real) must(/用时 17\.9\d 秒/.test(said), 'The penalty did not take the 17.9 s of its accepted run: ' + said);
+  await shot('wonderduck-03-done');
+
+  // ---- its records: both groups, the sweep in one table, what happened on the real robot
+  await block.locator(`[data-duck-evidence="${show}"]`).click();
+  const panel = block.locator('[data-duck-part="evidence"]');
+  await panel.locator('.duck-ev-grid').waitFor();
+  const text = await panel.innerText();
+  must(text.includes('固定组') && text.includes('独立组') && text.includes('条件扫描'), 'The records do not show both groups and the sweep');
+  must(text.includes('真机上跑过') || !real, 'The records do not say what happened on the real robot');
+  must(await panel.locator('.duck-cases').count() === 3, 'The sweep is not one table next to the two groups');
+  if (!real) must(text.includes('延迟 3 步 · 6.4 V · 摩擦 0.4') && text.includes('第 9.33 秒摔倒') && text.includes('0.94 N·m'), 'The made-up records are not shown as written');
+  await shot('wonderduck-04-records');
+  await panel.locator('[data-duck-evidence-close]').click();
+
+  // ---- its replay is its own (both ducks may have a show of the same name)
+  const asked = [];
+  page.on('request', r => { if (r.url().includes('/api/duck/replay')) asked.push(r.url()); });
+  await block.locator(`[data-duck-replay="${show}"]`).click();
+  await page.waitForFunction(() => document.querySelector('.duck-video').src.includes('kit=hiwonder-wonderduck'));
+  if (real) {
+    await page.waitForFunction(() => document.querySelector('.duck-video').readyState >= 2, null, {timeout: 20000});
+    must(await block.locator('.duck-video').evaluate(v => v.duration > 10 && v.videoWidth > 0), 'The replay video does not play');
+    await shot('wonderduck-05-replay');
+  }
+
+  // ---- back to the Microduck: its block as it was, without the WonderDuck's robot
+  await tab(MICRO).click();
+  await page.waitForFunction(() => document.querySelector('.duck-head h2').innerText === 'Microduck · AD-P102');
+  must(await block.locator('.duck-show').count() === microShows, 'The Microduck lists other shows than before');
+  must((await block.locator('.duck-empty').innerText()).includes('还没有仿真小鸭'), 'The Microduck tab took the simulated WonderDuck for its own');
+  must(await block.locator('.duck-video').isHidden(), 'The other duck\'s replay is still showing');
+
+  // ---- the model library: the WonderDuck's skill models are models of its own brand and model
+  await page.goto(cfg.url + '/#models');
+  await page.waitForFunction(() => typeof hubData === 'object' && hubData && Array.isArray(hubData.models));
+  const models = await page.evaluate(() => hubData.models.filter(m => m.builtin).map(m => [m.id, m.kit, m.product.model, m.status]));
+  const theirs = models.filter(m => m[1] === WONDER);
+  must(theirs.length === wonder.shows.length && theirs.every(m => m[0].startsWith('hubm-wduck-') && m[2] === 'WonderDuck'), 'The model library does not list the WonderDuck\'s skill models as its own: ' + JSON.stringify(models));
+  must(models.filter(m => m[1] === MICRO).every(m => m[0].startsWith('hubm-duck-')), 'The Microduck\'s models changed their ids');
+  must(await page.evaluate(k => hubDucks(state, k).length, WONDER) === 1 && await page.evaluate(k => hubDucks(state, k).length, MICRO) === 0,
+    'An evaluation would be offered a simulated robot of the other brand and model');
+  await shot('wonderduck-06-library');
+
+  must(!errors.length, 'Page errors: ' + errors.join(' | '));
+  await browser.close();
+  console.log('wonderduck_browser: ok' + (real ? ' (real kit)' : ''));
+})().catch(error => { console.error(error); process.exit(1); });

@@ -466,3 +466,9 @@ def body(time_scale=1.0):
     made = DuckBody(load_config())
     made.start_background()
     return made
+
+
+def wonderduck(time_scale=1.0):
+    """Issue #101: the same body under a second name, ``--adapter brainos.duck_body:wonderduck``, so that a
+    simulated WonderDuck is told from a simulated Microduck by its adapter (what it is of comes from its ``duck.json``)."""
+    return body(time_scale)
