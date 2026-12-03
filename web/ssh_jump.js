@@ -3,7 +3,7 @@
 // address, login and fingerprint, confirmed one step per hop. Loaded after engineering.js and built
 // from its helpers. The status of a connected machine is in live_status.js (issue #8).
 
-const SSH_AUTH_CHOICES = [['password', '密码'], ['key', '私钥'], ['agent', '本机 SSH Agent']];
+const SSH_AUTH_CHOICES = [['password', '密码'], ['key', '私钥'], ['agent', '本机 SSH 密钥']];
 const SSH_LOGIN_FIELDS = ['auth', 'password', 'private_key', 'passphrase'];
 const SSH_HOP_FIELDS = ['host', 'port', 'username', ...SSH_LOGIN_FIELDS, 'resolve_level', 'resolve_plain'];
 const SSH_MAX_HOPS = typeof SSH_MAX_JUMPS === 'number' ? SSH_MAX_JUMPS : 5;       // ssh_command.js; the backend has the same limit
@@ -37,11 +37,11 @@ function sshCommandSummary(parsed) {
   const route = jumps.length ? `，经跳板机 ${h(jumps.map(sshPlaceText).join(' → '))}` : '，直连';
   if (parsed.resolveOnJump) {
     const notes = `<ul>${parsed.notes.map(note => `<li>${h(note)}</li>`).join('')}</ul>`;
-    return notice(`已填好：目标名称 ${h(target.host)}${route}。认证方式已设为“本机 SSH Agent”；用密码或私钥的话在下面改。${notes}`);
+    return notice(`已填好：目标名称 ${h(target.host)}${route}。认证方式已设为“本机 SSH 密钥”；用密码或私钥的话在下面改。${notes}`);
   }
   const notes = parsed.notes.length ? `<ul>${parsed.notes.map(note => `<li>${h(note)}</li>`).join('')}</ul>` : '';
-  return notice(`已填好：目标 ${h(sshEndpoint(target))}${route}。认证方式已设为“本机 SSH Agent”` +
-                `（终端里能免密码连上，通常就是它）；用密码或私钥的话在下面改。${notes}`);
+  return notice(`已填好：目标 ${h(sshEndpoint(target))}${route}。认证方式已设为“本机 SSH 密钥”` +
+                `（SSH Agent 里的密钥和 ~/.ssh 里的默认密钥；终端里能免密码连上，通常就是它）；用密码或私钥的话在下面改。${notes}`);
 }
 
 function sshApplyCommand(text) {

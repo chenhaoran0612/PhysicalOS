@@ -2,6 +2,7 @@
 import base64
 import hashlib
 import io
+import os
 import re
 import socket
 import stat
@@ -30,6 +31,10 @@ TCP_TIMEOUT=10;HANDSHAKE_TIMEOUT=20;AUTH_TIMEOUT=20;CHANNEL_TIMEOUT=15
 # Seconds a chain of jump hosts may take in all before the next hop is not even tried (issue #15): with
 # several hops the limits above add up, and a request must not wait for minutes on a route that crawls.
 ROUTE_TIMEOUT=120
+# "This machine's keys" (the ``agent`` login): the keys in the SSH agent and the key files ``ssh`` tries by
+# itself. Found with a real robot on 2026-12-03: the terminal logged in with ~/.ssh/id_ed25519, the agent
+# held no key, and the console was refused. KEY_HOME: the home folder to look in, None for the user's own.
+DEFAULT_KEY_FILES=('id_ed25519','id_ecdsa','id_rsa');KEY_HOME=None
 RESOLVE_OUTPUT_LIMIT=65536      # bytes of `ssh -G` output read from a jump host
 SENSITIVE=re.compile(r'(?:^|/)(?:\.ssh|\.aws|\.config|\.env[^/]*|\.git|credentials?[^/]*|secrets?[^/]*|[^/]*(?:private[._-]?key|id_rsa|id_ed25519)[^/]*)(?:/|$)',re.I)
 
@@ -158,8 +163,9 @@ class ConnectError(ValueError):
     # the user having chosen it (pasting an ssh command sets it); "check the password" then points nowhere.
     REFUSED={'password':'{who}拒绝登录：SSH 认证失败，{who}不接受这个密码；请核对{whose}用户名和密码',
              'key':'{who}拒绝登录：SSH 认证失败，{who}不接受这把私钥；请核对{whose}用户名和私钥',
-             'agent':'{who}拒绝登录：SSH 认证失败。这次用的是“本机 SSH Agent”里的密钥，{who}都不接受，没有用密码；'
-                     '平时在终端里要输入密码才能登录的话，请把{whose}认证方式改为“密码”并填写密码'}
+             'agent':'{who}拒绝登录：SSH 认证失败。这次用的是“本机 SSH 密钥”（SSH Agent 里的密钥，和 ~/.ssh 里不带口令的'
+                     '默认密钥文件），{who}都不接受，没有用密码；平时在终端里要输入密码才能登录的话，'
+                     '请把{whose}认证方式改为“密码”并填写密码'}
     def __init__(self,hop,reason,via_jump=False,level=None,total=1,auth=None):
         self.hop,self.reason=hop,reason
         self.level=(level or 1) if hop=='jump' else None
@@ -187,6 +193,23 @@ def private_key(secret):
     raise ValueError('无法解析 SSH 私钥或解密口令不正确')
 
 
+def _usable_key_file(path):
+    """Whether ``path`` holds a private key that can be used as it is: readable, of a kind we know, no passphrase."""
+    import paramiko
+    for cls in (paramiko.Ed25519Key,paramiko.ECDSAKey,paramiko.RSAKey):
+        try:cls.from_private_key_file(path);return True
+        except (OSError,ValueError,paramiko.SSHException):continue      # the wrong kind, locked, damaged, unreadable
+    return False
+
+
+def default_key_files():
+    """The key files of this machine that ``ssh`` offers without being told to. One that needs a passphrase
+    is passed over (nothing here asks for it), and so is one that cannot be read: a file that is of no use
+    must not stand in the way of the agent's keys or of the next file."""
+    folder=os.path.join(KEY_HOME or os.path.expanduser('~'),'.ssh')
+    return [path for path in (os.path.join(folder,name) for name in DEFAULT_KEY_FILES) if os.path.isfile(path) and _usable_key_file(path)]
+
+
 def open_client(endpoint,auth,secret,pinned,hop,sock=None,via_jump=False,**where):
     """Authenticated client for one hop. The host key must equal the fingerprint the user confirmed.
     ``where``: the ``level`` and ``total`` of ConnectError, for a route with several jump hosts."""
@@ -199,6 +222,7 @@ def open_client(endpoint,auth,secret,pinned,hop,sock=None,via_jump=False,**where
     kwargs=dict(hostname=host,port=port,username=user,timeout=TCP_TIMEOUT if sock is None else HANDSHAKE_TIMEOUT,
                 banner_timeout=HANDSHAKE_TIMEOUT,auth_timeout=AUTH_TIMEOUT,allow_agent=auth=='agent',look_for_keys=False,sock=sock)
     if auth=='password':kwargs['password']=secret.get('password','')
+    elif auth=='agent':kwargs['key_filename']=default_key_files() or None
     elif auth=='key':
         try:kwargs['pkey']=private_key(secret)
         except ValueError:raise ConnectError(hop,'key',**where) from None

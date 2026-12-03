@@ -6,10 +6,13 @@ offer both and accept the password only when asked. The console used the plain m
 host turned it away with "SSH 认证失败" although the same password logged in from a terminal.
 Every machine here is a local SSH protocol fixture: nothing reaches a real one.
 """
+import contextlib
 import io
 import os
 import secrets
+import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 import paramiko
@@ -140,7 +143,7 @@ class PromptLoginTests(unittest.TestCase):
 
         self.assertEqual(self.host.prompt_answers, [[self.secret, self.secret]])
 
-    # A refusal says which login was refused: the form can be on "本机 SSH Agent" without the user having
+    # A refusal says which login was refused: the form can be on "本机 SSH 密钥" without the user having
     # chosen it (pasting an ssh command sets it), and "check the password or key" then points nowhere.
     def test_refused_password_is_named_as_the_password(self):
         error = self.assert_refused(typed=secrets.token_hex(8))
@@ -150,20 +153,62 @@ class PromptLoginTests(unittest.TestCase):
         self.assertNotIn('Agent', str(error))
 
     def test_refused_agent_login_says_no_password_was_used(self):
-        with mock.patch.dict(os.environ, {'SSH_AUTH_SOCK': ''}):          # an agent without keys; never the user's own
+        with self.own_keys():
             error = self.assert_refused(auth='agent', secret={})
 
         self.assertIn('认证失败', str(error))
-        self.assertIn('本机 SSH Agent', str(error))
+        self.assertIn('本机 SSH 密钥', str(error))
+        self.assertIn('~/.ssh', str(error))
         self.assertIn('没有用密码', str(error))
         self.assertIn('改为“密码”', str(error))
 
     def test_refused_agent_login_of_a_jump_host_names_the_jump_host(self):
-        with mock.patch.dict(os.environ, {'SSH_AUTH_SOCK': ''}):
+        with self.own_keys():
             error = self.assert_refused(hop='jump', auth='agent', secret={}, level=2, total=3)
 
         self.assertIn('第 2 级跳板机拒绝登录', str(error))
-        self.assertIn('本机 SSH Agent', str(error))
+        self.assertIn('本机 SSH 密钥', str(error))
+
+    # Found with a real robot on 2026-12-03: `ssh user@host` logged in from the terminal with the key file
+    # in ~/.ssh, the agent held no key, and the console (set to this machine's keys by the pasted command)
+    # was refused. What a terminal logs in with must log in here: the agent's keys and the default key files.
+    def test_default_key_file_logs_in_when_the_agent_has_no_key(self):
+        key = paramiko.ECDSAKey.generate()
+        self.host.authorized_keys = {key.asbytes()}
+
+        with self.own_keys(id_ecdsa=key):
+            client = self.login(auth='agent', secret={})
+
+        self.assertTrue(client.get_transport().is_authenticated())
+        self.assertEqual(self.host.key_logins, 1)
+
+    def test_default_key_file_that_needs_a_passphrase_is_passed_over(self):
+        locked, usable = paramiko.RSAKey.generate(2048), paramiko.ECDSAKey.generate()
+        self.host.authorized_keys = {usable.asbytes()}
+
+        with self.own_keys(id_rsa=(locked, secrets.token_hex(8)), id_ecdsa=usable):
+            client = self.login(auth='agent', secret={})
+
+        self.assertTrue(client.get_transport().is_authenticated())
+
+    def test_key_file_that_is_not_a_key_does_not_stand_in_the_way(self):
+        usable = paramiko.ECDSAKey.generate()
+        self.host.authorized_keys = {usable.asbytes()}
+
+        with self.own_keys(id_ed25519='not a key\n', id_ecdsa=usable):
+            self.assertEqual([os.path.basename(path) for path in device_access.default_key_files()], ['id_ecdsa'])
+            client = self.login(auth='agent', secret={})
+
+        self.assertTrue(client.get_transport().is_authenticated())
+
+    def test_password_login_never_reads_the_key_files(self):
+        key = paramiko.ECDSAKey.generate()
+        self.host.authorized_keys = {key.asbytes()}
+
+        with self.own_keys(id_ecdsa=key):
+            self.assert_refused(typed=secrets.token_hex(8))
+
+        self.assertEqual(self.host.key_logins, 0)
 
     def test_refused_private_key_is_named_as_the_key(self):
         text = io.StringIO()
@@ -172,6 +217,24 @@ class PromptLoginTests(unittest.TestCase):
         error = self.assert_refused(auth='key', secret={'private_key': text.getvalue()})
 
         self.assertIn('不接受这把私钥', str(error))
+
+    def own_keys(self, **files):
+        """This machine's keys for the length of a ``with``: an agent without keys and a ~/.ssh that holds
+        ``files`` (name: a key, a key and its passphrase, or the text of a file that is no key). Never the keys of whoever runs the tests."""
+        home = tempfile.TemporaryDirectory()
+        self.addCleanup(home.cleanup)
+        folder = Path(home.name) / '.ssh'
+        folder.mkdir()
+        for name, key in files.items():
+            if isinstance(key, str):
+                (folder / name).write_text(key, encoding='utf-8')
+                continue
+            key, passphrase = key if isinstance(key, tuple) else (key, None)
+            key.write_private_key_file(str(folder / name), password=passphrase)
+        stack = contextlib.ExitStack()
+        stack.enter_context(mock.patch.dict(os.environ, {'SSH_AUTH_SOCK': ''}))
+        stack.enter_context(mock.patch.object(device_access, 'KEY_HOME', home.name))
+        return stack
 
     def host_offers(self, methods):
         """Make the fixture announce exactly ``methods`` (it refuses the plain password either way)."""

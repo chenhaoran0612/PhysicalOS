@@ -8,7 +8,16 @@ import io
 import os
 import posixpath
 import stat
+import tempfile
 import paramiko
+
+from brainos import device_access
+
+# "This machine's keys" logins try the key files in ~/.ssh. Tests that use this fixture look in an empty
+# folder instead, so the keys of whoever runs them are never read or offered (a test that needs key files
+# sets KEY_HOME itself).
+_NO_KEYS=tempfile.TemporaryDirectory()
+device_access.KEY_HOME=_NO_KEYS.name
 
 # The fixture's well-known login. A test value that never reaches a real machine, not a credential.
 DEFAULT_LOGIN=('robot','fixture-password')
