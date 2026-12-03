@@ -18,7 +18,7 @@
 .hero { position: absolute; left: var(--pad); right: var(--pad); top: 250px; }
 .brand-line { display: flex; align-items: center; gap: 22px; font: 500 46px/1 var(--latin); color: var(--paper); }
 .brand-line b, .brand-big b { font-weight: 600; color: var(--lime); }
-.brand-line .mark { width: 62px; height: 62px; }
+.brand-line .wordmark { height: 40px; padding-right: 22px; border-right: 2px solid rgba(243, 248, 239, .3); box-sizing: content-box; }
 .hero h1 { margin-top: 54px; font-size: var(--text-hero); font-weight: 600; line-height: 1.16; letter-spacing: .01em; }
 .hero h1 span { display: block; }
 .hero h1 em, .finale h1 em { color: var(--lime); }
@@ -115,10 +115,11 @@
 .thesis li:nth-child(even) { margin-top: 120px; color: var(--lime); }
 .thesis b { display: block; margin-bottom: 26px; font: 500 22px/1 var(--mono); letter-spacing: .24em; color: var(--mint); }
 .motto { position: absolute; left: var(--pad); right: var(--pad); top: 730px; font-size: 64px; font-weight: 600; letter-spacing: .02em; }
+.motto span { display: block; line-height: 1.5; }
 .motto em { color: var(--lime); font-style: normal; }
 .motto small { display: block; margin-top: 22px; font-size: 34px; font-weight: 400; color: var(--dim); letter-spacing: .08em; }
 .finale { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding-bottom: 40px; }
-.finale .mark { width: 132px; height: 132px; }
+.finale .wordmark { height: 104px; }
 .brand-big { margin-top: 34px; font: 500 58px/1 var(--latin); }
 .finale h1 { margin-top: 56px; font-size: 118px; font-weight: 600; letter-spacing: .02em; }
 .fine { margin-top: 70px; font-size: 22px; letter-spacing: .12em; color: var(--dim); }

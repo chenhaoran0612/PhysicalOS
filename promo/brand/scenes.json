@@ -1,0 +1,57 @@
+[
+ {
+  "id": "hook",
+  "duration": 8.5,
+  "voice_at": 1.0
+ },
+ {
+  "id": "gap",
+  "duration": 8,
+  "voice_at": 1.0
+ },
+ {
+  "id": "name",
+  "duration": 7.5,
+  "voice_at": 1.0
+ },
+ {
+  "id": "bodies",
+  "duration": 7,
+  "voice_at": 1.0
+ },
+ {
+  "id": "skills",
+  "duration": 7,
+  "voice_at": 1.0
+ },
+ {
+  "id": "sim",
+  "duration": 8,
+  "voice_at": 1.0
+ },
+ {
+  "id": "split",
+  "duration": 7,
+  "voice_at": 1.0
+ },
+ {
+  "id": "offline",
+  "duration": 7.5,
+  "voice_at": 1.0
+ },
+ {
+  "id": "evolve",
+  "duration": 7.5,
+  "voice_at": 1.0
+ },
+ {
+  "id": "many",
+  "duration": 8,
+  "voice_at": 1.0
+ },
+ {
+  "id": "close",
+  "duration": 14,
+  "voice_at": 1.0
+ }
+]

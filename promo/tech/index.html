@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>AgentOS for Physical Agent · 产品概览</title>
+<meta name="viewport" content="width=1920">
+<link rel="stylesheet" href="tech.css">
+<script src="data.js"></script>
+<script src="../src/timeline.js"></script>
+<script src="fx.js"></script>
+</head>
+<body>
+<main id="film">
+  <div class="backdrop" aria-hidden="true">
+    <i class="blaze a" data-drift="160px,-110px"></i><i class="blaze b" data-drift="-180px,120px"></i><i class="blaze c" data-drift="120px,-80px"></i>
+    <canvas id="fx" width="1920" height="1080"></canvas>
+  </div>
+
+  <!-- ============================== 总：从拥有本体，到完成工作 -->
+  <section class="scene s-open" data-id="open">
+    <p class="kinetic one" data-at="1.2" data-out="6.1">一台<span class="fire">机器人</span><small data-at="3.0" data-a="fade">驱动 · 基础控制 · 一部分软件</small></p>
+    <div class="gap">
+      <p class="pole" data-at="6.7" data-a="left" data-out="15.9"><small>FROM</small>拥有本体</p>
+      <p class="span" data-at="8.3" data-a="fade" data-d="0.3" data-out="15.9"><i data-grow="x" data-at="8.4" data-d="1.6"></i></p>
+      <p class="pole to" data-at="8.8" data-a="right" data-out="15.9"><small>TO</small><span class="fire">完成工作</span></p>
+    </div>
+    <ul class="chores">
+      <li data-at="11.2" data-a="drop" data-d="0.5" data-out="15.9"><b>01</b>梳理接口</li>
+      <li data-at="12.2" data-a="drop" data-d="0.5" data-out="15.9"><b>02</b>标定传感器</li>
+      <li data-at="13.3" data-a="drop" data-d="0.5" data-out="15.9"><b>03</b>准备模型</li>
+      <li data-at="14.3" data-a="drop" data-d="0.5" data-out="15.9"><b>04</b>验证异常</li>
+      <li data-at="15.2" data-a="drop" data-d="0.5" data-out="15.9"><b>05</b>维护部署</li>
+    </ul>
+    <h1 class="kinetic name"><span class="fire" data-at="16.5" data-d="0.7">AgentOS</span><span data-at="17.0" data-d="0.7">for Physical Agent</span></h1>
+    <p class="kinetic promise" data-at="20.0">让机器人，从连接走向<span class="fire">工作</span>。</p>
+  </section>
+
+  <!-- ============================== 总：一个系统，三个运行位置 -->
+  <section class="scene s-system" data-id="system">
+    <div class="head">
+      <p class="label" data-at="0.5" data-a="fade">System architecture</p>
+      <h2 data-at="1.4">一个系统<br><span class="fire" data-at="6.9" data-a="fade">三个运行位置</span></h2>
+      <ul class="spans">
+        <li data-at="2.6" data-a="left" data-d="0.5">设备接入</li><li data-at="3.4" data-a="left" data-d="0.5">智能开发</li><li data-at="4.2" data-a="left" data-d="0.5">训练仿真</li><li data-at="5.0" data-a="left" data-d="0.5">现场运行</li>
+      </ul>
+    </div>
+    <div class="table" data-at="6.6" data-a="fade" data-d="1.2">
+      <div class="board">
+        <article class="tile" data-at="8.6" data-a="fade"><b>01</b><h3>Mac<br>工作台</h3><ul><li data-at="9.8" data-a="fade" data-d="0.4">连接</li><li data-at="10.5" data-a="fade" data-d="0.4">开发</li><li data-at="11.2" data-a="fade" data-d="0.4">交付</li></ul></article>
+        <article class="tile" data-at="11.9" data-a="fade"><b>02</b><h3>云端<br>平台</h3><ul><li data-at="13.1" data-a="fade" data-d="0.4">模型</li><li data-at="13.8" data-a="fade" data-d="0.4">数据</li><li data-at="14.5" data-a="fade" data-d="0.4">计算</li></ul></article>
+        <article class="tile" data-at="15.2" data-a="fade"><b>03</b><h3>机器<br>人端</h3><ul><li data-at="16.4" data-a="fade" data-d="0.4">感知</li><li data-at="17.1" data-a="fade" data-d="0.4">决策</li><li data-at="17.8" data-a="fade" data-d="0.4">执行</li></ul></article>
+      </div>
+    </div>
+    <p class="rule"><span data-at="18.8" data-d="0.5">Mac 编排</span><span data-at="19.7" data-d="0.5">云端供给</span><span class="fire" data-at="20.5" data-d="0.5">端侧执行</span></p>
+  </section>
+
+  <!-- ============================== 分 01：理解本体 -->
+  <section class="scene s-step" data-id="connect">
+    <div class="display" data-at="0.6" data-a="right" data-d="1.1">
+      <div class="glass"><div class="screen">
+        <div class="shot" data-at="0.6" data-a="fade" data-out="6.4"><img src="../assets/shots/21-add-two-ways.jpg" alt="" data-kb="1.2,0,6|1.45,0,10" data-kb-at="0.6" data-kb-to="6.9"></div>
+        <div class="shot" data-at="6.4" data-a="fade" data-out="10.4"><img src="../assets/shots/01-robots.jpg" alt="" data-kb="1,0,0|1.16,-4,-3" data-kb-at="6.4" data-kb-to="10.9"></div>
+        <div class="shot" data-at="10.4" data-a="fade" data-out="13.2"><img src="../assets/shots/24-robots-running.jpg" alt="" data-kb="1.22,-9,-6|1.22,-9,6" data-kb-at="10.4" data-kb-to="13.7"></div>
+        <div class="shot" data-at="13.2" data-a="fade"><img src="../assets/shots/32-live-unitree-go2.jpg" alt="" data-kb="1.1,0,2|1.34,0,12" data-kb-at="13.2" data-kb-to="19.5"></div>
+        <i class="shine" data-loop="translateX(-120%)|translateX(420%)" data-period="5.5"></i>
+      </div></div>
+      <p class="tagline" style="right:60px;bottom:-26px" data-at="6.8" data-a="pop" data-d="0.5" data-out="10.2">硬件 · 软件 · 进程 · 接口 · 配置</p>
+    </div>
+    <aside class="info" data-at="0.5" data-a="left">
+      <p class="no"><b>01</b>/ 04</p>
+      <h2 data-at="1.4" data-a="fade">理解<span class="fire">本体</span></h2>
+      <p class="lead" data-at="2.6" data-a="fade">先连接，再给建议。</p>
+      <ul>
+        <li data-at="3.4" data-a="left">输入地址和账号</li>
+        <li data-at="4.9" data-a="left">工程 Agent 调查本体</li>
+        <li data-at="10.6" data-a="left">证据和未知项，都留下来</li>
+        <li data-at="13.4" data-a="left">开发，从真实档案开始</li>
+      </ul>
+    </aside>
+  </section>
+
+  <!-- ============================== 分 02：组合能力 -->
+  <section class="scene s-step" data-id="compose">
+    <div class="display" data-at="0.6" data-a="right" data-d="1.1">
+      <div class="glass"><div class="screen">
+        <div class="shot" data-at="0.6" data-a="fade" data-out="5.0"><img src="../assets/shots/16-after-overview.jpg" alt="" data-kb="1,0,0|1.26,-8,-4" data-kb-at="0.6" data-kb-to="5.5"></div>
+        <div class="shot" data-at="5.0" data-a="fade" data-out="8.8"><img src="../assets/shots/31-task.jpg" alt="" data-kb="1.15,-5,2|1.3,-7,-8" data-kb-at="5.0" data-kb-to="9.3"></div>
+        <div class="shot" data-at="8.8" data-a="fade" data-out="13.0"><img src="../assets/shots/26-app-page.jpg" alt="" data-kb="1.12,-5,4|1.36,-2,-8" data-kb-at="8.8" data-kb-to="13.5"></div>
+        <div class="shot" data-at="13.0" data-a="fade"><img src="../assets/shots/27-models.jpg" alt="" data-kb="1.05,-3,0|1.28,-8,-10" data-kb-at="13.0" data-kb-to="21"></div>
+        <i class="shine" data-loop="translateX(-120%)|translateX(420%)" data-period="5.5"></i>
+      </div></div>
+      <p class="tagline" style="right:60px;bottom:-26px" data-at="9.4" data-a="pop" data-d="0.5" data-out="12.8">技能 · 模型 · 适配器</p>
+    </div>
+    <aside class="info" data-at="0.5" data-a="left">
+      <p class="no"><b>02</b>/ 04</p>
+      <h2 data-at="1.4" data-a="fade">组合<span class="fire">能力</span></h2>
+      <p class="lead" data-at="3.4" data-a="fade">围绕“完成什么工作”配置应用。</p>
+      <ul>
+        <li data-at="5.2" data-a="left">目标 · 环境 · 完成与停止条件</li>
+        <li data-at="9.0" data-a="left">判断哪些能力可以复用</li>
+        <li data-at="13.1" data-a="left">不需要训练，直接复用</li>
+        <li data-at="15.3" data-a="left">缺什么，再开发、再训练</li>
+      </ul>
+    </aside>
+  </section>
+
+  <!-- ============================== 两类模型 -->
+  <section class="scene s-model" data-id="model">
+    <p class="label head" data-at="0.5" data-a="fade">Models · 模型体系</p>
+    <div class="pair">
+      <article class="kind edge" data-at="1.4" data-a="left">
+        <p class="label">Robot edge · 需要本地反馈的能力</p>
+        <h3 data-at="3.0" data-a="fade"><span class="fire">专业端侧模型</span></h3>
+        <ul><li data-at="4.8" data-a="scale" data-d="0.5">共享表征</li><li data-at="5.9" data-a="scale" data-d="0.5">按任务适配</li><li data-at="6.5" data-a="scale" data-d="0.5">按本体适配</li></ul>
+      </article>
+      <article class="kind far" data-at="10.0" data-a="right">
+        <p class="label">Remote · 非实时</p>
+        <h3>远程通用模型</h3>
+        <ul><li data-at="11.7" data-a="scale" data-d="0.5">工程推理</li><li data-at="12.9" data-a="scale" data-d="0.5">任务理解</li></ul>
+      </article>
+    </div>
+    <p class="not" data-at="7.3"><span class="fire">不预设</span>一个权重，覆盖所有机器人</p>
+  </section>
+
+  <!-- ============================== 分 03：验证效果 -->
+  <section class="scene s-step s-verify" data-id="verify">
+    <div class="display" data-at="0.6" data-a="right" data-d="1.1">
+      <div class="glass"><div class="screen">
+        <div class="shot" data-at="0.6" data-a="fade" data-out="3.9"><img src="../assets/shots/10-sim-skills.jpg" alt="" data-kb="1,0,0|1.16,-5,-2" data-kb-at="0.6" data-kb-to="4.4"></div>
+        <div class="shot" data-at="3.9" data-a="fade" data-out="8.0">
+          <div class="live" data-kb="1.05,-2,0|1.5,5,-9" data-kb-at="3.9" data-kb-to="7.6">
+            <img src="../assets/shots/sim-base.jpg" alt="">
+            <img class="live-stage" src="../assets/duck/0000.jpg" alt="" data-live-from="3.9" data-live-speed="1.7" data-live-skip="1.2">
+          </div>
+        </div>
+        <div class="shot" data-at="8.0" data-a="fade"><img src="../assets/shots/15-record.jpg" alt="" data-kb="1.05,-2,2|1.28,-8,-6" data-kb-at="8.0" data-kb-to="18"></div>
+        <i class="shine" data-loop="translateX(-120%)|translateX(420%)" data-period="5.5"></i>
+      </div></div>
+    </div>
+    <ol class="ladder">
+      <li data-at="8.1" data-a="rise" data-d="0.5"><b>1</b>配置检查</li>
+      <li data-at="9.0" data-a="rise" data-d="0.5"><b>2</b>离线评测</li>
+      <li data-at="10.0" data-a="rise" data-d="0.5"><b>3</b>回放与仿真</li>
+      <li data-at="11.1" data-a="rise" data-d="0.5"><b>4</b>端侧测试</li>
+      <li data-at="12.1" data-a="rise" data-d="0.5"><b>5</b>现场测试</li>
+    </ol>
+    <aside class="info" data-at="0.5" data-a="left">
+      <p class="no"><b>03</b>/ 04</p>
+      <h2 data-at="1.4" data-a="fade">验证<span class="fire">效果</span></h2>
+      <p class="lead" data-at="2.6" data-a="fade">候选版本，先过这几关。</p>
+      <ul>
+        <li data-at="3.7" data-a="left">仿真 + Harness</li>
+        <li data-at="6.0" data-a="left">受控现场测试</li>
+        <li data-at="13.2" data-a="left">一层一层，给出证据</li>
+      </ul>
+    </aside>
+  </section>
+
+  <!-- ============================== 分 04：持续交付 -->
+  <section class="scene s-deliver" data-id="deliver">
+    <div class="head"><p class="no" data-at="0.5" data-a="fade"><b>04</b>/ 04</p><h2 data-at="1.4" data-a="fade">持续<span class="fire">交付</span></h2></div>
+    <div class="split">
+      <article class="half" data-at="3.5" data-a="left"><p class="label">Release</p><h3>发布</h3><p data-at="5.7" data-a="fade">只是准备好版本</p></article>
+      <p class="ne" data-at="4.6" data-a="pop" data-d="0.5">≠</p>
+      <article class="half go" data-at="6.7" data-a="right"><p class="label">Start</p><h3 class="fire">启动</h3><p data-at="7.5" data-a="fade">需要另行授权</p></article>
+    </div>
+    <ul class="offline">
+      <li class="say" data-at="9.2" data-a="left"><small>Offline</small>断网时，任务</li>
+      <li data-at="11.2" data-a="scale" data-d="0.5">继续</li>
+      <li data-at="11.9" data-a="scale" data-d="0.5">暂停</li>
+      <li data-at="12.7" data-a="scale" data-d="0.5">受控停止</li>
+    </ul>
+  </section>
+
+  <!-- ============================== 持续进化 -->
+  <section class="scene s-evolve" data-id="evolve">
+    <p class="kinetic lead-line" data-at="1.4">交付，不是<span class="fire">终点</span><small data-at="3.1" data-a="fade">现场的执行证据，回到研发闭环</small></p>
+    <ol class="cycle">
+      <li data-at="5.9" data-a="scale" data-d="0.6"><b>1</b><span>定位问题</span></li>
+      <li data-at="6.8" data-a="scale" data-d="0.6"><b>2</b><span>提出假设</span></li>
+      <li data-at="7.7" data-a="scale" data-d="0.6"><b>3</b><span>受限实验</span></li>
+      <li data-at="8.7" data-a="scale" data-d="0.6"><b>4</b><span>独立回归</span></li>
+    </ol>
+    <div class="verdict">
+      <p class="yes" data-at="10.0" data-a="left">通过<i></i><span class="fire">发布新版本</span></p>
+      <p data-at="12.0" data-a="right">未通过<i></i>保留原版</p>
+    </div>
+  </section>
+
+  <!-- ============================== 总：收束 -->
+  <section class="scene s-close" data-id="close">
+    <ol class="creed">
+      <li data-at="1.2" data-d="0.6" data-out="5.2"><b>01</b>理解本体</li>
+      <li data-at="2.1" data-d="0.6" data-out="5.2"><b>02</b>组合能力</li>
+      <li data-at="3.1" data-d="0.6" data-out="5.2"><b>03</b>验证效果</li>
+      <li class="fire" data-at="4.1" data-d="0.6" data-out="5.2"><b>04</b>持续交付</li>
+    </ol>
+    <div class="finale">
+      <p class="maker" data-at="5.7"><img src="neuxmind-ai.png" alt="NeuxMind.AI"><u></u><em>星尘浩宇</em></p>
+      <h1 data-at="6.7"><span class="fire">AgentOS</span> for Physical Agent</h1>
+      <p class="promise" data-at="8.6">让机器人，从连接走向工作。</p>
+      <p class="fine" data-at="11.5" data-a="fade">片中界面为产品实录 · 机器人画面来自仿真环境</p>
+    </div>
+  </section>
+
+  <i class="vignette"></i>
+  <header class="chrome">
+    <img src="neuxmind-ai.png" alt="NeuxMind.AI"><u></u><b>星尘浩宇</b>
+  </header>
+  <p class="product">AgentOS for Physical Agent</p>
+  <p id="subtitle"></p>
+  <div id="progress"><i></i></div>
+</main>
+</body>
+</html>

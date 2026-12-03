@@ -1,0 +1,13 @@
+[
+ {"id": "hook",    "text": "机器人，已经会走，会看，会抓。可它，还不会工作。"},
+ {"id": "gap",     "text": "从连接，到工作。中间差的，是一个大脑。"},
+ {"id": "name",    "text": "AgentOS for Physical Agent。"},
+ {"id": "bodies",  "text": "它理解每一副身体。"},
+ {"id": "skills",  "text": "学会每一种能力。"},
+ {"id": "sim",     "text": "先在仿真里验证，再走进现场。"},
+ {"id": "split",   "text": "云端练脑，端侧干活。"},
+ {"id": "offline", "text": "没有网络，也能自己做决定。"},
+ {"id": "evolve",  "text": "每一次作业，都让下一次更好。"},
+ {"id": "many",    "text": "一个大脑，许多身体。"},
+ {"id": "close",   "text": "让机器人，从连接走向工作。"}
+]

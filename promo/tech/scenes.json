@@ -1,0 +1,11 @@
+[
+ {"id": "open", "duration": 25.5, "voice_at": 1.2},
+ {"id": "system", "duration": 24.5, "voice_at": 1.4},
+ {"id": "connect", "duration": 19.5, "voice_at": 1.4},
+ {"id": "compose", "duration": 21, "voice_at": 1.4},
+ {"id": "model", "duration": 17, "voice_at": 1.4},
+ {"id": "verify", "duration": 18, "voice_at": 1.4},
+ {"id": "deliver", "duration": 17.5, "voice_at": 1.4},
+ {"id": "evolve", "duration": 17.5, "voice_at": 1.4},
+ {"id": "close", "duration": 19.5, "voice_at": 1.2}
+]
