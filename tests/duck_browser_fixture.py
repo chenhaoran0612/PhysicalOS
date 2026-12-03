@@ -38,6 +38,9 @@ def main():
         from brainos import wonderduck_kit
         theirs = wonderduck_support.kit(kit, ('nod', 'fall'), str(mujoco.__version__), wonderduck_kit, title='二号鸭')
         wonderduck_kit.SHOWS, wonderduck_kit.PACKAGED, wonderduck_kit.BY_ID = theirs, theirs, {s['id']: s for s in theirs}
+        # third round: two made-up ready-made actions, the made-up runs on the real robot and a show of three acts
+        wonderduck_kit.ACTIONS = wonderduck_support.actions(kit, ('wave', 'sit'), str(mujoco.__version__), wonderduck_kit)
+        wonderduck_support.extras(kit, wonderduck_kit, {'nod': True, 'wave': False, 'sit': False}, [['nod'], ['wave', 'nod']])
         os.environ['NEUXMIND_DUCK_KIT_DIR'] = str(kit)
         os.environ.setdefault('NEUXMIND_DUCK_DASHBOARD', 'http://127.0.0.1:9')       # nothing listens there
     import ux01_browser_fixture

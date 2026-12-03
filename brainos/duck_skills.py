@@ -73,7 +73,8 @@ def package(show):
     accepted = show.get('acceptance') if isinstance(show.get('acceptance'), dict) else {}
     scores = '，'.join(f'{name} {pair[0]}/{pair[1]}' for name, pair in (('固定组', accepted.get('fixed')), ('独立组', accepted.get('independent')))
                       if isinstance(pair, (list, tuple)) and len(pair) == 2)
-    words = [show['summary'], '由仿真里训练出的模型完成，机器人按这个模型自己做完整个动作。']
+    words = [show['summary'], '机器人出厂自带的动作，由它自己的控制策略完成。' if show.get('action') else
+             '由仿真里训练出的模型完成，机器人按这个模型自己做完整个动作。']
     if scores:
         words.append(f'验收成绩：{scores}。')
     if show.get('note'):

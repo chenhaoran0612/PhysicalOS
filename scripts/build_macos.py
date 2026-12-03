@@ -321,19 +321,23 @@ def wonderduck_smoke(backend,work):
         return {'wonderduck':'no packages in this build'}
     sys.path.insert(0,str(ROOT));from brainos import duck_kit
     work=pathlib.Path(work)/'wonderduck';done={}
-    for path in packages:                       # every show has its own judge code: each is loaded and performed once
+    runs=[]                                     # every show has its own judge code: each is loaded and performed once
+    for path in packages:                       # the package the ready-made actions share is told which one: each of them once
         package=duck_kit.unpack(path,work/path.stem/'package')
-        child=subprocess.Popen([str(backend),'--nx-duck-engine','--package',str(package),'--view',str(work/path.stem/'view'),'--engine',str(kit/'engine')],
+        tasks=json.loads((package/'show.json').read_text(encoding='utf-8')).get('tasks')
+        runs+=[(path.stem+'.'+task,package,['--show',task]) for task in tasks] if tasks else [(path.stem,package,[])]
+    for name,package,which in runs:
+        child=subprocess.Popen([str(backend),'--nx-duck-engine','--package',str(package),'--view',str(work/name/'view'),'--engine',str(kit/'engine')]+which,
                                stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,cwd=str(work))
         try:
             ready=json.loads(child.stdout.readline() or '{}')
-            assert ready.get('event')=='ready' and ready.get('mujoco')==duck_kit.ENGINE['mujoco'],(path.stem,ready,child.stderr.read()[-1500:] if child.poll() is not None else '')
+            assert ready.get('event')=='ready' and ready.get('mujoco')==duck_kit.ENGINE['mujoco'],(name,ready,child.stderr.read()[-1500:] if child.poll() is not None else '')
             child.stdin.write(json.dumps({'cmd':'show','id':'smoke'})+'\n');child.stdin.flush()
             ended=next((e for e in map(json.loads,child.stdout) if e.get('event')=='done'),None)
         finally:
             child.stdin.close();child.wait(15)
-        assert ended and ended.get('success') is True,(path.stem,ended)
-        done[path.stem]=ended['steps']
+        assert ended and ended.get('success') is True,(name,ended)
+        done[name]=ended['steps']
     return {'wonderduck':'ok','wonderduck_steps':done}
 
 
