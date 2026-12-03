@@ -4,6 +4,7 @@
 //   node tools/render.cjs                    all frames -> out/frames/%05d.jpg
 //   node tools/render.cjs --range 123,143    only those seconds again
 //   node tools/render.cjs --stills 3,12,30   single moments (seconds) -> out/stills/<t>.jpg
+//   PROMO_VARIANT=tech renders tech/index.html into out/tech/
 //   PLAYWRIGHT_MODULE=<path> overrides where Playwright is loaded from; WORKERS=<n> (default 4)
 const fs = require('fs');
 const path = require('path');
@@ -11,7 +12,9 @@ const {pathToFileURL} = require('url');
 const playwright = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
 const ROOT = path.resolve(__dirname, '..');
-const PAGE = pathToFileURL(path.join(ROOT, 'src', 'index.html')).href;
+const VARIANT = process.env.PROMO_VARIANT || '';            // another cut kept in its own folder, e.g. tech
+const PAGE = pathToFileURL(path.join(ROOT, VARIANT || 'src', 'index.html')).href;
+const OUT = path.join(ROOT, 'out', VARIANT);
 const SIZE = {width: 1920, height: 1080};
 const WORKERS = Number(process.env.WORKERS || 4);
 const QUALITY = 95;
@@ -25,7 +28,7 @@ async function openPage(browser) {
 }
 
 async function stills(browser, moments) {
-  const out = path.join(ROOT, 'out', 'stills');
+  const out = path.join(OUT, 'stills');
   fs.mkdirSync(out, {recursive: true});
   const page = await openPage(browser);
   for (const t of moments) {
@@ -35,7 +38,7 @@ async function stills(browser, moments) {
 }
 
 async function frames(browser) {
-  const out = path.join(ROOT, 'out', 'frames');
+  const out = path.join(OUT, 'frames');
   fs.mkdirSync(out, {recursive: true});
   const first = await openPage(browser);
   const {fps, duration} = await first.evaluate(() => window.PROMO);

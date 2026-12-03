@@ -1,0 +1,136 @@
+/* The brand cut, 1920 x 1080: few words, very large, one deep colour and glowing subjects.
+   Tokens first, then the frame, then one block per scene. */
+:root {
+  --void: #050206;
+  --red: #ff3d3d;
+  --brand: #e60012;
+  --ember: #ff8a4c;
+  --ice: #fff5f2;
+  --dim: rgba(255, 232, 226, .64);
+  --hair: rgba(255, 120, 104, .38);
+  --panel: rgba(22, 6, 10, .82);
+  --glow: 0 0 34px rgba(255, 61, 61, .55);
+  --neon: 0 0 0 3px #fff, 0 0 26px 6px rgba(255, 70, 50, .95), 0 0 110px 20px rgba(230, 0, 18, .6), inset 0 0 40px rgba(255, 70, 50, .5);
+
+  --sans: "PingFang SC", "Hiragino Sans GB", -apple-system, sans-serif;
+  --latin: "Avenir Next", "PingFang SC", sans-serif;
+
+  --pad: 120px;
+  --text-giant: 300px;
+  --text-huge: 170px;
+  --text-big: 120px;
+  --text-label: 20px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--void); }
+body { font-family: var(--sans); color: var(--ice); font-synthesis: none; -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+ul, ol { list-style: none; }
+img { display: block; }
+em, i, s, u { font-style: normal; text-decoration: none; }
+
+#film { position: relative; width: 1920px; height: 1080px; overflow: hidden; isolation: isolate; }
+
+/* ---------------------------------------------------------------- backdrop and frame */
+.backdrop { position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, #0b0308 0%, var(--void) 100%); }
+.blaze { position: absolute; border-radius: 50%; }
+.blaze.a { width: 1500px; height: 1500px; left: -520px; top: 260px; background: radial-gradient(closest-side, rgba(230, 0, 18, .5), transparent); }
+.blaze.b { width: 1300px; height: 1300px; right: -460px; top: -520px; background: radial-gradient(closest-side, rgba(255, 96, 48, .3), transparent); }
+.blaze.c { width: 1000px; height: 1000px; left: 620px; top: 560px; background: radial-gradient(closest-side, rgba(150, 10, 60, .34), transparent); }
+#fx { position: absolute; inset: 0; width: 1920px; height: 1080px; }
+.vignette { position: absolute; inset: 0; z-index: 5; pointer-events: none; background: radial-gradient(115% 100% at 50% 48%, transparent 50%, rgba(0, 0, 0, .74) 100%); }
+
+.scene { position: absolute; inset: 0; opacity: 0; }
+.chrome { position: absolute; left: var(--pad); top: 66px; z-index: 6; }
+.chrome img { height: 24px; opacity: .92; }
+.product { position: absolute; right: var(--pad); top: 68px; z-index: 6; font: 500 18px/1 var(--latin); letter-spacing: .16em; color: var(--dim); }
+.label { font: 600 var(--text-label)/1 var(--latin); letter-spacing: .34em; color: var(--ember); text-transform: uppercase; }
+.fire { background: linear-gradient(96deg, #ffffff 0%, #ffd2c2 34%, var(--ember) 70%, var(--red) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 34px rgba(255, 70, 50, .55)); }
+
+#subtitle { position: absolute; left: 0; right: 0; bottom: 46px; z-index: 7; text-align: center; font-size: 26px; font-weight: 400; letter-spacing: .1em; color: var(--dim); text-shadow: 0 2px 14px rgba(0, 0, 0, .95); }
+#progress { display: none; }
+
+/* a line of very large type in the middle of the picture */
+.line { position: absolute; left: 0; right: 0; text-align: center; font-weight: 800; line-height: 1.16; letter-spacing: .05em; white-space: nowrap; }
+.giant { font-size: var(--text-giant); }
+.huge { font-size: var(--text-huge); }
+.big { font-size: var(--text-big); }
+
+/* ---------------------------------------------------------------- hook */
+.s-hook .pre { top: 250px; font-size: 54px; font-weight: 500; letter-spacing: .3em; color: var(--dim); }
+.s-hook .verb { top: 350px; }
+.s-hook .turn { top: 410px; }
+
+/* ---------------------------------------------------------------- gap */
+.poles { position: absolute; left: var(--pad); right: var(--pad); top: 300px; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 60px; }
+.poles p { font-size: 210px; font-weight: 800; letter-spacing: .04em; }
+.poles .beam { position: relative; height: 6px; }
+.poles .beam i { position: absolute; inset: 0; border-radius: 3px; background: linear-gradient(90deg, var(--ice), var(--red)); box-shadow: var(--glow); transform-origin: left; }
+.poles .beam u { position: absolute; left: 0; top: -9px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 0 30px 10px rgba(255, 80, 60, .9); }
+.s-gap .miss { top: 660px; }
+
+/* ---------------------------------------------------------------- name: the chip */
+.chip { position: absolute; left: 810px; top: 150px; width: 300px; height: 300px; display: grid; place-items: center; border-radius: 44px; background: linear-gradient(150deg, #5c0814, #16040a); box-shadow: var(--neon); }
+.chip b { font: 800 62px/1 var(--latin); letter-spacing: .02em; }
+.chip::after { content: ""; position: absolute; inset: 26px; border-radius: 26px; border: 1px solid var(--hair); }
+.trace { position: absolute; height: 3px; overflow: hidden; background: rgba(255, 120, 104, .3); transform-origin: left; }
+.trace.l { transform-origin: right; }
+.trace u { position: absolute; top: 0; left: 0; width: 120px; height: 3px; background: linear-gradient(90deg, transparent, #fff); box-shadow: 0 0 14px #fff; }
+.trace.l u { background: linear-gradient(270deg, transparent, #fff); }
+.s-name .title { top: 560px; font: 800 114px/1.1 var(--latin); letter-spacing: 0; }
+.s-name .sub { top: 760px; font-size: 44px; font-weight: 500; letter-spacing: .5em; color: var(--dim); }
+
+/* ---------------------------------------------------------------- bodies */
+.s-bodies .head, .s-skills .head { top: 150px; }
+.fleet { position: absolute; left: var(--pad); right: var(--pad); top: 440px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 26px; }
+.fleet li { aspect-ratio: 1; border-radius: 34px; overflow: hidden; background: radial-gradient(closest-side, #fff, #f1d7cf 90%); box-shadow: 0 0 0 2px rgba(255, 190, 170, .8), 0 0 70px rgba(230, 0, 18, .7), 0 40px 80px -30px #000; }
+.fleet li:nth-child(even) { margin-top: 60px; }
+.fleet img { width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; }
+
+/* ---------------------------------------------------------------- skills */
+.cloud li { position: absolute; font-weight: 800; letter-spacing: .08em; white-space: nowrap; color: transparent; -webkit-text-stroke: 2px rgba(255, 150, 130, .75); }
+.cloud li.on { color: var(--ice); -webkit-text-stroke: 0; text-shadow: var(--glow); }
+
+/* ---------------------------------------------------------------- sim: footage in a neon frame */
+.reel { position: absolute; left: 800px; top: 160px; width: 1010px; height: 700px; border-radius: 40px; overflow: hidden; box-shadow: var(--neon); background: #1a0d10; }
+.reel img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.reel::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(40, 2, 8, .9), transparent 60%), linear-gradient(0deg, rgba(60, 4, 14, .4), transparent 40%); mix-blend-mode: multiply; }
+.s-sim .say { position: absolute; left: var(--pad); top: 350px; z-index: 2; font-size: 112px; font-weight: 800; line-height: 1.22; letter-spacing: .04em; white-space: nowrap; text-shadow: 0 6px 40px rgba(0, 0, 0, .9); }
+.s-sim .say span { display: block; }
+.s-sim .label { position: absolute; left: var(--pad); top: 250px; }
+
+/* ---------------------------------------------------------------- split */
+.halves { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; align-items: center; text-align: center; }
+.halves p { font-size: 230px; font-weight: 800; line-height: 1.1; letter-spacing: .06em; }
+.halves small { display: block; margin-bottom: 30px; font: 600 26px/1 var(--latin); letter-spacing: .5em; color: var(--ember); }
+.axis { position: absolute; left: 957px; top: 170px; bottom: 170px; width: 6px; border-radius: 3px; overflow: hidden; background: rgba(255, 120, 104, .3); transform-origin: top; }
+.axis u { position: absolute; left: 0; top: 0; width: 6px; height: 160px; background: linear-gradient(180deg, transparent, #fff); box-shadow: 0 0 20px #fff; }
+.axis u.up { background: linear-gradient(0deg, transparent, var(--ember)); }
+
+/* ---------------------------------------------------------------- offline */
+.s-offline .net { top: 240px; color: transparent; -webkit-text-stroke: 3px rgba(255, 190, 175, .8); letter-spacing: .12em; }
+.cut { position: absolute; left: 560px; top: 420px; width: 800px; height: 10px; border-radius: 5px; background: var(--red); box-shadow: 0 0 40px 8px rgba(255, 61, 61, .8); transform-origin: left; rotate: -8deg; }
+.s-offline .own { top: 640px; }
+
+/* ---------------------------------------------------------------- evolve */
+.orbit { position: absolute; left: 500px; top: 80px; width: 920px; height: 920px; }
+.orbit svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; }
+.orbit .rail { stroke: rgba(255, 120, 104, .22); stroke-width: 2; }
+.orbit .arc { stroke: #fff; stroke-width: 7; stroke-linecap: round; filter: drop-shadow(0 0 14px var(--red)) drop-shadow(0 0 40px var(--brand)); }
+.orbit .turn { position: absolute; inset: 0; }
+.s-evolve .each { top: 400px; font-size: 96px; }
+.s-evolve .next { top: 540px; font-size: 96px; }
+
+/* ---------------------------------------------------------------- many */
+.s-many .one { top: 150px; text-align: left; left: var(--pad); }
+.s-many .lots { top: 700px; text-align: right; right: var(--pad); }
+.s-many .en { top: 510px; font: 700 54px/1 var(--latin); letter-spacing: .34em; text-shadow: 0 0 30px #000, 0 0 60px #000; }
+
+/* ---------------------------------------------------------------- close */
+.s-close .vow { top: 430px; }
+.finale { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding-bottom: 30px; }
+.finale img { height: 150px; filter: drop-shadow(0 0 40px rgba(255, 70, 50, .6)); }
+.finale .cn { margin-top: 34px; font-size: 40px; font-weight: 400; letter-spacing: .9em; margin-right: -.9em; color: var(--dim); }
+.finale h1 { margin-top: 70px; font: 800 78px/1.1 var(--latin); }
+.finale .en { margin-top: 30px; font: 600 30px/1 var(--latin); letter-spacing: .5em; color: var(--ember); }
+.finale .fine { margin-top: 70px; font-size: 18px; letter-spacing: .14em; color: rgba(255, 232, 226, .42); }

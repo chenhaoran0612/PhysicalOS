@@ -10,6 +10,9 @@
 //   data-kb="1,0,0|1.3,-8,-6"                       scale,x%,y% at the start | at the end, over data-kb-at .. data-kb-to
 //   data-draw              an SVG shape that draws its stroke between data-at and data-at + data-d
 //   data-grow="x|y"        a bar that grows along one axis
+//   data-count="0,3.14,2"  a number that runs from the first value to the second (third: decimals) between data-at and + data-d
+//   data-loop="translateX(-100%)|translateX(100%)"  repeats for the whole film, one pass every data-period seconds
+// window.PAINT is a list of functions called with the time on every seek (a canvas backdrop, a clock).
 const EASE_OUT = 'cubic-bezier(.16,1,.3,1)';
 const EASE_BOTH = 'cubic-bezier(.45,0,.2,1)';
 const LEAVE = 0.45;
@@ -19,6 +22,8 @@ const ENTER = {
   scale: 'scale(.94)', pop: 'scale(.55)', drop: 'translateY(-40px)',
 };
 const animations = [];
+const counters = [];
+window.PAINT = window.PAINT || [];
 const number = (value, fallback) => (value === undefined || value === '' ? fallback : Number(value));
 
 function add(element, keyframes, startAt, length, easing = 'linear') {
@@ -55,6 +60,26 @@ function grow(element, sceneStart) {
   add(element, [{transform: `${axis}(0)`}, {transform: `${axis}(1)`}], sceneStart + number(element.dataset.at, 0), number(element.dataset.d, 1.2), EASE_BOTH);
 }
 
+function count(element, sceneStart) {
+  const [from, to, decimals] = element.dataset.count.split(',').map(Number);
+  counters.push({element, from, to, decimals: decimals || 0, at: sceneStart + number(element.dataset.at, 0), length: number(element.dataset.d, 1.6)});
+}
+
+function showCounters(t) {
+  for (const counter of counters) {
+    const part = Math.min(1, Math.max(0, (t - counter.at) / counter.length));
+    const text = (counter.from + (counter.to - counter.from) * (1 - (1 - part) ** 3)).toFixed(counter.decimals);
+    if (counter.element.textContent !== text) counter.element.textContent = text;
+  }
+}
+
+function loop(element) {
+  const [from, to] = element.dataset.loop.split('|');
+  const animation = element.animate([{transform: from}, {transform: to}], {duration: number(element.dataset.period, 3) * 1000, delay: -number(element.dataset.phase, 0) * 1000, iterations: Infinity, easing: 'linear'});
+  animation.pause();
+  animations.push(animation);
+}
+
 function buildScene(section, scene) {
   const edge = SCENE_FADE / scene.duration;
   const first = scene.start === 0, last = scene.start + scene.duration >= window.PROMO.duration;
@@ -62,6 +87,7 @@ function buildScene(section, scene) {
   section.querySelectorAll('[data-draw]').forEach(el => draw(el, scene.start));
   section.querySelectorAll('[data-grow]').forEach(el => grow(el, scene.start));
   section.querySelectorAll('[data-kb]').forEach(el => kenBurns(el, scene.start));
+  section.querySelectorAll('[data-count]').forEach(el => count(el, scene.start));
   section.querySelectorAll('[data-at]:not([data-draw]):not([data-grow])').forEach(el => enterAndLeave(el, scene.start));
 }
 
@@ -94,6 +120,8 @@ function showSubtitle(t) {
 async function seek(t) {
   for (const animation of animations) animation.currentTime = t * 1000;
   showSubtitle(t);
+  showCounters(t);
+  for (const paint of window.PAINT) paint(t);
   document.querySelector('#progress i').style.transform = `scaleX(${Math.min(1, t / window.PROMO.duration)})`;
   await showDuck(t);
 }
@@ -105,8 +133,9 @@ async function build() {
     const [x, y] = el.dataset.drift.split(',');
     add(el, [{transform: 'translate(0,0)'}, {transform: `translate(${x}, ${y})`}, {transform: 'translate(0,0)'}], 0, window.PROMO.duration, 'ease-in-out');
   });
+  document.querySelectorAll('[data-loop]').forEach(loop);
   duck.image = document.querySelector('[data-live-from]');
-  duck.scene = byId.sim;
+  duck.scene = duck.image && byId[duck.image.closest('.scene').dataset.id];
   await document.fonts.ready;
   await Promise.all([...document.images].map(img => img.decode().catch(() => {})));
   await seek(0);

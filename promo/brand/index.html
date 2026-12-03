@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>AgentOS for Physical Agent · 品牌短片</title>
+<meta name="viewport" content="width=1920">
+<link rel="stylesheet" href="brand.css">
+<script src="data.js"></script>
+<script src="../src/timeline.js"></script>
+<script src="fx.js"></script>
+</head>
+<body>
+<main id="film">
+  <div class="backdrop" aria-hidden="true">
+    <i class="blaze a" data-drift="160px,-110px"></i><i class="blaze b" data-drift="-180px,120px"></i><i class="blaze c" data-drift="120px,-80px"></i>
+    <canvas id="fx" width="1920" height="1080"></canvas>
+  </div>
+
+  <!-- ============================== 会走、会看、会抓，还不会工作 -->
+  <section class="scene s-hook" data-id="hook">
+    <p class="line pre" data-at="0.8" data-a="fade" data-out="4.3">机器人，已经</p>
+    <p class="line giant verb" data-at="2.1" data-a="pop" data-d="0.3" data-out="2.5">会走</p>
+    <p class="line giant verb" data-at="2.9" data-a="pop" data-d="0.3" data-out="3.3">会看</p>
+    <p class="line giant verb" data-at="3.7" data-a="pop" data-d="0.3" data-out="4.2">会抓</p>
+    <p class="line huge turn" data-at="4.8" data-d="0.6">可它，还不会<span class="fire">工作</span></p>
+  </section>
+
+  <!-- ============================== 从连接到工作，差一个大脑 -->
+  <section class="scene s-gap" data-id="gap">
+    <div class="poles">
+      <p data-at="1.2" data-a="left" data-d="0.6">连接</p>
+      <span class="beam" data-at="1.7" data-a="fade" data-d="0.2"><i data-grow="x" data-at="1.7" data-d="0.9"></i></span>
+      <p class="fire" data-at="2.2" data-a="right" data-d="0.6">工作</p>
+    </div>
+    <p class="line big miss" data-at="3.3">中间差的，是一个<span class="fire">大脑</span></p>
+  </section>
+
+  <!-- ============================== 名字 -->
+  <section class="scene s-name" data-id="name">
+    <i class="trace l" style="left:270px;top:230px;width:540px" data-grow="x" data-at="0.5" data-d="0.9"><u data-loop="translateX(540px)|translateX(-120px)" data-period="1.6"></u></i>
+    <i class="trace l" style="left:120px;top:300px;width:690px" data-grow="x" data-at="0.6" data-d="0.9"><u data-loop="translateX(690px)|translateX(-120px)" data-period="2.1" data-phase="0.7"></u></i>
+    <i class="trace l" style="left:360px;top:370px;width:450px" data-grow="x" data-at="0.7" data-d="0.9"><u data-loop="translateX(450px)|translateX(-120px)" data-period="1.4" data-phase="0.3"></u></i>
+    <i class="trace" style="left:1110px;top:230px;width:540px" data-grow="x" data-at="0.5" data-d="0.9"><u data-loop="translateX(-120px)|translateX(540px)" data-period="1.6" data-phase="0.5"></u></i>
+    <i class="trace" style="left:1110px;top:300px;width:690px" data-grow="x" data-at="0.6" data-d="0.9"><u data-loop="translateX(-120px)|translateX(690px)" data-period="2.1"></u></i>
+    <i class="trace" style="left:1110px;top:370px;width:450px" data-grow="x" data-at="0.7" data-d="0.9"><u data-loop="translateX(-120px)|translateX(450px)" data-period="1.4" data-phase="0.9"></u></i>
+    <div class="chip" data-at="0.2" data-a="pop" data-d="0.6"><b class="fire">AI 大脑</b></div>
+    <h1 class="line title"><span class="fire" data-at="1.0" data-d="0.6">AgentOS</span> <span data-at="1.7" data-d="0.6">for Physical Agent</span></h1>
+    <p class="line sub" data-at="3.0" data-a="fade">NeuxMind.AI 星尘浩宇</p>
+  </section>
+
+  <!-- ============================== 理解每一副身体 -->
+  <section class="scene s-bodies" data-id="bodies">
+    <p class="line huge head" data-at="1.0">理解每一副<span class="fire">身体</span></p>
+    <ul class="fleet">
+      <li data-at="2.1" data-a="rise" data-d="0.6"><img src="../assets/robots/unitree-go2.webp" alt=""></li>
+      <li data-at="2.4" data-a="rise" data-d="0.6"><img src="../assets/robots/agibot-a3.webp" alt=""></li>
+      <li data-at="2.7" data-a="rise" data-d="0.6"><img src="../assets/robots/unitree-z1.webp" alt=""></li>
+      <li data-at="3.0" data-a="rise" data-d="0.6"><img src="../assets/robots/deeprobotics-m20.webp" alt=""></li>
+      <li data-at="3.3" data-a="rise" data-d="0.6"><img src="../assets/robots/unitree-g1.webp" alt=""></li>
+    </ul>
+  </section>
+
+  <!-- ============================== 学会每一种能力 -->
+  <section class="scene s-skills" data-id="skills">
+    <ul class="cloud">
+      <li style="left:150px;top:470px;font-size:150px" data-at="1.90" data-a="scale" data-d="0.5">导航</li>
+      <li class="on" style="left:560px;top:420px;font-size:210px" data-at="2.18" data-a="scale" data-d="0.5">操作</li>
+      <li style="left:1090px;top:480px;font-size:130px" data-at="2.46" data-a="scale" data-d="0.5">交互</li>
+      <li class="on" style="left:1430px;top:430px;font-size:170px" data-at="2.74" data-a="scale" data-d="0.5">检测</li>
+      <li class="on" style="left:250px;top:720px;font-size:130px" data-at="3.02" data-a="scale" data-d="0.5">感知</li>
+      <li style="left:640px;top:700px;font-size:160px" data-at="3.30" data-a="scale" data-d="0.5">决策</li>
+      <li class="on" style="left:1080px;top:690px;font-size:190px" data-at="3.58" data-a="scale" data-d="0.5">执行</li>
+      <li style="left:1530px;top:720px;font-size:120px" data-at="3.86" data-a="scale" data-d="0.5">恢复</li>
+    </ul>
+    <p class="line huge head" data-at="1.0">学会每一种<span class="fire">能力</span></p>
+  </section>
+
+  <!-- ============================== 先仿真，再现场 -->
+  <section class="scene s-sim" data-id="sim">
+    <div class="reel" data-at="0.3" data-a="scale" data-d="1.0"><img class="live-stage" src="../assets/duck/0000.jpg" alt="" data-live-from="0.3" data-live-speed="1.3" data-live-skip="1.2"></div>
+    <p class="label" data-at="0.6" data-a="fade">Simulation · 仿真实录</p>
+    <p class="say"><span data-at="1.0" data-a="left" data-d="0.6">先在仿真里验证，</span><span data-at="2.7" data-a="left" data-d="0.6">再走进<em class="fire">现场</em>。</span></p>
+  </section>
+
+  <!-- ============================== 云端练脑，端侧干活 -->
+  <section class="scene s-split" data-id="split">
+    <i class="axis" data-grow="y" data-at="0.3" data-d="0.8"><u data-loop="translateY(-160px)|translateY(760px)" data-period="1.5"></u><u class="up" data-loop="translateY(760px)|translateY(-160px)" data-period="1.9" data-phase="0.6"></u></i>
+    <div class="halves">
+      <p data-at="1.0" data-a="left" data-d="0.6"><small>Cloud</small>云端<br>练脑</p>
+      <p class="fire" data-at="2.1" data-a="right" data-d="0.6"><small>Device</small>端侧<br>干活</p>
+    </div>
+  </section>
+
+  <!-- ============================== 没有网络，也能自己做决定 -->
+  <section class="scene s-offline" data-id="offline">
+    <p class="line giant net" data-at="0.9" data-a="fade" data-d="0.4">网络</p>
+    <i class="cut" data-grow="x" data-at="1.5" data-d="0.35"></i>
+    <p class="line huge own" data-at="2.0">也能<span class="fire">自己做决定</span></p>
+  </section>
+
+  <!-- ============================== 每一次作业，都让下一次更好 -->
+  <section class="scene s-evolve" data-id="evolve">
+    <div class="orbit" data-at="0.3" data-a="scale" data-d="1.0">
+      <svg viewBox="0 0 700 700"><circle class="rail" cx="350" cy="350" r="330"/></svg>
+      <div class="turn" data-loop="rotate(0deg)|rotate(360deg)" data-period="3.2"><svg viewBox="0 0 700 700"><path class="arc" d="M350 20A330 330 0 0 1 680 350"/><path class="arc" d="M350 680A330 330 0 0 1 20 350"/></svg></div>
+    </div>
+    <p class="line big each" data-at="1.0">每一次作业</p>
+    <p class="line big next" data-at="2.1">都让下一次<span class="fire">更好</span></p>
+  </section>
+
+  <!-- ============================== 一个大脑，许多身体 -->
+  <section class="scene s-many" data-id="many">
+    <p class="line huge one" data-at="1.0" data-a="left">一个<span class="fire">大脑</span></p>
+    <p class="line huge lots" data-at="2.1" data-a="right">许多<span class="fire">身体</span></p>
+    <p class="line en" data-at="3.5" data-a="fade">ONE BRAIN, MANY BODIES</p>
+  </section>
+
+  <!-- ============================== 收束 -->
+  <section class="scene s-close" data-id="close">
+    <p class="line big vow" data-at="1.0" data-out="5.2">让机器人，从连接走向<span class="fire">工作</span></p>
+    <div class="finale">
+      <img src="neuxmind-ai.png" alt="NeuxMind.AI" data-at="5.8" data-a="scale" data-d="1.0">
+      <p class="cn" data-at="6.6" data-a="fade">星尘浩宇</p>
+      <h1 data-at="7.4"><span class="fire">AgentOS</span> for Physical Agent</h1>
+      <p class="en" data-at="8.2" data-a="fade">WORK EVERYWHERE</p>
+      <p class="fine" data-at="9.4" data-a="fade">片中机器人画面来自仿真环境</p>
+    </div>
+  </section>
+
+  <i class="vignette"></i>
+  <header class="chrome"><img src="neuxmind-ai.png" alt="NeuxMind.AI"></header>
+  <p class="product">AgentOS for Physical Agent</p>
+  <p id="subtitle"></p>
+  <div id="progress"><i></i></div>
+</main>
+</body>
+</html>

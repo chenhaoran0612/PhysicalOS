@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AgentOS for Physical Agent — NeuxMind.AI</title>
+  <link rel="stylesheet" href="film.css">
+  <script defer src="data.js"></script>
+  <script defer src="hardware.js"></script>
+  <script defer src="fields.js"></script>
+  <script defer src="film.js"></script>
+</head>
+<body>
+<main id="film" aria-label="AgentOS for Physical Agent">
+  <canvas id="light" width="1440" height="810" aria-hidden="true"></canvas>
+
+  <section class="scene opening" data-id="s01">
+    <h1 class="opening-copy" data-in=".38" data-span=".9">准备好，<br>让机器人<span class="warm">真正上岗</span>了吗？</h1>
+  </section>
+
+  <section class="scene launch" data-id="s02" hidden>
+    <div class="launch-copy">
+      <h1><strong>AgentOS</strong> for Physical Agent</h1>
+      <p><img src="../brand/neuxmind-ai.png" alt="NeuxMind.AI"> <span>星尘浩宇</span></p>
+    </div>
+  </section>
+
+  <section class="scene purpose" data-id="s03" hidden>
+    <h1 data-in=".1">为机器人而生的<span class="warm">端侧 AI 大脑</span>：<br>感知、决策、执行，本地完成</h1>
+    <div class="triptych" aria-hidden="true">
+      <figure class="take" data-in=".35"><img src="media/quad.png" alt="" class="specimen quad"></figure>
+      <figure class="take simulation" data-in=".52"><img src="../assets/duck/0064.jpg" alt="" data-duck="0.65,1.22"></figure>
+      <figure class="take" data-in=".69"><img src="../assets/robots/unitree-z1.webp" alt="" class="specimen arm"></figure>
+    </div>
+  </section>
+
+  <section class="scene smarter" data-id="s04" hidden>
+    <div class="robot-hero" aria-hidden="true" data-in=".05" data-span="1">
+      <img src="../assets/robots/agibot-a3.webp" alt="">
+      <i class="focus focus-head"></i><i class="focus focus-hand"></i><i class="focus focus-base"></i>
+    </div>
+    <article class="panel" data-in=".19">
+      <h1>让机器人更聪明</h1>
+      <p class="points"><span>端侧物理模型</span><span class="divider"> ｜ </span><span>多模态感知</span><span class="divider"> ｜ </span><span>任务推理</span></p>
+    </article>
+  </section>
+
+  <section class="scene bodies" data-id="s05" hidden>
+    <article class="panel" data-in=".12">
+      <h1>一个大脑，适配多种本体</h1>
+      <p class="points inline">四足 ｜ 人形 ｜ 机械臂 ｜ 移动 ｜ 清洁</p>
+    </article>
+    <div class="lineup" aria-hidden="true">
+      <figure style="--lift: 17px" data-in=".30"><img src="media/quad.png" alt=""></figure>
+      <figure style="--lift: 0px" data-in=".42"><img src="media/humanoid.png" alt=""></figure>
+      <figure style="--lift: -2px" data-in=".54"><img src="../assets/robots/unitree-z1.webp" alt=""></figure>
+      <figure style="--lift: 13px" data-in=".66"><img src="media/mobile.png" alt=""></figure>
+      <figure style="--lift: 24px" data-in=".78"><img src="media/cleaning.png" alt=""></figure>
+    </div>
+  </section>
+
+  <section class="scene compute" data-id="s06" hidden>
+    <article class="panel" data-in=".15">
+      <h1>芯片中立，算力按需选</h1>
+      <p class="points tier-list"><span>Lite <b>6 TOPS</b></span><span class="divider"> ｜ </span><span>Standard <b>48 TOPS</b></span><span class="divider"> ｜ </span><span>Pro 最高 <b>275 TOPS</b></span></p>
+    </article>
+  </section>
+
+  <section class="scene offline" data-id="s07" hidden>
+    <article class="panel" data-in=".13">
+      <h1>弱网、断网，照常执行</h1>
+      <p class="points"><span>本地自主决策</span><span class="divider"> ｜ </span><span>实时任务响应</span><span class="divider"> ｜ </span><span>异常恢复</span></p>
+    </article>
+  </section>
+
+  <section class="scene efficiency" data-id="s08" hidden>
+    <article class="panel" data-in=".15">
+      <h1>更快，更小，更省数据</h1>
+      <p class="points metric-list"><span>神兽 PTM：推理 <b>3.14×</b></span><span class="divider"> ｜ </span><span>体积 <b>−66%</b></span><span class="divider"> ｜ </span><span>适配数据 <b>−35%</b></span><small>（阶段性验证）</small></p>
+    </article>
+  </section>
+
+  <section class="scene delivery" data-id="s09" hidden>
+    <div class="workflow" aria-hidden="true">
+      <figure class="capture" data-in=".24"><img src="media/datasets.jpg" alt=""></figure>
+      <figure class="capture" data-in=".37"><img src="media/training.jpg" alt=""></figure>
+      <figure class="capture" data-in=".50"><img src="media/simulation.jpg" alt=""></figure>
+      <figure class="capture" data-in=".63"><img src="media/delivery.jpg" alt=""></figure>
+    </div>
+    <article class="panel" data-in=".16">
+      <h1>从开发到交付，<br>一条路走通</h1>
+      <p class="points"><span>数据与仿真</span><span class="divider"> ｜ </span><span>模型训练</span><span class="divider"> ｜ </span><span>验证</span><span class="divider"> ｜ </span><span>交付</span></p>
+    </article>
+  </section>
+
+  <section class="scene improvement" data-id="s10" hidden>
+    <div class="feedback" aria-hidden="true">
+      <figure class="capture simulation" data-in=".18"><img src="../assets/duck/0100.jpg" alt="" data-duck="8.1,1.47"></figure>
+      <figure class="capture" data-in=".39"><img src="media/record.jpg" alt=""></figure>
+      <svg viewBox="0 0 1150 820" aria-hidden="true">
+        <path class="return-route" d="M803 740H290C150 740 38 640 38 500V258C38 147 112 68 250 68H580"/>
+        <path class="return-pulse" d="M803 740H290C150 740 38 640 38 500V258C38 147 112 68 250 68H580"/>
+      </svg>
+    </div>
+    <article class="panel" data-in=".15">
+      <h1>越用，越强</h1>
+      <p class="points"><span>真实数据回流</span><span class="divider"> ｜ </span><span>递归自我改进</span></p>
+    </article>
+  </section>
+
+  <section class="scene montage" data-id="s11" hidden>
+    <h1 data-in=".13">云端练脑，<span class="warm">端侧干活</span></h1>
+    <div class="mosaic" aria-hidden="true">
+      <figure class="tile ui" data-in=".34"><img src="media/training.jpg" alt=""></figure>
+      <figure class="tile simulation" data-in=".48"><img src="../assets/duck/0150.jpg" alt="" data-duck="12.8,.83"></figure>
+      <figure class="tile body" data-in=".36"><img src="../assets/robots/unitree-z1.webp" alt=""></figure>
+      <figure class="tile body" data-in=".61"><img src="../assets/robots/deeprobotics-m20.webp" alt=""></figure>
+      <figure class="tile ui" data-in=".48"><img src="media/record.jpg" alt=""></figure>
+      <figure class="tile ui" data-in=".67"><img src="media/simulation.jpg" alt=""></figure>
+      <figure class="tile body" data-in=".62"><img src="media/humanoid.png" alt=""></figure>
+      <figure class="tile body" data-in=".75"><img src="media/mobile.png" alt=""></figure>
+    </div>
+  </section>
+
+  <section class="scene positioning" data-id="s12" hidden>
+    <div class="position-copy">
+      <p class="product-name" data-in=".16"><strong>AgentOS</strong> for Physical Agent</p>
+      <h1 data-in=".55">下一代 <span class="warm">Physical Agent</span> 技术栈</h1>
+      <p class="tagline" data-in="1.02">One Brain, Many Bodies ｜ Work Everywhere</p>
+    </div>
+  </section>
+
+  <section class="scene closing" data-id="s13" hidden>
+    <img src="../brand/neuxmind-ai.png" alt="NeuxMind.AI" data-in=".02" data-span=".5">
+  </section>
+</main>
+</body>
+</html>
