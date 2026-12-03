@@ -245,6 +245,7 @@ def make_handler(application):
             # Issue #72: one table of icons for the console, and the mark.
             extra=extra or {'/icons.js':('icons.js','text/javascript; charset=utf-8'),'/icons.css':('icons.css','text/css; charset=utf-8')}.get(urlparse(self.path).path)
             extra=extra or {'/prompt_boxes.css':('prompt_boxes.css','text/css; charset=utf-8')}.get(urlparse(self.path).path)     # issue #89
+            extra=extra or {'/dialog_close.js':('dialog_close.js','text/javascript; charset=utf-8'),'/dialog_close.css':('dialog_close.css','text/css; charset=utf-8')}.get(urlparse(self.path).path)     # issue #102
             if extra:
                 return self.respond((ROOT/'web'/extra[0]).read_bytes(),mime=extra[1])
             path=urlparse(self.path).path

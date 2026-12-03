@@ -1,0 +1,33 @@
+/* Issue #102 — 关闭按钮. The cross in the head of every dialog: smaller, and not ringed when the dialog opens
+   (web/dialog_close.js keeps the keyboard off it at that moment). Loaded after style.css, hover.css, icons.css. */
+:root {
+  --dialog-close-box: 28px;    /* what a finger or a pointer hits */
+  --dialog-close-cross: 16px;  /* the drawn cross; it was about 25px */
+}
+
+.close-dialog {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--dialog-close-box);
+  height: var(--dialog-close-box);
+  margin: -3px -6px 0 0;       /* the cross, not its box, lines up with the edge of what is below */
+  padding: 0;
+  border-radius: 6px;
+  font-size: var(--dialog-close-cross);
+  line-height: 1;
+}
+.close-dialog .nx-glyph { display: inline-flex; }
+.close-dialog svg.nx-i {
+  width: var(--dialog-close-cross);
+  height: var(--dialog-close-cross);
+  vertical-align: 0;
+}
+.close-dialog:hover { background: #eff4eb; }
+.close-dialog:active { background: #e3ebdc; }
+/* Reached with the keyboard it is still shown, by a ring that fits its size. */
+.close-dialog:focus-visible { outline-width: 2px; outline-offset: 1px; }
+
+/* The dialog holds the keyboard when it opens; a ring around the whole dialog would say nothing. */
+dialog:focus, dialog:focus-visible { outline: none; }
