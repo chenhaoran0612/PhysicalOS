@@ -79,7 +79,14 @@ let failed = async () => {};
   // A type without anything: no brand to choose, and nothing listed.
   await tile('quadruped').check();
   await page.waitForFunction(() => document.querySelector('#ml-picker select[data-lk="brand"]')?.disabled);
-  must((await brand.innerText()).includes('这个类型还没有资料'), 'an empty type does not say so');
+  // The list is read again after the choice; once that is over the page must still be on the empty type (it used to
+  // jump back to the type of the brand and model remembered from before: seen on WebKit, 0.21.24).
+  await page.waitForLoadState('networkidle');
+  await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+  must(await tile('quadruped').isChecked(), 'after choosing an empty type the page went back to ' +
+       await picker.locator('input[name="lk_type"]:checked').getAttribute('value').catch(() => 'nothing'));
+  must(await brand.isDisabled() && (await brand.innerText()).includes('这个类型还没有资料'), 'an empty type does not say so');
+  must(await rows().count() === 0, 'an empty type still lists materials');
   await shot('4-empty-type');
 
   // 5 · The choice is kept across a reload (this browser only).

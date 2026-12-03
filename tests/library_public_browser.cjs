@@ -18,7 +18,10 @@ let failed = async () => {};
   fs.mkdirSync(shots, {recursive: true});
   const browser = await engine.launch(engine.name() === 'chromium' ? {executablePath: process.env.BRAIN_CHROMIUM_PATH} : {});
   const page = await browser.newPage({viewport: {width: 1440, height: 1000}}), errors = [];
-  page.on('pageerror', e => errors.push(e.message));
+  // WebKit reports a request that a reload cuts off as a page error ("… due to access control checks"): ignored only
+  // while this script reloads on purpose.
+  let reloading = false;
+  page.on('pageerror', e => { if (!(reloading && /access control checks/.test(e.message))) errors.push(e.message); });
   const shot = name => page.screenshot({path: path.join(shots, `library-public-${name}.png`)});
   failed = async () => { await shot('failure').catch(() => {}); console.error('page errors:', errors); };
   const must = (condition, message) => { if (!condition) throw new Error(message); };
@@ -32,7 +35,10 @@ let failed = async () => {};
       await api('cloud/login', {email: e, password: c.password});
       await refresh(true);
     }, [cfg, email]);
+    await page.waitForLoadState('networkidle');
+    reloading = true;
     await page.reload();                  // the page keeps the list it read for the previous account
+    reloading = false;
     await page.locator('#navigation a[href="#library"]').click();
     await main.locator('h1', {hasText: '资料库'}).waitFor();
     // Issue #78 (comment): the page chooses a type, a brand and a model; 机械臂 opens on its first brand and model.
