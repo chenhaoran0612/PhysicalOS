@@ -72,6 +72,13 @@
 - `.page-purpose` 的折叠块带负的上边距（`margin:-8px 0 24px`），是给页面顶部、紧跟页面标题用的。放进表单时，如果前一块没有下边距（例如 `.hardware-confirm`），它会压到前一块上。在表单里用它，要在这张表单的范围内把上边距改回 0，并给前一块留出间隔，写法见 `web/style.css` 里 `form[data-form="engine-ssh"]` 的规则。
 - 不用负边距去调两块之间的距离。块与块之间上下至少留 8 px；SSH 连接表单的验收脚本 `tests/ssh_form_layout_browser.cjs` 按这个数逐块量，并且不允许任何一块带负边距。
 
+## 对话框的关闭按钮（issue #102）
+
+- 对话框打开时，浏览器会把键盘焦点放到里面第一个能操作的控件上，而每个对话框的第一个控件都是右上角的关闭按钮，于是它一打开就带着一圈焦点框，看起来像被选中了。`web/dialog_close.js` 在 `showModal()` 之后检查：焦点如果落在关闭按钮（`.close-dialog`）上，就改放到对话框本身（对话框不画焦点框）。Esc 照常关闭；按 Tab 第一个到的仍是关闭按钮，这时显示焦点框；对话框自己指定了焦点的（`autofocus`、脚本里调 `focus()`）不受影响。
+- 大小写在 `web/dialog_close.css`：按钮 28 × 28，叉 16 × 16（原来叉约 25）。主对话框（`dialog()`）和叠在上面的第二层（`subDialog()`）用同一个类。新写的对话框标题栏也要用 `class="close-dialog"`，`tests/test_dialog_close.py` 会检查。
+- 写浏览器脚本时注意：对话框关掉以后，浏览器稍晚才发 `close` 事件，页面收到后会顺手关掉第二层对话框（`remote_calls.js`）。关掉又马上打开两层对话框的脚本，要先等到这个事件（见 `tests/dialog_close_browser.cjs` 的 `closing`）。
+- 检查：`node tests/dialog_close_browser.cjs <fixture-config.json> [截图目录]`，fixture 用 `tests/ux01_browser_fixture.py`；`BRAIN_BROWSER=webkit` 在 WebKit 上跑。
+
 ## 测试
 
 - `node tests/readable_logic.cjs`：转换规则（截断 JSON、Python 字典、分类、标签、转义、折叠、Markdown、报错堆栈）。
