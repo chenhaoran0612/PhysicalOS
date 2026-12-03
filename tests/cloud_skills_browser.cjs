@@ -32,6 +32,7 @@ const {pickBrandAndModel} = require('./robot_model_helper.cjs');
   fs.mkdirSync(shots, {recursive: true});
   const browser = await engine.launch(engine.name() === 'chromium' ? {executablePath: process.env.BRAIN_CHROMIUM_PATH} : {});
   const page = await browser.newPage({viewport: {width: 1440, height: 1000}}), errors = [];
+  await require('./robot_detail_helper.cjs').openRobotDetailFolds(page);   // issue #103: 远程调用 and 程序和场景数据 are folds of the robot's dialog
   page.on('pageerror', e => errors.push(e.message));
   const shot = name => page.screenshot({path: path.join(shots, `cloud-skills-${engine.name()}-${name}.png`)});
   failed = async () => { await shot('failure').catch(() => {}); console.error('page errors:', errors); };
