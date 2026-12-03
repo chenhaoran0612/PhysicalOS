@@ -112,6 +112,18 @@ function lkChanged(target) {
 }
 
 function lkInstall() {
+  if (typeof mlPick === 'function') {
+    // When the list is read again, web/model_library.js picks the brand and model to show: the one chosen, else the
+    // one remembered in this browser, else the only one. Once a type is chosen on the page, only one of that type
+    // may be picked: choosing a type with nothing must not jump back to the type of the one remembered.
+    const basePick = mlPick;
+    mlPick = (products, selected, remembered) => {
+      const key = basePick(products, selected, remembered);
+      if (!lkType || !key) return key;
+      const product = products.find(p => mlKey(p) === key);
+      return product && lkTypeOf(product) === lkType ? key : '';
+    };
+  }
   if (typeof mlProductsBar !== 'function') return;
   const baseBar = mlProductsBar;
   mlProductsBar = () => {

@@ -67,4 +67,22 @@ same(lk.lkFollow(products, 'quadruped', ''), null, 'an empty type: nothing');
      'names are text');
 }
 
+// ---- a type chosen on the page limits what the list picks again (it jumped back from an empty type: WebKit, 0.21.24)
+{
+  // web/model_library.js's own pick: the one chosen, else the one remembered, else the only one.
+  vm.runInContext(`var mlPick = function (products, selected, remembered) {
+    const keys = products.map(mlKey);
+    if (selected && keys.includes(selected)) return selected;
+    if (remembered && keys.includes(remembered)) return remembered;
+    return products.length === 1 ? keys[0] : '';
+  }; lkInstall();`, sandbox);
+  const pick = (type, list, selected, remembered) => vm.runInContext('lkType = ' + JSON.stringify(type) + '; mlPick', sandbox)(list, selected, remembered);
+  const biped = {vendor: '示例人形', model: 'HB-1', body_type: 'biped'}, arm = products[1];
+  same(pick('', [biped, arm], '', mlKey(biped)), mlKey(biped), 'a fresh page opens on the one remembered');
+  same(pick('quadruped', [biped, arm], '', mlKey(biped)), '', 'after choosing an empty type the remembered one of another type is not picked');
+  same(pick('quadruped', [biped], '', ''), '', 'nor the only one there is');
+  same(pick('biped', [biped, arm], '', mlKey(biped)), mlKey(biped), 'one of the chosen type is still picked');
+  same(pick('manipulator', [biped, arm], mlKey(arm), mlKey(biped)), mlKey(arm), 'the one chosen of that type stays');
+}
+
 console.log(`library_picker_logic: ${checks} checks passed`);
