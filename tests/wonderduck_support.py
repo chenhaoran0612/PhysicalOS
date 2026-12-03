@@ -99,4 +99,16 @@ def kit(base, tasks, mujoco_version, product, broken=(), title='节目'):
     (root / 'kit.json').write_text(json.dumps({'schema': 'duck.kit.v1', 'built_at': '2026-12-02T00:00:00Z', 'shows': listed}), encoding='utf-8')
     (root / 'training.json').write_text(json.dumps({'generated_at': 1, 'trained_on': '训练在 A100 服务器上进行', 'tasks': [
         {'id': tasks[0], 'title': f'节目 {tasks[0]}', 'active': True, 'qualified': True, 'series': [[3, 4, 10, 10, None]], 'evaluations': 1}]}), encoding='utf-8')
+    (root / 'curves.json').write_text(json.dumps(curves(tasks[0])), encoding='utf-8')
     return tuple(shows)
+
+
+def curves(task):
+    """Made-up training curves of one show: two runs, the delivered model from the second; with rows a reader must drop."""
+    return {'schema': 'wonderduck.curves.v1', 'generated_at': 1_796_000_000, 'source': '训练服务器上每次训练的日志', 'shows': {
+        task: {'delivered': {'run': 2, 'iteration': 4}, 'runs': [
+            {'name': 'v1', 'label': 'v1', 'first': 0, 'last': 3, 'logged': 300,
+             'points': [[0, 1.5, 20.0], [1, 2.5, 40.0], 'bad', [2, float('1e300'), 1.0], [3, 6.0, 80.0], [4, True, 1.0]]},
+            {'name': 'v2', 'label': 'v2', 'first': 2, 'last': 5, 'logged': 400, 'points': [[2, 5.0, 70.0], [5, 9.0, 120.0]]},
+            {'name': 'empty', 'label': 'empty', 'points': []}, 'not a run']},
+        'unknown': {'runs': [{'points': [[0, 1.0, 1.0]]}]}}}

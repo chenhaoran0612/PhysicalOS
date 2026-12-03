@@ -25,6 +25,8 @@
 
 每个技能在页面上的「训练与验收」里有：两组逐场结果、条件扫描（一种条件一行）、力矩和关节余量等数字、真机上跑过的记录（好的坏的都写）。数字全部来自训练项目的验收记录，没有重新算。
 
+**训练曲线（2026-12-02 用户追加：「把训练曲线也接进去」）。** 每个技能的「训练与验收」里有两张图：平均回报和平均回合长度，横轴是迭代次数，每次训练一条线，交付的版本出自哪次训练、哪次迭代用绿线和圆点标出；下面可以展开每次训练的结束数值。七个技能（含还在训练的「鞠躬鞠过头」）一共 174 次训练。数据是从训练服务器上每次训练的日志里读出来的，每次训练降采样到最多 40 个点，随套件带一个 `wonderduck/curves.json`（约 160 kB），不在模型包里，所以模型包和登记的校验和没有变。没有接的：各奖励项、损失、学习率等其他量；地板舞定格第 4501 次迭代之前的日志训练时已经清掉了。各次训练的叫法不统一，页面用它们自己的名字（v17、run26），同名的用开始时间。
+
 两处要知道的：
 
 - **没电了，又满了**：它的裁判在验收之后（12-02）加了一条「转向不超过 15°」，按这条规则已验收的技能十场都不过（它转了 37–73°）。这里按验收时的规则判定，新规则的情况写在它的记录里。它的技能文件没有登记过校验和，和验收记录的对应关系只有报告里的一句话。
@@ -69,8 +71,9 @@
 2. `app_kit/adapters.py` 里给它加一个适配（指向它的判定程序），`app_kit/verify.py <技能>` 核对固定组。
 3. `app_kit/pack.py`：出模型包、`training.json` 和 `delivery.json`；`app_kit/pack_verify.py` 核对瘦身模型和应用的物理进程。
 4. 把 `delivery.json` 里那一项抄进 `brainos/wonderduck_kit.py` 的 `SHOWS`（校验和是特意手工登记的）。
-5. `python scripts/duck_kit.py collect --from ~/code/duck-rl --wonderduck ~/code/wonderduck-rl`，再 `build`。
-6. 跑下面的测试。
+5. 训练曲线：`ssh -p <端口> <训练服务器> 'CUDA_VISIBLE_DEVICES= nice ~/wonderduck-rl/wonderduck_rl/.venv/bin/python -' < app_kit/curves_remote.py > app_kit/_out/curves/raw.json`（只读，不在服务器上写文件），再 `python app_kit/curves.py` 出 `curves.json`。
+6. `python scripts/duck_kit.py collect --from ~/code/duck-rl --wonderduck ~/code/wonderduck-rl`，再 `build`。
+7. 跑下面的测试。
 
 ## 测试
 

@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const sandbox = {};
 vm.createContext(sandbox);
 const d = vm.runInContext(readFileSync('web/duck.js', 'utf8') +
-  '\n;({duckKit, duckScore, duckOrigin, duckRobots, duckReason, duckRunLine, duckSpark, duckFigure, duckAgo, duckTrainingSource, duckShowRow, duckTrainingBlock, duckStage, duckHead, duckSkillLine, duckSeconds, duckRelease, duckEvidenceBlock, duckAcceptance, duckTraining, duckVersions, duckKits, duckChosen, duckKitQuery, duckTabs, duckState})', sandbox);
+  '\n;({duckKit, duckScore, duckOrigin, duckRobots, duckReason, duckRunLine, duckSpark, duckCurves, duckFigure, duckAgo, duckTrainingSource, duckShowRow, duckTrainingBlock, duckStage, duckHead, duckSkillLine, duckSeconds, duckRelease, duckEvidenceBlock, duckAcceptance, duckTraining, duckVersions, duckKits, duckChosen, duckKitQuery, duckTabs, duckState})', sandbox);
 
 let checks = 0;
 const ok = (condition, what) => { assert.ok(condition, what); checks += 1; };
@@ -178,5 +178,22 @@ ok(swept.includes('条件扫描 <b>19/20</b>') && swept.includes('延迟 6 步 �
 ok((swept.match(/duck-cases/g) || []).length === 3, 'the sweep\'s episodes are not listed one by one');
 ok(swept.includes('真机上跑过') && swept.includes('真机：18.6 秒，没摔') && swept.includes('&lt;b&gt;0.79') && !swept.includes('<b>0.79'), 'facts and real-robot lines are shown as text');
 ok(!d.duckAcceptance({show: 'x', records: {protocol: {}, groups: [{id: 'fixed', name: '固定组', passed: 1, total: 1, cases: []}]}}).includes('条件扫描'), 'no sweep, no table');
+
+// issue #101, second round: the curves of every training run
+const CURVES = {source: '训练服务器<b>', delivered: {run: 2, iteration: 4}, runs: [
+  {number: 1, label: 'v1', first: 0, last: 3, logged: 300, points: [[0, 1.5, 20], [1, 2.5, 40], [3, 6, 80]]},
+  {number: 2, label: 'v2<i>', first: 2, last: 5, logged: 400, points: [[2, 5, 70], [5, 9, 120]]}]};
+const drawn = d.duckCurves(CURVES);
+same(d.duckCurves(null) + d.duckCurves({runs: []}), '', 'no curves, nothing drawn');
+ok((drawn.match(/<svg class="duck-curve"/g) || []).length === 2 && drawn.includes('平均回报') && drawn.includes('平均回合长度（步）'), 'reward and episode length, one chart each');
+ok((drawn.match(/duck-curve-run"/g) || []).length === 2 && (drawn.match(/duck-curve-chosen"/g) || []).length === 2 && (drawn.match(/duck-curve-dot/g) || []).length === 2,
+  'every run is a line; the delivered run is drawn apart and marked');
+ok(drawn.includes('有日志的训练 <b>2</b> 次') && drawn.includes('的第 <b>4</b> 次迭代') && !drawn.includes('之前的日志没有留下'), 'the sentence says how many runs and where the delivered model came from');
+ok(drawn.includes('v2&lt;i&gt;') && !drawn.includes('v2<i>') && drawn.includes('训练服务器&lt;b&gt;'), 'run names and the source are shown as text');
+ok(drawn.includes('points="46.0,108.3 147.2,95.2 349.6,49.3"') && drawn.includes('points="248.4,62.4 552.0,10.0"'), 'the runs share one iteration axis and a value axis from zero');
+ok(drawn.includes('<tr data-chosen="true"><td>v2&lt;i&gt; · 交付的版本</td><td>2 – 5</td><td>9.0</td><td>120</td>'), 'the table has every run, the latest first, with its last values');
+const training_only = d.duckCurves({runs: [{number: 1, label: '12-02 00:22', first: 4501, last: 4600, logged: 9, points: [[4501, 3, 5], [4600, 4, 6]]}], delivered: null});
+ok(training_only.includes('还没有交付的版本') && training_only.includes('第 4501 次迭代之前的日志没有留下') && !training_only.includes('duck-curve-dot'), 'a show still in training has no mark; missing early logs are said');
+ok(d.duckShowRow({...SHOWS[2], curves: true}, true, false).includes('data-duck-evidence'), 'a show without a package but with curves opens its records');
 
 console.log(`duck_logic: ${checks} checks passed`);

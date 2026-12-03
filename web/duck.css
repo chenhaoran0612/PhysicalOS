@@ -102,3 +102,23 @@
 .duck-tab:hover{color:var(--ink,#1c1c1c)}
 .duck-tab:focus-visible{outline:2px solid #c98a00;outline-offset:1px}
 .duck-ev-real{margin:6px 0 0;padding-left:18px;font-size:11px;line-height:1.7;color:var(--muted)}
+
+/* issue #101: the curves of every training run */
+.duck-ev-curves{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+.duck-curve-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px;margin:0 0 10px}
+.duck-curve-grid figure{margin:0;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:10px 12px 6px}
+.duck-curve-grid figcaption{display:flex;flex-direction:column;gap:2px;margin-bottom:4px}
+.duck-curve-grid figcaption b{font-size:12px;color:var(--ink)}
+.duck-curve-grid figcaption span{font-size:10.5px;line-height:1.6;color:var(--muted)}
+.duck-curve{display:block;width:100%;height:auto}
+.duck-curve polyline{fill:none;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.duck-curve-run{stroke:var(--muted);stroke-width:1;opacity:.38}
+.duck-curve-chosen{stroke:var(--green);stroke-width:2}
+.duck-curve-axis{stroke:var(--line);stroke-width:1;vector-effect:non-scaling-stroke}
+.duck-curve-at{stroke:var(--green);stroke-width:1;stroke-dasharray:3 3;opacity:.7;vector-effect:non-scaling-stroke}
+.duck-curve-dot{fill:var(--green);stroke:var(--surface);stroke-width:1.5}
+.duck-curve-tick{font-size:9.5px;fill:var(--muted);font-variant-numeric:tabular-nums}
+.duck-curve-runs{margin:0 0 10px;font-size:11px}
+.duck-curve-runs summary{cursor:pointer;color:var(--ink);padding:4px 0;width:fit-content}
+.duck-curve-runs summary:focus-visible{outline:2px solid var(--green);outline-offset:2px;border-radius:4px}
+.duck-curve-runs tr[data-chosen] td{font-weight:600;color:var(--ink)}
