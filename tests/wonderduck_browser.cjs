@@ -138,7 +138,9 @@ const WONDER = 'hiwonder-wonderduck', MICRO = 'microduck-adp102';
   const ranText = await panel.innerText();
   must(ranText.includes('出厂动作') && !ranText.includes('固定组') && /在真机上跑过 \d+ 次/.test(ranText) && ranText.includes('不等于通过验收'), 'An action\'s panel is not its real runs only: ' + ranText.slice(0, 200));
   const rows = await ran.locator('tbody tr').count();
-  must(real ? rows === 6 : rows >= 1, 'The real runs of the action are not all listed: ' + rows);
+  // every run the panel counts has its row (the number is the kit's: it grows when new real runs are delivered)
+  const counted = Number(ranText.match(/在真机上跑过 (\d+) 次/)[1]);
+  must(rows >= 1 && rows === counted, `The real runs of the action are not all listed: ${rows} of ${counted}`);
   await shot('wonderduck-set-action');
   await panel.locator('[data-duck-evidence-close]').click();
   if (!real) {                                               // the skill that fell on the real robot says so next to its acceptance

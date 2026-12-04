@@ -102,16 +102,18 @@ SHOWS = (
           acceptance={'fixed': [10, 10], 'independent': [10, 10]}, sweep=[70, 70],
           independent_from=944415470, independent_seeds=[944415470, 989603512, 1305038816, 1574587614, 1681070935, 2452334178, 2668388856, 3766374094, 4115231252, 4210866767],
           seconds=[16.06, 16.08], skill_sha256='ecf79122e6d74903596352f907bffd9c03e99adfdee3332ccbf725af8f7ec4eb'),
-    # Accepted on 2026-12-02 (160/160), after the six. The acceptance ran on the exported file; the file in the
-    # package is the one the real robot loads, the same graph with a guard against a division by zero.
+    # Version 3, accepted on 2026-12-04 (160/160, on the delivered file itself). It replaces version 2 (the first
+    # one delivered, 2026-12-02, run 28 / 16750): on the real robot v2 stalls in the middle of its roll, and it fell
+    # at 6.0 s in the application's on-site test of the whole show on 2026-12-04. v3 rolls in one motion; on the
+    # real robot it went through three times and fell twice (docs/WONDERDUCK_SKILLS.md).
     _show(id='bow_roll', title='鞠躬鞠过头',
           summary='渐深鞠躬，贴地前滚一圈，落脚停半拍，补浅鞠躬，回正，向左席歪头致意，转向右席致意，转回正中整理姿势，正中俯身谢幕，昂首收礼。约 20 秒。',
-          package='WonderDuck-bow_roll-r28-i16750.zip',
-          sha256='5f3abee2a9484a9bd319b495175479bd9b646845e75714261adf3f8b49224fff',
-          origin={'round': 28, 'update': 16750, 'device': 'NVIDIA A100'},
+          package='WonderDuck-bow_roll-r49-i29750.zip',
+          sha256='1132ef98b724a652545f7a9dcce290a94596fb317999cb962f40adb809002bf6',
+          origin={'round': 49, 'update': 29750, 'device': 'NVIDIA A100'},
           acceptance={'fixed': [10, 10], 'independent': [10, 10]}, sweep=[140, 140],
-          independent_from=44985716, independent_seeds=[44985716, 481623064, 2268734607, 772725304, 3084777707, 3630716475, 3816301885, 3657224577, 4213394294, 176511886],
-          seconds=[20.14, 20.24], skill_sha256='49dd625131857bb8bf33de97ab41f9a7ab3701aa7981817af97ece7c416dff3a'),
+          independent_from=80188780, independent_seeds=[3318637254, 3933108822, 3405490322, 2232378189, 1181520126, 80188780, 777313138, 1108624879, 2546156697, 915559388],
+          seconds=[19.9, 19.94], skill_sha256='de1657c2c27248402a3f57add036aa1e79651a860ebdca1f45575df884d9bec5'),
 )
 BY_ID = {show['id']: show for show in SHOWS}
 PACKAGED = tuple(show for show in SHOWS if show.get('package'))
