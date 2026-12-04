@@ -48,10 +48,11 @@
 | [LIBRARY_PARSE_COMPAT.md](LIBRARY_PARSE_COMPAT.md) | 资料库解析失败的原因和修复：WeKnora 读 PDF 不能并发、失败时云平台自己读文字；源码压缩包不当安装包；机器人模型读出来就「可用」；MuJoCo 不接受的 URDF 写法怎么改；「添加仿真机器人」列出资料库里的模型；品牌型号只显示全名；部署时要做的（issue #98） |
 | [PRODUCT_NAME.md](PRODUCT_NAME.md) | 产品名称 AgentOS for Physical Agent、应用和安装包的名字、数据目录在第一次启动时改名、登录页（issue #55、#99） |
 | [WONDERDUCK_SKILLS.md](WONDERDUCK_SKILLS.md) | 幻尔 WonderDuck 的 16 个技能（7 个训练出的、9 个出厂动作）、两只鸭分开的模型库和训练数据、真机记录和演出流程、套件怎么做（issue #100、#101） |
+| [WONDERDUCK_REAL.md](WONDERDUCK_REAL.md) | 幻尔 WonderDuck 真机：管理层装到小鸭上、`wonderduck` 本体经小鸭自己的 robotd 运行技能和工作流、演出文件、安全限值、真机试跑结果（issue #104） |
 | [ROBOT_DETAIL.md](ROBOT_DETAIL.md) | 机器人「能力与技能」对话框的顺序、折叠和给浏览器脚本用的 openRobotDetailFolds（issue #103） |
 | [SKILL_TRAINING_PLAN.md](SKILL_TRAINING_PLAN.md) | 在系统里训练技能的五步规划和等用户定的四件事（issue #101） |
 | [ROBOT_NO_TASK.md](ROBOT_NO_TASK.md) | 添加机器人不需要任务，也不会顺带建任务；任务在创建时绑定机器人（issue #56） |
-| [APP_GALLERY.md](APP_GALLERY.md) | 「机器人应用」是应用瀑布流：应用有自己的页面，画出工作流（按顺序调用的技能）；技能在单独的页面；创建应用选品牌型号（issue #60） |
+| [APP_GALLERY.md](APP_GALLERY.md) | 「机器人应用」的卡片显示简介、高度一致（issue #104）：应用有自己的页面，画出工作流（按顺序调用的技能）；技能在单独的页面；创建应用选品牌型号（issue #60） |
 | [APP_CREATE.md](APP_CREATE.md) | 「机器人应用」只展示已创建的应用；创建应用时选任务（必选）和品牌型号，这个品牌型号的技能直接可以编排，不用先安装；机器人上没有的技能在现场测试时自动装上；随应用带的技能包只算属于这个品牌型号的和通用的（issue #68） |
 | [PUBLISHED_SKILLS.md](PUBLISHED_SKILLS.md) | 创建、修改应用时，云端「技能发布」里发布给这个品牌型号的全部版本都可以选，机器人没有连接也可以；现场测试前机器人上缺的版本从云端装；表单读云端最多等 8 秒，读不到时照常可用（issue #73） |
 | [SKILL_INSTALL_GUIDE.md](SKILL_INSTALL_GUIDE.md) | 从「机器人应用」安装技能时机器人没连上：对话框写明原因，带「安装管理层」「接入已有的管理层」「重新连接」（issue #62） |

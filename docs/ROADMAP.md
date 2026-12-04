@@ -63,6 +63,7 @@
 - 🟡 训练与改进的卡片和删掉的节目（issue #81）：模型卡片重新排版，字不再被挤掉；旧版短醉鸭（`duck_kit.REMOVED`）的轮次、评测、版本和技能 `duck.drunk` 在启动时删除，还有别处用到的技能保留。见 [MODEL_HUB.md](MODEL_HUB.md)。
 - 🟡 机器人图片不带背景（issue #82）：Microduck AD-P102 的图片换成透明底，`scripts/robot_picture.py` 去背景。
 - 🟡 应用卡片排列（issue #83、#92）：「机器人应用」的卡片按 1 像素行的网格从左到右排，不再互相压住；页头只留「修改工作流」。见 [APP_GALLERY.md](APP_GALLERY.md)。
+- 🟡 应用卡片显示简介 + 真机 WonderDuck（issue #104）：「机器人应用」卡片不再列步骤，显示最多 200 字、三行的简介，所有卡片一样高；简介在创建表单或应用页面「写简介 / 修改简介」里写，没写时用第一个绑定任务的目标。真机 WonderDuck 可以用产品的安装流程装管理层（新本体 `wonderduck`，经小鸭自己的 robotd；不用 sudo、不自启），由应用走检查 → 现场试跑 → 发布 → 运行；安全限值 0.3 m/s、1.0 rad/s、0.5 s 是 #104 会话定的。还没有：整场演出的现场试跑在「鞠躬鞠过头」摔倒（套件里是 v2，v3 另开会话做）；用户正在用的应用要自己在小鸭上「删除后重新安装」并重填安全限值，要用户确认。见 [WONDERDUCK_REAL.md](WONDERDUCK_REAL.md)。
 - 🟡 仿真机器人运行不再确认（issue #84）：仿真机器人的运行表单没有提示和勾选框，按钮是「运行」；真机不变。见 [SKILL_RUN.md](SKILL_RUN.md)。
 - 🟡 三页都先列任务（issue #85、#86、#87）：「仿真试运行」外面只有数字板；「验证与测试」「部署与运行」外面只列任务卡片，数字板（验证与测试）、发布版本和记录在任务里，不属于任何任务的记录单独一张卡片。「仿真试运行」外面留数字板、另两页外面没有，是否统一还没定。见 [HARNESS_TASKS.md](HARNESS_TASKS.md)、[DEPLOY_TASKS.md](DEPLOY_TASKS.md)。
 - 🟡 平台模型与算力、用量与账单用真实数据（issue #88、#93）：四个数字和「使用记录」来自账户实际记录的用量（工程助手的 Tokens 和会话、仿真运行和评测、模型改进和训练出处）；「用量与账单」显示已用 Tokens 及其构成、按模型、按会话、计费方和 TokenFans 余额；接着做的会话保留以前各次的 Tokens（`usage_earlier`）。TokenFans 没有用量接口，没有和真实账户的账单核对过。见 [COMPUTE_STATS.md](COMPUTE_STATS.md)、[USAGE_BILLING.md](USAGE_BILLING.md)。
