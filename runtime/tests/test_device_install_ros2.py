@@ -209,7 +209,7 @@ class Ros2InstallRefusalTests(unittest.TestCase):
         result = device.run("install", NX_ADAPTER="vendor.module:Body")
 
         self.assertEqual(result.returncode, 2)
-        self.assertIn("sim_quadruped, sim_arm or ros2", result.stderr)
+        self.assertIn("sim_quadruped, sim_arm, ros2 or wonderduck", result.stderr)
         self.assertEqual(snapshot(device.home, device.package), before)
 
     def test_rclpy_that_does_not_import_fails_the_install_and_cleans_up(self):

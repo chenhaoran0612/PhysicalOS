@@ -55,6 +55,7 @@ def evidence(platform, app, robot):
                        if o.get('application_id') == app['id'] and o.get('kind') == 'onsite'
                        and o.get('robot_id', robot['id']) == robot['id']      # issue #48: another robot's test does not hold this one
                        and o.get('status') in ('dispatching', 'running', 'unknown')
+                       and not o.get('imported')            # issue #104: a run read from the robot's own log was never a request of this app
                        and (not latest or o['created_at'] >= latest['created_at'])), None)
     return latest, unresolved
 

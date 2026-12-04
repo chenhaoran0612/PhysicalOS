@@ -51,7 +51,8 @@ FORWARDING_OFF = ('设备的 SSH 服务不允许 TCP 转发（AllowTcpForwarding
                   '什么都没有安装；请让设备的管理员打开转发后再试')
 PORT_BUSY = '设备本机的 {port} 端口已经有别的程序在监听。什么都没有安装；请换一个端口'
 NOT_LINUX = '这台设备不是 Linux（报告的是 {os}），管理层只能装在 Linux 上。什么都没有安装'
-NO_PYTHON = '设备上没有 Python 3.10 或更新的版本（找到：{found}）。什么都没有安装'
+NO_PYTHON = ('设备上没有 Python 3.10 或更新的版本（找到：{found}）。什么都没有安装。可以装一个（命令名 python3.10 到 python3.13 都认），'
+             '或者把一个不用安装的 Python 放到设备的 ~/neuxmind-python（里面要有 bin/python3），再试')
 NO_VENV = ('设备上的 Python 不能建虚拟环境（缺少 venv / ensurepip；Ubuntu 上是 python3-venv 这个包）。'
            '什么都没有安装；装上之后再试（要管理员权限，控制台不会替你做）')
 NO_TOOLS = '设备上缺少安装脚本要用的命令：{tools}。什么都没有安装'
@@ -59,14 +60,34 @@ NO_SPACE = '设备的主目录只剩 {free} MB，安装至少需要 {need} MB。
 CHOICE_INVALID = '这台设备上的情况不允许这样处理（可选：{options}）'
 REPLACE_UNCONFIRMED = '删除后重装会删掉设备上原有的 ~/neuxmind（状态目录、日志和令牌），需要先确认'
 REAL_BODY = 'ros2'                        # issue #38: device_install.sh's adapter for the robot's own ROS 2
+WONDERDUCK = 'wonderduck'                 # issue #104: the real 幻尔科技 WonderDuck, through its own robot program
+REAL_BODIES = (REAL_BODY, WONDERDUCK)
 
 
 def body_differs(found, adapter):
     """Issue #38: the install on the robot was made for the other kind of body (simulated against real) than the
-    one wanted now. Only a new install changes that, so such an install is never linked or started as it is."""
+    one wanted now. Only a new install changes that, so such an install is never linked or started as it is.
+    Issue #104: the two real bodies (the robot's own ROS 2, the WonderDuck's own program) differ from each other too."""
     if adapter is None:
         return False
-    return ((found.get('adapter') or 'sim_quadruped') == REAL_BODY) != (adapter == REAL_BODY)
+
+    def kind(name):
+        return name if name in REAL_BODIES else 'sim'
+    return kind(found.get('adapter') or 'sim_quadruped') != kind(adapter)
+
+
+def adapter_for(robot, body_kind):
+    """The body the management layer is installed with on ``robot`` (``device_install.sh``'s NX_ADAPTER), or None
+    when there is none for it. A real body set by a person (the robot's own ROS 2) comes first; a real
+    幻尔科技 WonderDuck is driven through its own robot program (issue #104); everything else gets the
+    simulated body of its type."""
+    from . import robot_model, wonderduck_kit
+    if body_kind == REAL_BODY:
+        return REAL_BODY
+    duck = {'vendor': wonderduck_kit.VENDOR, 'model': wonderduck_kit.MODEL}
+    if robot_model.key(robot_model.of(robot)) == robot_model.key(duck):
+        return WONDERDUCK
+    return ADAPTERS.get(robot.get('family'))
 
 
 class Decision:
@@ -169,6 +190,7 @@ def plan(probe, port_state, package, port, existing=None, confirm=False, adapter
     found = found_of(probe)
     other_body = body_differs(found, adapter)
     found['other_body'] = other_body
+    found['wanted'] = adapter or ''          # issue #104: the page names both bodies when they differ
     if port_state == 'forbidden':
         return _refuse('install_forwarding_off', FORWARDING_OFF, found)
     root = found['root']

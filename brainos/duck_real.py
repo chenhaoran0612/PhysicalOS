@@ -273,12 +273,20 @@ class DuckReal:
         steps = [{'skill_id': skills[n]['id'], 'parameters': {}, 'timeout_s': STEP_TIMEOUT_S} for n in wanted if n in skills]
         if application is None and steps:
             application = self.platform.model_skills.create({'task_id': task['id'], 'robot_id': robot['id'], 'name': name,
-                                                             'version': APP_VERSION, 'steps': steps})
+                                                             'version': APP_VERSION, 'steps': steps,
+                                                             'intro': script['about'][:200]})     # issue #104
         elif application is not None and len(application.get('steps') or []) < len(steps):
             notes.append('演出应用是在这些技能加入之前建立的，步骤比现在的演出流程少；可以在应用页修订它。')
         imported = None
         if self._robots(False):
             imported = self.import_runs({'application_id': application['id'] if application else ''})
+            try:                                    # issue #104: a real duck that is linked gets its show files and skills
+                ready = self.kit.real_body().prepare({})
+                if not ready['ready']:
+                    notes.append('真机上还缺一些表演文件或技能，它的「能力与技能」里会少这几个；再建立一次会重新送。')
+            except CodedError as exc:
+                if exc.code != 'duck_real_not_linked':
+                    notes.append(str(exc))
         else:
             notes.append(f'账号里还没有真机「{self.kit.p.VENDOR} {self.kit.p.MODEL}」：接入真机后再建立一次，真机上的运行记录会挂到它名下。')
         self.platform.audit('duck.set_made', {'kit': self.kit.p.PROFILE_ID, 'task_id': task['id'], 'robot_id': robot['id']}, task['id'])

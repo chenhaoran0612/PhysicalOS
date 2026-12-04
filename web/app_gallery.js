@@ -1,8 +1,9 @@
 'use strict';
 // Issue #60 — 机器人应用管理. An application is a workflow configured for a robot: it calls one or more
 // skills, in order. So
-//   * 「机器人应用」 (#skills) is a waterfall of every application of the account, each card drawn as its
-//     workflow and marked with the brand and model it is for. Nothing else is on that page.
+//   * 「机器人应用」 (#skills) shows every application of the account as a card: what it is for in a sentence
+//     (issue #104: its introduction, not the steps of its workflow), marked with the brand and model it is
+//     for. Every card is as high as the others. Nothing else is on that page.
 //   * an application opens as a page of its own (#app): the workflow step by step, the robots that can
 //     use it, how far it is, the tasks that have it, its versions. Changing, checking and the delivery
 //     checklist start there.
@@ -15,7 +16,8 @@
 // taTasksOf, taCardLine, taBanner) this file draws with.
 
 const AG_OPEN = 'nx-app-open';                    // browser storage: the application whose page is open
-const AG_STEPS_SHOWN = 6;                         // steps a card shows before "还有 N 步"
+const AG_INTRO_MAX = 200;                         // MAX_CHARS of brainos/app_intro.py
+const AG_INTRO_FORM = 'app-intro';
 const AG_ROUTES = ['app', 'app-skills'];          // the pages under 机器人应用
 const AG_NO_MODEL = '未填写品牌型号';
 const AG_UNSET = '-';                             // RM_UNSET of web/robot_model.js
@@ -44,12 +46,22 @@ function agSteps(st, app) {
   });
 }
 
+// What an application is for, as its card says it (issue #104): what a person wrote for it; without that, what
+// the first task that has it is for; without a task, how long its workflow is. `written` is false for the last two.
+function agIntro(st, app, steps, tasks) {
+  const kept = (st.application_intros || []).find(r => r.id === taRoot(app));
+  if (kept && kept.text) return {text: kept.text, written: true};
+  const goal = (tasks || []).map(t => String(t.objective || '').trim()).find(text => text && text !== app.name);
+  if (goal) return {text: goal, written: false};
+  return {text: steps.length ? `按顺序调用 ${steps.length} 个技能的工作流。` : '还没有步骤。', written: false};
+}
+
 // Every application of the account once (its newest version), newest first, as the pages need it.
 function agItems(st, filter = '') {
   return taAccountApps(st).filter(app => agShown(app, filter)).map(app => {
-    const robots = taRobots(st, app), root = taRoot(app);
-    return {app, root, versions: (st.applications || []).filter(a => taRoot(a) === root).length, steps: agSteps(st, app), robots,
-            online: robots.filter(r => r.status === 'connected').length, progress: taProgress(st, app), tasks: taTasksOf(st, app)};
+    const robots = taRobots(st, app), root = taRoot(app), steps = agSteps(st, app), tasks = taTasksOf(st, app);
+    return {app, root, versions: (st.applications || []).filter(a => taRoot(a) === root).length, steps, robots, intro: agIntro(st, app, steps, tasks),
+            online: robots.filter(r => r.status === 'connected').length, progress: taProgress(st, app), tasks};
   });
 }
 
@@ -81,16 +93,12 @@ function agWhere(st, app, robots, online) {
 
 // One application of the waterfall. `forTask` is the task a person came from to make an application, if any.
 function agCard(st, item, forTask) {
-  const {app, steps} = item, shown = steps.slice(0, AG_STEPS_SHOWN), more = steps.length - shown.length;
-  const flow = steps.length
-    ? shown.map(s => `<li class="ag-step"><span class="ag-n" aria-hidden="true">${s.n}</span><span class="ag-step-name">${h(s.name)}</span></li>`).join('') +
-      (more > 0 ? `<li class="ag-more">还有 ${more} 步</li>` : '')
-    : '<li class="ag-more">还没有步骤</li>';
+  const {app, steps, intro} = item, where = agWhere(st, app, item.robots, item.online);
   return `<article class="card ag-card" role="listitem" data-app="${h(item.root)}">` +
     `<header class="ag-card-head">${agModel(app)}<span class="ag-version">${agVersionText(app, item.versions)}</span></header>` +
-    `<h3><button type="button" class="ag-open" data-action="appg-open" data-id="${h(item.root)}">${h(app.name)}</button></h3>` +
-    `<ol class="ag-flow" aria-label="工作流，共 ${steps.length} 步">${flow}</ol>` +
-    `<p class="ag-where">${agWhere(st, app, item.robots, item.online)}</p>${agProgress(item.progress)}` +
+    `<h3 title="${h(app.name)}"><button type="button" class="ag-open" data-action="appg-open" data-id="${h(item.root)}">${h(app.name)}</button></h3>` +
+    `<p class="ag-intro${intro.written ? '' : ' derived'}" title="${h(intro.text)}">${h(intro.text)}</p>` +
+    `<p class="ag-where"><span class="ag-step-count">${steps.length} 步</span> · ${where}</p>${agProgress(item.progress)}` +
     taCardLine(st, app, forTask) + '</article>';
 }
 
@@ -121,7 +129,7 @@ function agHead(st) {
 // Everything under the head and the filter: the waterfall, or what to do first.
 function agGallery(st, filter, forTask) {
   const items = agItems(st, filter);
-  if (items.length) return `<div class="cards ag-waterfall" role="list" aria-label="全部应用">${items.map(i => agCard(st, i, forTask)).join('')}</div>`;
+  if (items.length) return `<div class="cards ag-gallery" role="list" aria-label="全部应用">${items.map(i => agCard(st, i, forTask)).join('')}</div>`;
   const what = '应用是给机器人配置的一个工作流：按顺序调用一个或多个技能。';
   if ((st.applications || []).length) {
     return `<section class="panel ag-empty">${empty('这个品牌型号还没有应用', '应用属于一个品牌型号：为这种机器人创建的应用，只在这里出现。',
@@ -209,7 +217,7 @@ function agNode(s) {
 function agAppPage(st, app, forTask) {
   const root = taRoot(app), newest = taNewest(st, root) || app, steps = agSteps(st, app);
   const versions = (st.applications || []).filter(a => taRoot(a) === root).sort((a, b) => agOldestFirst(b, a));
-  const robots = taRobots(st, app), progress = taProgress(st, app);
+  const robots = taRobots(st, app), progress = taProgress(st, app), intro = agIntro(st, app, steps, taTasksOf(st, app));
   const next = progress.next < 0 ? '已发布' : `下一步：${TA_STEPS[progress.next]}`;
   // Connected robots first, then in the order they were added.
   const names = [...robots].sort((a, b) => (a.status === 'connected' ? 0 : 1) - (b.status === 'connected' ? 0 : 1) || agOldestFirst(a, b))
@@ -225,6 +233,9 @@ function agAppPage(st, app, forTask) {
     steps.map(agNode).join('') +
     `<li class="ag-node ag-node-end"><b>结束</b><small>${steps.length ? '全部步骤完成' : '还没有步骤'}</small></li></ol></section>` +
     '<aside class="ag-side" aria-label="应用的情况">' +
+    `<section class="ag-fact ag-fact-intro"><h2>简介</h2><p class="${intro.written ? '' : 'derived'}">${h(intro.text)}</p>` +
+    (intro.written ? '' : '<p class="ag-intro-note">还没有写简介：卡片上先显示这句话。</p>') +
+    `${button(intro.written ? '修改简介' : '写简介', 'appg-intro', 'secondary small', app.id)}</section>` +
     `<section class="ag-fact"><h2>机器人</h2><p>${agWhere(st, app, robots, robots.filter(r => r.status === 'connected').length)}</p>` +
     (taProduct(app) && names ? `<p class="ag-names" title="${h(names)}">${h(names)}</p>` : '') + '</section>' +
     `<section class="ag-fact"><h2>进度</h2>${agProgress(progress)}<p>${h(next)}${progress.releasedOn.length ? ` · 已发布到 ${h(progress.releasedOn.join('、'))}` : ''}</p></section>` +
@@ -329,35 +340,34 @@ async function agAction(type, id) {
   if (type === 'appg-back') return agGo('skills');
   if (type === 'appg-skills') return agGo('app-skills');
   if (type === 'appg-version') { agVersion = id || ''; return render(); }
+  if (type === 'appg-intro') return agIntroOpen(id);
   return undefined;
 }
 
-// Issue #83: the waterfall is a grid of 1px rows (web/app_gallery.css); a card spans as many of them as it is high, plus the
-// gap under it. The size is followed, so a card that grows or a page that narrows is packed again without a redraw.
-let agSizes = null;
-
-function agSpan(card) {
-  const fall = card.parentElement;
-  if (!fall) return;                                      // a card of a page that was drawn again
-  const gap = parseFloat(getComputedStyle(fall).columnGap) || 0;
-  card.style.setProperty('--ag-rows', String(Math.ceil(card.getBoundingClientRect().height + gap)));
+// The introduction of an application is changed in a dialog of its own (issue #104).
+function agIntroOpen(id) {
+  const app = find('applications', id);
+  if (!app) return undefined;
+  const kept = (state.application_intros || []).find(r => r.id === taRoot(app));
+  return dialog('应用简介', `「${h(app.name)}」是做什么的。显示在「机器人应用」的卡片上。`,
+    `<form data-ag-form="${AG_INTRO_FORM}" data-id="${h(app.id)}"><div class="dialog-body"><div class="form-error" role="alert"></div>` +
+    field('简介', `<textarea name="text" maxlength="${AG_INTRO_MAX}" rows="4" placeholder="例如：每天早上巡检一遍会议室，发现异常就报告。">${h(kept ? kept.text : '')}</textarea>`,
+      `最多 ${AG_INTRO_MAX} 个字。留空就显示任务的目标。`) +
+    `</div><div class="dialog-footer">${button('取消', 'close', 'secondary')}<button class="button" type="submit">保存</button></div></form>`);
 }
 
-function agPack() {
-  if (typeof ResizeObserver !== 'function') return;       // without it the cards stay in rows
-  if (agSizes) agSizes.disconnect();
-  agSizes = agSizes || new ResizeObserver(entries => entries.forEach(entry => agSpan(entry.target)));
-  for (const fall of document.querySelectorAll('.ag-waterfall')) {
-    fall.dataset.agPacked = '';
-    for (const card of fall.querySelectorAll(':scope > .ag-card')) { agSpan(card); agSizes.observe(card); }
-  }
+async function agIntroSubmit(formEl) {
+  await api('applications/intro', {application_id: formEl.dataset.id, text: formEl.elements.text.value});
+  await refresh(true);
+  $('#dialog').close();
+  toast('简介已保存');
 }
 
 function agInstall() {
   views.skills = agGalleryView;
   views.app = agAppView;
   views['app-skills'] = () => agSkillsPage(state);
-  const baseAction = action, baseForm = form, baseRender = render;
+  const baseAction = action, baseForm = form, baseRender = render, baseApi = api;
   action = async (type, id, el) => (String(type).startsWith('appg-') ? agAction(type, id) : baseAction(type, id, el));
   form = (title, sub, fields, kind, ...rest) => {
     if (!AG_FORMS.includes(kind)) return baseForm(title, sub, fields, kind, ...rest);
@@ -376,8 +386,22 @@ function agInstall() {
     }
     baseRender();
     agChrome();
-    agPack();
   };
+  // The introduction written in the form goes with the request that creates the application (issue #104).
+  api = (path, payload) => {
+    const intro = (path === 'applications' || path === 'model-skills/create') && payload ? $('#dialog[open] form[data-form="application"]')?.elements.intro : null;
+    return baseApi(path, intro ? {...payload, intro: intro.value} : payload);
+  };
+  document.addEventListener('submit', e => {
+    const formEl = e.target.closest('form[data-ag-form]');
+    if (!formEl) return;
+    e.preventDefault();
+    const submit = formEl.querySelector('[type="submit"]'), error = formEl.querySelector('.form-error');
+    submit.disabled = true;
+    error.textContent = '';
+    agIntroSubmit(formEl).catch(err => (typeof formError === 'function' ? formError(error, err) : (error.textContent = err.message)))
+      .finally(() => { submit.disabled = false; });
+  });
   document.addEventListener('change', e => {
     if (e.target.matches?.('form[data-form="application"] [name="robot_id"], form[data-form="revision-preview"] [name="robot_id"]')) agTargetNote();
   });

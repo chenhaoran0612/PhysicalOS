@@ -14,7 +14,7 @@
 # Environment: NX_ROOT (install directory, default ~/neuxmind), NX_PORT (8790),
 # NX_ADAPTER (sim_quadruped), NX_PYTHON (python3).
 #
-# The body (issue #21): "install" takes NX_ADAPTER = sim_quadruped (the default), sim_arm or ros2 and
+# The body (issue #21): "install" takes NX_ADAPTER = sim_quadruped (the default), sim_arm, ros2 or wonderduck and
 # records it; "start" runs what was recorded (NX_ADAPTER there still overrides, but ros2 only on a
 # ros2 install). With ros2 the runtime is connected to this device's own ROS 2:
 #   * install refuses, before it creates anything, unless NX_ROS_SETUP (default
@@ -194,9 +194,26 @@ PY
 # ------------------------------------------------------------------ the body (issue #21)
 built_in() {  # built_in <name>: a body this script installs
   case "$1" in
-    sim_quadruped|sim_arm|ros2) return 0 ;;
+    sim_quadruped|sim_arm|ros2|wonderduck) return 0 ;;
     *) return 1 ;;
   esac
+}
+
+wonderduck_slot_free() {  # the WonderDuck's kick_left slot does not run a file of this install (deleting it would leave robotd without one)
+  local ctl="${NEUXMIND_WONDERDUCK_ROBOTCTL:-$HOME/wonderduck/bin/robotctl}" name=
+  if [ -f "$ADAPTER_FILE" ]; then
+    read -r name < "$ADAPTER_FILE" || true
+  fi
+  if [ "$name" != wonderduck ] || [ ! -x "$ctl" ]; then
+    return 0
+  fi
+  local listed= toml="${NEUXMIND_WONDERDUCK_TOML:-/etc/robot/robotd.toml}"
+  if listed=$("$ctl" policy list 2>/dev/null); then
+    ! grep -Fq -- "$WONDERDUCK_DIR/shows/" <<< "$listed"
+    return
+  fi
+  # robotd does not answer: what it will load when it starts again decides. Unreadable counts as in use.
+  [ -r "$toml" ] && ! grep -Fq -- "$WONDERDUCK_DIR/shows/" "$toml"
 }
 
 recorded_adapter() {  # prints the body this install was made for; an install from before the choice is simulated
@@ -204,7 +221,7 @@ recorded_adapter() {  # prints the body this install was made for; an install fr
   if [ -f "$ADAPTER_FILE" ]; then
     read -r name < "$ADAPTER_FILE" || true
   fi
-  built_in "$name" || fail 2 "refusing: $ADAPTER_FILE names '$name', not sim_quadruped, sim_arm or ros2"
+  built_in "$name" || fail 2 "refusing: $ADAPTER_FILE names '$name', not sim_quadruped, sim_arm, ros2 or wonderduck"
   echo "$name"
 }
 
@@ -413,7 +430,7 @@ populate() {  # populate <spec wheel> <runtime wheel>; every step must succeed; 
 install() {
   local spec runtime parent settings
   ADAPTER="${ADAPTER:-sim_quadruped}"
-  built_in "$ADAPTER" || fail 2 "refusing: NX_ADAPTER=$ADAPTER; install takes sim_quadruped, sim_arm or ros2"
+  built_in "$ADAPTER" || fail 2 "refusing: NX_ADAPTER=$ADAPTER; install takes sim_quadruped, sim_arm, ros2 or wonderduck"
   if [ "$ADAPTER" = ros2 ]; then
     ros2_precheck
     settings="$(ros2_settings | tr '\n' ' ')"
@@ -459,6 +476,12 @@ start() {
   fi
   if [ "$ADAPTER" = ros2 ]; then
     ros2_config_check
+  fi
+  if [ "$ADAPTER" = wonderduck ] && [ "$installed_as" != wonderduck ]; then
+    fail 2 "refusing: this install is for $installed_as; the WonderDuck needs an install of its own (NX_ADAPTER=wonderduck $SELF install)"
+  fi
+  if [ "$ADAPTER" = wonderduck ]; then      # issue #104: the show files and the adapter's notes about the slot it borrows
+    export NEUXMIND_WONDERDUCK_DIR="$WONDERDUCK_DIR"
   fi
   rm -f -- "$PID_FILE"
   if port_in_use; then
@@ -576,6 +599,9 @@ remove() {
   fi
   ours || fail 2 "refusing: $ROOT was not made by this script"
   stop
+  if ! wonderduck_slot_free; then
+    fail 1 "refusing: the robot's kick_left slot still runs a show file from $WONDERDUCK_DIR/shows. Nothing was deleted: start the management layer once ($SELF start; it puts the shipped file back within seconds), then remove again"
+  fi
   wipe_root
   echo "removed $ROOT"
 }
@@ -598,6 +624,7 @@ CLOUD_CONFIG="$ROOT/cloud-report.json"   # optional, written by the operator: wh
 ADAPTER_FILE="$ROOT/adapter"             # the body install was made for (issue #21)
 ROS_ENV="$ROOT/ros2.env"                 # ros2: the setup file and ROS settings start uses, written by install
 ROS2_CONFIG="$ROOT/ros2-config.json"     # ros2, optional, written by the operator: topics, QoS, nav2, limits
+WONDERDUCK_DIR="$ROOT/wonderduck"        # wonderduck (issue #104): show files from the console, the adapter's slot notes
 
 case "$1" in
   install) lock; install ;;

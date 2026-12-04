@@ -22,7 +22,7 @@ const sandbox = {h, button, badge, field, select, notice, empty, table, icon: k 
 vm.createContext(sandbox);
 const page = vm.runInContext(readFileSync('web/task_apps.js', 'utf8') + '\n' + readFileSync('web/app_gallery.js', 'utf8') +
   '\n;({agShown, agItems, agCard, agGallery, agRepresentative, agTargets, agTargetField, agReplaceTarget, agFindApp,' +
-  ' agAppPage, agSkillsPage, agHead, agBanner, agFilterBar, AG_STEPS_SHOWN, AG_ROUTES})', sandbox);
+  ' agAppPage, agSkillsPage, agHead, agBanner, agFilterBar, agIntro, AG_INTRO_MAX, AG_ROUTES})', sandbox);
 
 let checks = 0;
 const ok = (condition, what) => { assert.ok(condition, what); checks += 1; };
@@ -82,14 +82,27 @@ ok(card.startsWith('<article class="card ag-card"'), 'a card is still an article
 ok(card.includes('data-action="appg-open" data-id="round"'), 'the card opens the application');
 ok(card.includes('Acme X1'), 'the brand and model it is for');
 ok(card.includes('v2') && card.includes('共 2 个版本'), 'the version in use and how many there are');
-same(count(card, '<li class="ag-step"'), 3, 'every step of the workflow');
-ok(card.indexOf('前往巡检点') < card.indexOf('拍照&lt;记录&gt;') && card.indexOf('拍照&lt;记录&gt;') < card.indexOf('dock.back'), 'in order, escaped');
+// issue #104: the card says what the application is for, not the steps of its workflow
+same(count(card, 'class="ag-step"') + count(card, 'ag-flow'), 0, 'no step of the workflow on the card');
+ok(!card.includes('前往巡检点') && !card.includes('dock.back'), 'nor the name of a skill');
+ok(card.includes('<span class="ag-step-count">3 步</span>'), 'only how many steps there are');
+ok(card.includes('<p class="ag-intro derived" title="按顺序调用 3 个技能的工作流。">按顺序调用 3 个技能的工作流。</p>'), 'without an introduction or a task that says more: how long the workflow is');
+const intro = (more, id = 'round-2') => page.agIntro({...state, ...more}, state.applications.find(a => a.id === id), [1, 2, 3],
+  page.agItems({...state, ...more}).find(i => i.app.id === id).tasks);
+same(intro({projects: [{...A, objective: '每天巡检一遍仓库'}, B, C]}), {text: '每天巡检一遍仓库', written: false}, 'what its first task is for');
+same(intro({projects: [{...A, objective: '应用 round-2'}, {...B, objective: ' 夜里再走一遍 '}, C]}), {text: '夜里再走一遍', written: false},
+     'a task that only repeats the name says nothing: the next one');
+same(intro({projects: [{...A, objective: '每天巡检一遍仓库'}, B, C], application_intros: [{id: 'round', text: '巡检<仓库>并拍照'}]}),
+     {text: '巡检<仓库>并拍照', written: true}, 'what a person wrote for the application (kept under its first version) comes first');
+same(intro({application_intros: [{id: 'round-2', text: '别的'}, {id: 'round', text: ''}]}).written, false, 'an empty one, or one of another id, is none');
+const written = page.agCard({...state, application_intros: [{id: 'round', text: '巡检<仓库>并拍照'}]},
+  page.agItems({...state, application_intros: [{id: 'round', text: '巡检<仓库>并拍照'}]})[0], null);
+ok(written.includes('<p class="ag-intro" title="巡检&lt;仓库&gt;并拍照">巡检&lt;仓库&gt;并拍照</p>'), 'the introduction on the card, as text');
 ok(card.includes('2 台同品牌型号的机器人可用'), 'which robots can use it');
 ok(card.includes('已绑定任务：仓库巡检、夜间巡检'), 'the tasks that have it');
 ok(card.includes('data-action="taskapp-tasks"'), 'it can be bound to a task from the card');
 const long = page.agCard(state, all[1], null);
-same(count(long, '<li class="ag-step"'), page.AG_STEPS_SHOWN, 'a long workflow shows its first steps');
-ok(long.includes(`还有 ${9 - page.AG_STEPS_SHOWN} 步`), 'and says how many more there are');
+ok(long.includes('<span class="ag-step-count">9 步</span>') && !long.includes('还有'), 'a long workflow makes the card no longer');
 ok(long.includes('&lt;b&gt;巡逻&lt;/b&gt;') && !long.includes('<b>巡逻</b>'), 'a name is text');
 ok(page.agCard(state, all[2], null).includes('只用于：旧机器人'), 'an application with no brand and model names its robot');
 ok(page.agCard(state, all[2], null).includes('未填写品牌型号'), 'and says the brand and model is missing');
@@ -99,7 +112,7 @@ ok(page.agCard(state, all[0], A).includes('已绑定到这个任务'), 'made for
 
 // ------------------------------------------------------------------ 3. the page: only the waterfall
 const gallery = page.agGallery(state, '', null);
-ok(gallery.includes('class="cards ag-waterfall" role="list"'), 'a waterfall');
+ok(gallery.includes('class="cards ag-gallery" role="list"'), 'the cards');
 same(count(gallery, '<article class="card ag-card"'), 4, 'of every application');
 ok(!gallery.includes('技能资产') && !gallery.includes('<table'), 'the skills are not on this page any more');
 same(count(page.agGallery(state, 'acme\nx2', null), '<article class="card ag-card"'), 1, 'filtered');

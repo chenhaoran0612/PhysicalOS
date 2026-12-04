@@ -65,7 +65,7 @@ let failed = async () => {};
     }
     await page.setViewportSize(DESKTOP);
   };
-  const cards = main.locator('.ag-waterfall article.card.ag-card');
+  const cards = main.locator('.ag-gallery article.card.ag-card');
   const card = name => cards.filter({hasText: name});
   const boxes = () => cards.evaluateAll(list => list.map(el => { const r = el.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.height)]; }));
   const crumb = () => page.locator('#breadcrumb').innerText();
@@ -103,25 +103,27 @@ let failed = async () => {};
     const round = await made('通道巡检', dog.id, [walk, look, walk]);
     const night = await made('夜间巡逻', dog.id, [walk, look, walk, look, walk, look, walk]);
     await refresh(true);
-    return {arm: arm.id, dog: dog.id, twin: twin.id, walk: walk.id, look: look.id, reach: reach.id, pick: pick.id, round: round.id, night: night.id};
+    return {arm: arm.id, dog: dog.id, twin: twin.id, walk: walk.id, look: look.id, reach: reach.id, pick: pick.id, round: round.id, night: night.id, pickDigest: pick.digest};
   }, {cfg});
 
   // 1 ---- the waterfall
   await cards.first().waitFor();
   same(await cards.count(), 3, 'one card per application');
   same(await cards.locator('.ag-open').allInnerTexts(), ['夜间巡逻', '通道巡检', '货架取件'], 'newest first');
-  await has(card('通道巡检'), [BETA, 'v1', '前往巡检点', '环顾<四周>', '2 台同品牌型号的机器人可用 · 1 台已连接', '还没有绑定到任务']);
-  same(await card('通道巡检').locator('.ag-step').count(), 3, 'the steps of a workflow on its card');
-  await has(card('夜间巡逻'), ['还有 1 步']);
-  await has(card('货架取件'), [ACME, '伸到货架', '1 台同品牌型号的机器人可用']);
+  await has(card('通道巡检'), [BETA, 'v1', '按顺序调用 3 个技能的工作流。', '3 步 · 2 台同品牌型号的机器人可用 · 1 台已连接', '还没有绑定到任务']);
+  // issue #104: a card says what the application is for; the steps are on the application's own page
+  same(await cards.locator('.ag-step, .ag-flow').count(), 0, 'steps of a workflow on a card');
+  await lacks(card('通道巡检'), ['前往巡检点', '环顾<四周>']);
+  await has(card('夜间巡逻'), ['7 步']);
+  await has(card('货架取件'), [ACME, '1 步 · 1 台同品牌型号的机器人可用']);
   await lacks(main, ['技能资产']);
   must(await main.locator('table').count() === 0, 'a table on the waterfall page');
   let seen = await boxes();
   must(new Set(seen.map(b => b[0])).size >= 2, `the cards are not in several columns at 1440px: ${JSON.stringify(seen)}`);
-  must(new Set(seen.map(b => b[1])).size >= 2, `the cards all have one height: ${JSON.stringify(seen)}`);
+  same(new Set(seen.map(b => b[1])).size, 1, `issue #104: every card is as high as the others: ${JSON.stringify(seen)}`);
   // issue #83: a card under the pointer lifts, and nothing else on the page changes with it
-  same(await page.evaluate(() => getComputedStyle(document.querySelector('.ag-waterfall')).columnCount), 'auto',
-       'the waterfall is laid out in CSS columns again: WebKit paints a lifted card\'s shadow into the next column');
+  same(await page.evaluate(() => getComputedStyle(document.querySelector('.ag-gallery')).columnCount), 'auto',
+       'the cards are laid out in CSS columns again: WebKit paints a lifted card\'s shadow into the next column');
   const tops = () => cards.evaluateAll(list => list.map(el => Math.round(el.getBoundingClientRect().top)));
   must(new Set(await tops()).size === 1, `the first card of every column does not start on one line: ${await tops()}`);
   const lift = wanted => page.waitForFunction(y => new DOMMatrix(getComputedStyle(document.querySelector('.ag-card')).transform).m42 === y, wanted);
@@ -132,7 +134,9 @@ let failed = async () => {};
   const calm = await page.screenshot({clip: beside});
   await page.mouse.move(first.x + first.width / 2, first.y + first.height / 2, {steps: 3});
   await lift(-2);
-  must(calm.equals(await page.screenshot({clip: beside})), 'the next column is drawn differently while the first card is under the pointer');
+  const lifted = await page.screenshot({clip: beside});
+  if (!calm.equals(lifted)) { fs.writeFileSync(file('calm'), calm); fs.writeFileSync(file('lifted'), lifted); }      // kept to compare
+  must(calm.equals(lifted), 'the next column is drawn differently while the first card is under the pointer');
   await page.mouse.move(5, 5);
   await lift(0);
   await page.mouse.move(first.x + first.width / 2, first.y + first.height - 1, {steps: 3});            // the lowest line of the card
@@ -145,6 +149,15 @@ let failed = async () => {};
   must(await cards.nth(0).evaluate(el => el.matches(':hover')), 'the card is not lifted under a pointer on its lower edge');
   await page.mouse.move(5, 5);
   await lift(0);
+  // (after the pictures of issue #83 above: Chromium draws a card's corner one shade differently for a moment after a redraw)
+  // a long introduction and a long name make a card no higher: three lines and one line, then an ellipsis
+  const LONG = '每天早上八点带着两台机器人把仓库的每一条通道都走一遍，检查货架有没有歪、地上有没有掉落的箱子、消防通道有没有被堵住，发现问题就拍照并报告给值班的人。'.repeat(2);
+  await page.evaluate(async ({id, text}) => { await api('applications/intro', {application_id: id, text}); await refresh(true); }, {id: ids.round, text: LONG.slice(0, 200)});
+  await page.waitForFunction(() => document.querySelector('.ag-intro:not(.derived)'));
+  await has(card('通道巡检').locator('.ag-intro'), [LONG.slice(0, 20)]);
+  same(await boxes(), seen, 'a long introduction changed the size of a card');
+  same(await card('通道巡检').locator('.ag-intro').evaluate(el => [el.scrollHeight > el.clientHeight, Math.round(el.clientHeight / parseFloat(getComputedStyle(el).lineHeight))]),
+       [true, 3], 'the introduction is cut after three lines');
   await eachWidth('1-waterfall', async width => {
     if (width > 375) return;
     seen = await boxes();
@@ -172,9 +185,9 @@ let failed = async () => {};
   must(page.url().endsWith('#skills'), `「全部应用」 did not go back: ${page.url()}`);
 
   // 3 ---- an application opens as its workflow: anywhere on its card
-  await card('通道巡检').locator('.ag-flow').scrollIntoViewIfNeeded();
-  const flow = await card('通道巡检').locator('.ag-flow').boundingBox();
-  await page.mouse.click(flow.x + flow.width / 2, flow.y + flow.height / 2);       // not on the name: on the steps
+  await card('通道巡检').locator('.ag-intro').scrollIntoViewIfNeeded();
+  const flow = await card('通道巡检').locator('.ag-intro').boundingBox();
+  await page.mouse.click(flow.x + flow.width / 2, flow.y + flow.height / 2);       // not on the name: on the introduction
   await main.locator('.ag-nodes').waitFor();
   must(page.url().endsWith('#app'), `a card did not open its application: ${page.url()}`);
   same(await main.locator('h1').innerText(), '通道巡检', 'the name of the application');
@@ -233,7 +246,7 @@ let failed = async () => {};
   await dialog.locator('.ta-pick-row', {hasText: '巡检任务'}).waitFor();                         // issue #68: the task made above for the form
   must(page.url().endsWith('#skills'), 'the button on a card opened the application');
   await closeDialog();
-  same(await card('通道巡检').locator('.ag-step').count(), 4, 'the card shows the newest workflow');
+  await has(card('通道巡检').locator('.ag-step-count'), ['4 步']);                                // the card follows the newest workflow
 
   // 5 ---- a new application is for a brand and model
   await main.locator('.page-head [data-action="application-add"]').click();
@@ -254,15 +267,45 @@ let failed = async () => {};
   await made.locator('[name=robot_id]').selectOption({label: `${BETA} · 2 台机器人`});
   same((await offered()).sort(), ['前往巡检点', '环顾<四周>'].sort(), 'the skills follow the brand and model');
   await made.locator('[name=name]').fill('清晨巡检');
+  await made.locator('[name=intro]').fill('天亮前把两条通道走一遍 <b>并</b>报告');         // issue #104: what it is for, written with it
   await made.locator('button[type=submit]').click();
   await dialog.getByText('应用交付清单').waitFor();
   await closeDialog();
   await card('清晨巡检').waitFor();
   same(await cards.count(), 4, 'the new application is in the waterfall');
   await has(card('清晨巡检'), [BETA, '2 台同品牌型号的机器人可用']);
+  same(await card('清晨巡检').locator('.ag-intro').innerText(), '天亮前把两条通道走一遍 <b>并</b>报告', 'the introduction written in the form, as text');
   const saved = (await appState()).applications.find(a => a.name === '清晨巡检');
   same([saved.robot_id, saved.product.vendor, saved.product.model], [ids.dog, 'Beta <b>', 'B2'], 'what was saved');
   // Issue #68: the page has no filter by brand and model; the form starts from the task's brand and model (tests/app_create_browser.cjs).
+
+  // 5b ---- issue #104: the introduction is written and changed on the application's page; it is the application's, not a version's
+  await card('货架取件').locator('.ag-open').click();
+  const about = main.locator('.ag-fact-intro');
+  await has(about, ['简介', '按顺序调用 1 个技能的工作流。', '还没有写简介']);
+  await about.locator('[data-action="appg-intro"]').click();
+  const introForm = dialog.locator('form[data-ag-form="app-intro"]');
+  await introForm.locator('[name=text]').fill('字'.repeat(200) + '多出来的');
+  same((await introForm.locator('[name=text]').inputValue()).length, 200, 'the field takes no more than the introduction may have');
+  await introForm.locator('[name=text]').fill('从货架上取下一件货');
+  await introForm.locator('button[type=submit]').click();
+  await about.getByText('从货架上取下一件货').waitFor();
+  await lacks(about, ['还没有写简介']);
+  must(!(await dialog.evaluate(el => el.open)), 'the dialog stayed open after saving the introduction');
+  const digests = (await appState()).applications.filter(a => a.name === '货架取件').map(a => a.digest);
+  same(digests, [ids.pickDigest], 'writing an introduction changed the application that a robot is sent');
+  await about.locator('[data-action="appg-intro"]').click();
+  same(await introForm.locator('[name=text]').inputValue(), '从货架上取下一件货', 'the form starts from what is kept');
+  await introForm.locator('[name=text]').fill('');
+  await introForm.locator('button[type=submit]').click();
+  await about.getByText('还没有写简介').waitFor();
+  await about.locator('[data-action="appg-intro"]').click();
+  await introForm.locator('[name=text]').fill('从货架上取下一件货');
+  await introForm.locator('button[type=submit]').click();
+  await about.getByText('从货架上取下一件货').waitFor();
+  await main.locator('[data-action="appg-back"]').click();
+  same(await card('货架取件').locator('.ag-intro').innerText(), '从货架上取下一件货', 'the card shows what was written');
+  same(new Set((await boxes()).map(b => b[1])).size, 1, 'every card is as high as the others, with four of them in two rows');
 
   // 6 ---- keyboard, reduced motion, widths
   await card('货架取件').locator('.ag-open').focus();

@@ -167,6 +167,15 @@ function riConnection(r) {
   return `${c.username}@${c.host}:${c.port}` + (typeof sshRouteLabel === 'function' ? sshRouteLabel(c) : '');
 }
 
+// Issue #104: a real 幻尔科技 WonderDuck is not given a simulated body: the management layer drives it through
+// the robot's own control program. Told by its brand and model, as the console tells it (runtime_install_plan.adapter_for).
+function riRealDuck(r) {
+  const found = typeof rcFind === 'function' && r && !r.sim ? rcFind(r.product) : null;
+  return !!found && found.brand.vendor === '幻尔科技' && found.entry?.model === 'WonderDuck' && r.body?.kind !== 'ros2';
+}
+const RI_BODY_NAMES = {sim_quadruped: '仿真四足', sim_arm: '仿真机械臂', ros2: '真实本体（机器人自己的 ROS 2）', wonderduck: '真实本体（WonderDuck 自己的控制程序）'};
+const riBodyName = adapter => riOwn(RI_BODY_NAMES, adapter, '') || '仿真本体';
+
 function riForm(robotId, port = null) {
   const r = find('robots', robotId);
   if (!riCanInstall(r)) throw Error('这台机器人没有 SSH 连接；请先通过 SSH 接入');
@@ -177,7 +186,10 @@ function riForm(robotId, port = null) {
     '安装本身不用 sudo、不改系统文件；开机自启要管理员权限，在下面单独勾选。管理层只监听机器人本机。设备上已经有管理层时，先问你怎么处理，不会直接覆盖。</p>' +
     field('管理层端口', `<input name="port" type="number" inputmode="numeric" min="${RI_PORT_MIN}" max="${RI_PORT_MAX}" step="1" value="${h(port ?? RI_DEFAULT_PORT)}" required>`,
       `管理层在机器人本机监听的端口，默认 ${RI_DEFAULT_PORT}。`) +
-    `<div class="ri-body-type"><b>本体</b><span>${body ? h(body) + '：不接真实硬件，不会让机器人动' : '这个本体类型没有对应的仿真本体，装不上'}</span></div>`,
+    (riRealDuck(r)
+      ? '<div class="ri-body-type is-real"><b>本体</b><span>真实本体（WonderDuck 自己的控制程序 robotd）：装好后，技能和应用会让这台机器人真的动起来。' +
+        '每次动之前管理层会检查电量和舵机温度，做完会让它自己坐下休息。设备上要有 Python 3.10 或更新的版本。</span></div>'
+      : `<div class="ri-body-type"><b>本体</b><span>${body ? h(body) + '：不接真实硬件，不会让机器人动' : '这个本体类型没有对应的仿真本体，装不上'}</span></div>`),
     'engine-runtime-install', '开始安装', `data-id="${h(robotId)}"`);
 }
 

@@ -633,6 +633,11 @@ class DuckKit:
         from .duck_real import DuckReal                      # it reads the run records' own helpers; they do not load this module
         return DuckReal(self.platform, self)
 
+    def real_body(self):
+        """Issue #104: sending this duck's show files and skills to the account's real robot."""
+        from .duck_real_body import RealBody
+        return RealBody(self.platform, self)
+
     def recording(self, show_id, group, seed):
         """The bytes of the recording of one accepted episode of the model in the kit, or ``None``."""
         show = self.p.BY_ID.get(show_id) if isinstance(show_id, str) else None
