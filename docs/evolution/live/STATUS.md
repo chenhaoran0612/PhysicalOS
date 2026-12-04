@@ -1,9 +1,11 @@
 # 实时进度 · 第 09 轮（R1 修复）
 
 > 总指挥（「合并、打包与文档维护」会话）维护，每次合并或打包后更新。本文件会被覆盖，历史见 [iterations/2026-11-19-iter09.md](../iterations/2026-11-19-iter09.md)，上一轮见 [iterations/2026-11-12-iter08.md](../iterations/2026-11-12-iter08.md)。
-> 更新：2026-12-03
+> 更新：2026-12-04
 
 ## 现在的状态
+
+**0.21.28（build 62）已打包并部署到本机（2026-12-04 07:05），未推送 main。** 用户问「现在打包，还是等 bow_roll v3」时选「现在打包部署」。这一版在 0.21.27 上合进 #101 第四轮（本机 SSH 密钥、选择密钥文件，e478ac8）和 #104（应用卡片显示简介、真机 WonderDuck，5fcc2ec）；测试见下面两段。「鞠躬鞠过头」v3 已在它自己的会话里提交（08450f4，分支 feat/bow-roll-v3，用户说「Yes, commit」），还没交接、没合进来；套件仍是 v2，那个会话报 v3 在真鸭上 5 次摔 2 次。打包前重做了小鸭套件和设备包（设备包 source f7fe3e9，含 wonderduck 本体）；`--check`、`--freeze-check` 通过（realism ok / filament / filament，duck ok，wonderduck ok）；安装包 `dist/AgentOS-for-Physical-Agent-0.21.28-arm64.dmg` 436 MB。没有云端改动，本机云平台没有重建。部署前数据文件夹复制到「AgentOS for Physical Agent-backup-20261204-070449」（667 MB），0.21.27 的应用移到 `.build/merge-tools/old-app-AgentOS-for-Physical-Agent-0.21.27-20261204-070449.app`；部署后后端报 0.21.28。等用户确认后在正在用的应用里做：#101 的「建立演出任务」和真机记录导入，#104 在小鸭上「删除后重新安装」管理层、重填安全限值。没有跑升级检查脚本（仍丢失）。
 
 **#104 已合进 integration（2026-12-04，5fcc2ec，未打包、未推送）。** #104 会话在用户写「Yes, go ahead」（提交）和「Yes, hand off」（交接）后交付 bb1eb07（分支 feat/app-card-intro）：「机器人应用」卡片显示简介（最多 200 字、三行）、高度一致，简介在创建表单或应用页面里写（新存储类型 `application_intros`）；真机 WonderDuck 可以按产品安装流程装管理层（新本体 `wonderduck`，运行时包多了 adapters/wonderduck.py，设备包已按 5fcc2ec 重建），由应用走检查 → 现场试跑 → 发布 → 运行；新文档 docs/WONDERDUCK_REAL.md。整场演出的现场试跑在「鞠躬鞠过头」摔倒（套件是 v2，v3 另开会话做）；用户正在用的应用要在小鸭上「删除后重新安装」、重填安全限值，打包后要用户确认。测试（5fcc2ec）：spec 43、cloud 742（12 跳过）通过；桌面 2697 有 1 项失败（test_connection_verify 三级跳板连接关闭检查，单独 3 次都过）；语法 256 个通过；Linux 运行时 1183 项（容器）2 项不过：test_v1_compat 缺 paramiko（合并前就这样）、test_async_evaluate 计时（单独 3 次都过）；Chromium 89 个 87 过：tokenfans 已知，robots_page 单独 6 次 5 次过，合并前（2347cb8）单独 3 次也失败 1 次，不是 #104 带来的；WebKit 68 个全过。
 
