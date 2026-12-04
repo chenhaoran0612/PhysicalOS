@@ -39,7 +39,7 @@ UNIT_PATH = '/etc/systemd/system/' + UNIT_NAME
 WANTS_PATH = '/etc/systemd/system/multi-user.target.wants/' + UNIT_NAME
 BASH = '/bin/bash'
 MARK_FILE = '.autostart'
-ADAPTERS = ('sim_quadruped', 'sim_arm', 'ros2')
+ADAPTERS = ('sim_quadruped', 'sim_arm', 'ros2', 'wonderduck')
 OWNER_LINE = '# The console replaces or removes this file. nx-autostart user=%s package=%s'
 SUDO_MODES = ('root', 'nopasswd', 'password', 'none')
 PASSWORD_LIMIT = 256
@@ -123,7 +123,7 @@ good_inputs() {  # good_inputs <user> <home> <package id> <port> <adapter>
   case $3 in *[!A-Za-z0-9._+-]*) return 1;; esac
   case $4 in ''|*[!0-9]*) return 1;; esac
   [ "$4" -ge 1024 ] && [ "$4" -le 65535 ] || return 1
-  case $5 in sim_quadruped|sim_arm|ros2) return 0;; esac
+  case $5 in sim_quadruped|sim_arm|ros2|wonderduck) return 0;; esac
   return 1
 }
 '''
@@ -174,7 +174,7 @@ say running_port "$running_port"
 say mark "$(first "$root/.autostart")"
 # The body the install recorded (issue #21's install script; its start uses it): the service starts that one.
 recorded=$(first "$root/adapter")
-case $recorded in sim_quadruped|sim_arm|ros2) adapter=$recorded; say adapter_source recorded;; *) say adapter_source console;; esac
+case $recorded in sim_quadruped|sim_arm|ros2|wonderduck) adapter=$recorded; say adapter_source recorded;; *) say adapter_source console;; esac
 say adapter "$adapter"
 owner=$(unit_owner "$user")
 say unit "$owner"

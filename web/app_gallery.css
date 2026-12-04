@@ -9,15 +9,14 @@
   --ag-lift: 0 10px 26px rgb(32 60 40 / 10%);
 }
 
-/* ------------------------------------------------------------------ the waterfall */
-/* A grid, not CSS columns (issue #83): in columns WebKit draws the shadow of a lifted card on into the top of the next column.
-   At most three columns, none narrower than 290px. Until the page script has measured the cards (agPack), a row is as high as
-   its highest card; after it every card spans as many 1px rows as it is high, which packs each column. */
-.cards.ag-waterfall { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, max(290px, calc((100% - 2 * var(--ag-gap)) / 3 - 1px))), 1fr));
-  grid-auto-flow: row dense; align-items: start; gap: var(--ag-gap); margin-bottom: 24px; }
-.cards.ag-waterfall[data-ag-packed] { grid-auto-rows: 1px; row-gap: 0; margin-bottom: calc(24px - var(--ag-gap)); }
-.ag-waterfall[data-ag-packed] > .ag-card { grid-row-end: span var(--ag-rows, 1); }
-.ag-card { position: relative; isolation: isolate; display: block; margin: 0; padding: 18px 18px 0; border-radius: 12px; overflow: visible;
+/* ------------------------------------------------------------------ the applications */
+/* Issue #104: every card is as high as the others. A grid of equal rows (1fr: each row is as high as the highest card of the
+   page) whose cards fill their cell; inside a card the title is one line and the introduction three, so the highest card is
+   no higher than it has to be. At most three columns, none narrower than 290px. (Issue #83: a grid, never CSS columns, where
+   WebKit draws the shadow of a lifted card on into the next column.) */
+.cards.ag-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, max(290px, calc((100% - 2 * var(--ag-gap)) / 3 - 1px))), 1fr));
+  grid-auto-rows: 1fr; align-items: stretch; gap: var(--ag-gap); margin-bottom: 24px; }
+.ag-card { position: relative; isolation: isolate; display: flex; flex-direction: column; min-width: 0; margin: 0; padding: 18px 18px 0; border-radius: 12px; overflow: visible;
   transition: transform var(--duration-fast, 150ms) ease-out, box-shadow var(--duration-fast, 150ms) ease-out; }
 .ag-card:hover, .ag-card:focus-within { transform: translateY(-2px); box-shadow: var(--ag-lift); }
 /* A lifted card still covers the line it left: a pointer resting on its lower edge would otherwise lose the card,
@@ -28,20 +27,21 @@
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ag-model.missing { background: #fbf2df; color: var(--amber, #9b702a); }
 .ag-version { flex: none; font-size: 10.5px; color: var(--ag-soft); font-variant-numeric: tabular-nums; }
-.ag-card h3 { margin: 0 0 14px; font-size: 17px; line-height: 1.4; letter-spacing: -.2px; }
-.ag-open { padding: 0; background: none; color: var(--ink, #24332e); font: inherit; text-align: left; overflow-wrap: anywhere; }
+.ag-card h3 { margin: 0 0 10px; font-size: 17px; line-height: 1.4; letter-spacing: -.2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ag-open { display: inline; padding: 0; background: none; color: var(--ink, #24332e); font: inherit; text-align: left; }
 .ag-open::after { content: ''; position: absolute; inset: 0; z-index: 1; border-radius: 12px; }            /* the whole card opens the application */
 .ag-open:focus-visible { outline: none; }
 .ag-open:focus-visible::after { outline: 3px solid #8bbfa0; outline-offset: 2px; }
 
-.ag-flow { list-style: none; margin: 0 0 14px; padding: 12px 12px 10px; border-radius: 9px; background: var(--ag-tint); }
-.ag-step { position: relative; display: flex; align-items: center; gap: 10px; min-height: 30px; padding-bottom: 8px; font-size: 12.5px; color: #35543c; }
-.ag-step:not(:last-child)::before { content: ''; position: absolute; left: 10px; top: 22px; bottom: 0; width: 1px; background: #c9d9ba; }
+/* Three lines, always: a short introduction leaves the rest of them empty, a long one ends in an ellipsis. */
+.ag-card .ag-intro { --ag-intro-line: 21px; flex: 1 0 auto; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3;
+  min-height: calc(3 * var(--ag-intro-line)); max-height: calc(3 * var(--ag-intro-line)); margin: 0 0 14px; overflow: hidden;
+  font-size: 13px; line-height: var(--ag-intro-line); color: #35543c; overflow-wrap: anywhere; }
+.ag-intro.derived, .ag-fact-intro .derived { color: var(--ag-soft); }
 .ag-n { flex: none; display: grid; place-items: center; width: 21px; height: 21px; border-radius: 50%; background: var(--green, #28674f); color: #fff;
   font-size: 10.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.ag-step-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ag-more { padding-left: 31px; font-size: 11px; color: var(--ag-soft); }
-.ag-card .ag-where { min-height: 0; margin: 0 0 12px; font-size: 11.5px; line-height: 1.6; color: var(--ag-soft); }
+.ag-card .ag-where { min-height: 0; margin: 0 0 12px; font-size: 11.5px; line-height: 1.6; color: var(--ag-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ag-step-count { color: #35543c; font-variant-numeric: tabular-nums; }
 
 .ag-progress { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 14px; }
 .ag-progress span { display: grid; gap: 5px; font-size: 10.5px; line-height: 1.4; color: #9aa69d; }
@@ -94,6 +94,9 @@ p.ag-params.none { font-size: 11px; color: #a3aea7; }
 .ag-fact p { margin: 0; font-size: 12px; line-height: 1.7; color: #59704a; }
 .ag-fact .ag-names { color: var(--ag-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ag-fact .ag-progress { margin-bottom: 10px; }
+.ag-fact-intro p { overflow-wrap: anywhere; }
+.ag-fact-intro .ag-intro-note { margin-top: 6px; font-size: 11px; color: #a3aea7; }
+.ag-fact-intro .button { margin-top: 12px; }
 .ag-fact-tasks .ta-card-line { padding: 0; border-top: 0; flex-wrap: wrap; }
 .ag-versions { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .ag-versions li { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 31px; font-size: 12px; color: #405c32; font-variant-numeric: tabular-nums; }

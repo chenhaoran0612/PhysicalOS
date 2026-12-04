@@ -122,6 +122,7 @@ class ModelSkills:
                 apps.bind({'project_id': task['id'], 'application_id': application['id']})
             except Exception:
                 self.store.delete('applications', application['id'])       # all of it, or nothing
+                self.platform.app_intros.keep(application, '')              # issue #104: its introduction with it
                 raise
             return application
 

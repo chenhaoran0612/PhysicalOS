@@ -309,6 +309,7 @@ function rbInstallBody(robotId) {
   const el = typeof document === 'undefined' ? null : document.querySelector('#dialog[open] form[data-form="engine-runtime-install"] .ri-body-type');
   const r = find('robots', robotId);
   if (!el || !r) return;
+  if (typeof riRealDuck === 'function' && riRealDuck(r)) return;       // issue #104: its body line is already the real one
   const body = rbBody(r), change = `<button type="button" class="text-link" data-action="engine-robot-body" data-id="${h(robotId)}">更改</button>`;
   if (body.kind !== 'ros2') {
     el.querySelector('span')?.insertAdjacentHTML('beforeend', `。要让机器人真的动，先把本体改成真实本体 ${change}`);
@@ -327,7 +328,9 @@ const rbIsApply = view => !!view && view.mode === 'body';
   engineRobotCard = r => rbCard(baseCard(r), r);
   riForm = (robotId, port = null) => { baseForm(robotId, port); rbInstallBody(robotId); };
   riFound = found => baseFound(found) + (found.other_body
-    ? `<p class="ri-found rb-other">它是为${found.adapter === 'ros2' ? '真实本体' : '仿真本体'}装的，而这台机器人现在的本体设置是${found.adapter === 'ros2' ? '仿真本体' : '真实本体'}。` +
+    ? ((found.adapter === 'wonderduck' || found.wanted === 'wonderduck') && typeof riBodyName === 'function'    // issue #104
+        ? `<p class="ri-found rb-other">它是为${h(riBodyName(found.adapter))}装的，而这台机器人现在要装的是${h(riBodyName(found.wanted))}。`
+        : `<p class="ri-found rb-other">它是为${found.adapter === 'ros2' ? '真实本体' : '仿真本体'}装的，而这台机器人现在的本体设置是${found.adapter === 'ros2' ? '仿真本体' : '真实本体'}。`) +
       '换本体只能删除后重新安装：装在里面的技能和运行记录会一起删除。</p>' : '');
   riSummary = view => {
     if (!rbIsApply(view)) return baseSummary(view);

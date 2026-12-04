@@ -22,7 +22,7 @@ const AC_SUB = '选任务和品牌型号，再按顺序添加技能。保存应�
 function acGallery(st) {
   const items = agItems(st, '');
   if (!items.length) return '<section class="panel ac-none"><p>还没有应用</p></section>';
-  return `<div class="cards ag-waterfall" role="list" aria-label="全部应用">${items.map(i => agCard(st, i, null)).join('')}</div>`;
+  return `<div class="cards ag-gallery" role="list" aria-label="全部应用">${items.map(i => agCard(st, i, null)).join('')}</div>`;
 }
 
 const acHead = () => button(icon('plus') + ' 创建应用', 'application-add');
@@ -73,6 +73,8 @@ function acFields(st, from = '') {
   const name = (st.projects || []).find(t => t.id === task)?.name || '';
   return field('应用名称', `<input name="name" type="text" placeholder="例如：每日巡检流程" value="${h(name)}" required>`) +
     field('版本', '<input name="version" type="text" value="1.0" required>') +
+    field('简介', '<textarea name="intro" maxlength="200" rows="2" placeholder="这个应用是做什么的。例如：每天早上巡检一遍会议室，发现异常就报告。"></textarea>',
+      '显示在应用的卡片上，可以先不写。') +
     acTaskField(st, task) + '<p class="inline-note ac-task-note" id="ac-task-note" role="note" aria-live="polite"></p>' +
     agTargetField(st.robots || [], lock.value || '') + '<p class="inline-note ag-target-note" id="ag-target-note" role="note" aria-live="polite"></p>' +
     '<p class="inline-note ac-status" role="status" aria-live="polite"></p>' +

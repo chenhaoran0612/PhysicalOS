@@ -430,6 +430,7 @@ def make_handler(application):
                         # Issue #50: a task binds applications of the account (and lets go of them); it does not make them
                         'task-apps/bind':service.task_apps.bind,'task-apps/unbind':service.task_apps.unbind,
                         # Issue #68: the skills of a brand and model, ready to be chosen; an application created for a task
+                        'applications/intro':service.app_intros.set,     # issue #104: what an application is for, shown on its card
                         'model-skills/ready':service.model_skills.ready,'model-skills/create':service.model_skills.create,
                         # Issue #22: safety limits a person fills in per device; the signed-in account is recorded as who
                         'robots/limits':service.safety_limits.read,
@@ -483,6 +484,7 @@ def make_handler(application):
                         'robots/safety':service.robot_safety,
                         'skills/examples':service.skill_examples,
                         'duck/set':lambda p:service.duck_for(p).set().overview(p),'duck/setup':lambda p:service.duck_for(p).set().setup(p),'duck/real/import':lambda p:service.duck_for(p).set().import_runs(p),      # issue #101: a duck's show script and recorded real runs; its whole set
+                        'duck/real/prepare':lambda p:service.duck_for(p).real_body().prepare(p),   # issue #104: show files and skills onto the account's real duck
                         'duck/evidence':lambda p:service.duck_for(p).evidence(p),                      # issue #79: how a duck's skill model was trained and accepted
                         'cloud/probe':service.cloud.probe,
                         'cloud/configure':service.cloud.configure,

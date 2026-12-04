@@ -400,6 +400,8 @@ const UX_CODES = {
   duck_script_missing: ['state', '这个安装里没有这只小鸭的演出流程，不能建立演出任务。', '换一个带演出流程的安装包'],
   duck_real_missing: ['state', '这个安装里没有这只小鸭的真机运行记录。', '换一个带真机运行记录的安装包'],
   duck_real_robot_missing: ['state', '账号里还没有这只小鸭的真机，真机运行记录没有地方挂。', '先在「我的机器人」里接入真机，再建立一次'],
+  duck_real_not_linked: ['state', '这台真机还没有接入管理层，表演文件和技能送不过去。', '在「我的机器人」里给它安装管理层，装好后再来一次'],     // issue #104
+  duck_real_wrong_body: ['state', '这台真机上的管理层装的是仿真本体，不会让机器人动。', '在「我的机器人」里重新安装管理层，选「删除后重新安装」'],
   duck_show_missing: ['state', '这个安装里没有这个技能模型，或这个仿真小鸭添加得比它早。', '换一个有模型包的节目，或重新添加一个仿真小鸭'],
   duck_package_changed: ['state', '这个技能模型包不是登记的那一份，没有使用。', '请安装完整的版本；自己构建时重新运行 scripts/duck_kit.py'],
   duck_package_invalid: ['state', '这个技能模型包打不开或内容不完整。', '请安装完整的版本'],

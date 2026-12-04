@@ -77,6 +77,20 @@ holds() {  # holds <pid> <word>: that process runs and one of its arguments is <
 pkg_in_place() {  # the package's directory is itself, below this home directory, with no link on the way
   [ -d "$pkg" ] && [ ! -L "$pkg" ] && [ "$(cd "$pkg" 2>/dev/null && pwd -P)" = "$(cd "$HOME" && pwd -P)/neuxmind-pkg/console/$pkg_id" ]
 }
+find_python() {  # sets py (version found), venv (yes/no) and pybin: the Python an install is made with. Issue #104:
+  # the first that is 3.10 or newer, one that can make a venv before one that cannot. A robot whose own python3 is
+  # older (Ubuntu 20.04 has 3.8) can have a newer one under another name, or one of its own in ~/neuxmind-python.
+  py=none; venv=no; pybin=
+  for cand in python3 python3.13 python3.12 python3.11 python3.10 "$HOME/neuxmind-python/bin/python3"; do
+    bin=$(command -v "$cand" 2>/dev/null) || continue
+    ver=$("$bin" -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null) || continue
+    if [ "$py" = none ]; then py=$ver; fi
+    "$bin" -c 'import sys; sys.exit(0 if sys.version_info[:2] >= (3, 10) else 1)' >/dev/null 2>&1 || continue
+    if "$bin" -c 'import venv, ensurepip' >/dev/null 2>&1; then py=$ver; venv=yes; pybin=$bin; return 0; fi
+    if [ -z "$pybin" ]; then py=$ver; pybin=$bin; fi
+  done
+  return 0
+}
 job_state() {  # job_state <step>: "<job id> <exit status> <alive>", "-" for what is not there
   job=$(first "$pkg/$1.job"); ended=$(first "$pkg/$1.exit"); pid=$(first "$pkg/$1.pid"); alive=no; code=-
   case $pid in
@@ -96,13 +110,10 @@ PROBE_SCRIPT = _PRELUDE + r'''say() { printf '%s=%s\n' "$1" "$2"; }
 echo '@@NX-INSTALL:begin@@'
 say os "$(uname -s 2>/dev/null)"
 say arch "$(uname -m 2>/dev/null)"
-py=none; venv=no
-if command -v python3 >/dev/null 2>&1; then
-  py=$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null) || py=none
-  if python3 -c 'import venv, ensurepip' >/dev/null 2>&1; then venv=yes; fi
-fi
+find_python
 say python "$py"
 say venv "$venv"
+say python_bin "$pybin"
 missing=
 for tool in bash flock setsid realpath nohup; do
   command -v "$tool" >/dev/null 2>&1 || missing="$missing $tool"
@@ -189,7 +200,7 @@ if [ "$cur_alive" = yes ]; then echo '@@NX-INSTALL:busy@@'; exit 4; fi
 # console's guess from the card would override it. An install without that record (before #21) gets the console's.
 if [ "$step" = start ] || [ "$step" = restart ]; then
   recorded=$(first "$root/adapter")
-  case $recorded in sim_quadruped|sim_arm|ros2) adapter=$recorded;; esac
+  case $recorded in sim_quadruped|sim_arm|ros2|wonderduck) adapter=$recorded;; esac
 fi
 # A real body (issue #38): install is made with the ROS 2 settings of the body file and nothing the login brought;
 # a start puts the device configuration that came with it into the install directory. Checked before the job is
@@ -239,7 +250,8 @@ printf '%s\n' "$job" > "$pkg/$step.job" || { echo '@@NX-INSTALL:unwritable@@'; e
 detach=
 if command -v setsid >/dev/null 2>&1; then detach=setsid; fi
 body='JOBSTEPS'
-NX_ROOT=$root NX_PORT=$port NX_ADAPTER=$adapter nohup $detach sh -c "$body" nx-install-job "$pkg" "$step" "$job" "$pkg_id" >/dev/null 2>&1 </dev/null &
+find_python                               # the one the probe reported; python3 when there is none (the script then says so)
+NX_ROOT=$root NX_PORT=$port NX_ADAPTER=$adapter NX_PYTHON=${pybin:-python3} nohup $detach sh -c "$body" nx-install-job "$pkg" "$step" "$job" "$pkg_id" >/dev/null 2>&1 </dev/null &
 printf '%s\n' "$!" > "$pkg/$step.pid"
 echo '@@NX-INSTALL:started@@'
 '''.replace('JOBSTEPS', _JOB_BODY).replace('BODYFILE', BODY_FILE).replace('CONFIGFILE', CONFIG_FILE) \

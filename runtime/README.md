@@ -78,7 +78,7 @@ bash ~/neuxmind-pkg/device_install.sh status      # 进程和 /v1/status 摘要�
 - **失败后可以直接重来。** 缺包、安装中途失败不留下半成品；被打断的安装（标记文件还停在 `state=installing`，或只留下一个空目录）下次 `install` 会清掉重装。端口已被别的程序占用时 `start` 拒绝启动；启动失败时打印日志末尾并清掉 pid 文件；`status` 在网关不应答时约 5 秒后报错退出。
 - `install`、`start`、`stop`、`remove` 同一时间只执行一个（锁加在脚本文件本身，不产生文件）。令牌只经环境变量传给运行时，不出现在输出和进程参数里。
 
-`NX_PORT`（默认 8790）、`NX_ADAPTER`（默认 `sim_quadruped`）、`NX_PYTHON`（默认 `python3`）可以改。脚本做的事等价于：建虚拟环境、`pip install --no-index --no-deps` 这两个包、生成令牌、以 `BRAIN_EDGE_TOKEN=… nohup setsid neuxmind-runtime serve --adapter … --host 127.0.0.1 --port … --state-dir … --log-file ~/neuxmind/runtime.log` 启动（日志由运行时自己按大小轮转，见 §5.4；脚本和运行时包要一起更新，旧的运行时不认识 `--log-file`）。它需要 bash、GNU coreutils（`realpath`、`stat`）和 util-linux（`setsid`、`flock`），Ubuntu 自带。
+`NX_PORT`（默认 8790）、`NX_ADAPTER`（默认 `sim_quadruped`）、`NX_PYTHON`（默认 `python3`；要 3.10 以上，系统的太旧时指向另一个，例如 `~/neuxmind-python/bin/python3`）可以改。脚本做的事等价于：建虚拟环境、`pip install --no-index --no-deps` 这两个包、生成令牌、以 `BRAIN_EDGE_TOKEN=… nohup setsid neuxmind-runtime serve --adapter … --host 127.0.0.1 --port … --state-dir … --log-file ~/neuxmind/runtime.log` 启动（日志由运行时自己按大小轮转，见 §5.4；脚本和运行时包要一起更新，旧的运行时不认识 `--log-file`）。它需要 bash、GNU coreutils（`realpath`、`stat`）和 util-linux（`setsid`、`flock`），Ubuntu 自带。
 
 - **这样装验证的是运行时本身，不是机器人。** `sim_quadruped` 是内存里的仿真本体，不打开任何设备、不引入 ROS、不起子进程、不联网；清单带 `simulated: true`，桌面端会标“仿真”，结果不算现场证据。要控制真实本体，换成这台机器人的适配器（[§3](#3-写适配器把本体接进来)），motion 级测试必须在现场、有人值守、硬件急停在手。
 - 网关只监听回环地址，没有令牌或令牌不对一律 401；令牌文件权限 0600。不要为了让别的机器能连上改成 `--host 0.0.0.0`：网关是明文 HTTP；桌面端经 SSH 通道访问它，不需要它对外监听。
@@ -464,7 +464,7 @@ issue #43，约定见 [`docs/CLOUD_SKILLS.md`](../docs/CLOUD_SKILLS.md) 第 3 �
 5. **启动**：`BRAIN_EDGE_TOKEN=<≥24 字符> neuxmind-runtime serve --adapter acme_rover.adapter:AcmeRoverAdapter --host 0.0.0.0 --port 8790 --state-dir /var/lib/neuxmind`；离线检查技能兼容：`neuxmind-runtime check examples/skills/status_report --adapter ...`。
 6. **现场验证**（必须真机、有人值守、硬件急停在手）：`conformance --level motion --authorize`（或 `POST /v2/conformance`），再按现场验收流程人工确认。**一致性报告不等于现场验收证据。**
 
-参考实现：`adapters/sim_quadruped.py`、`adapters/sim_arm.py`；ROS 2：`adapters/ros2.py`（`Ros2Adapter` + 可复用的 `Ros2Bridge` 与消息转换函数，文件顶部列出上线前 TODO）。
+参考实现：`adapters/sim_quadruped.py`、`adapters/sim_arm.py`；ROS 2：`adapters/ros2.py`（`Ros2Adapter` + 可复用的 `Ros2Bridge` 与消息转换函数，文件顶部列出上线前 TODO）；经设备自己的控制程序驱动真机的例子：`adapters/wonderduck.py`（幻尔科技 WonderDuck，issue #104：只做 robotd 的客户端，开跑前检查、借用和恢复技能槽位、摔倒记录、闲置自动坐下，规则写在文件顶部；说明见 `docs/WONDERDUCK_REAL.md`，测试 `tests/test_wonderduck_adapter.py` 用假的 robotd）。
 
 ### 3.1 能力一致性测试（`conformance`）
 
@@ -534,7 +534,7 @@ ROS 2 测试替身：`tests/ros2_double/`（纯 Python 的 rclpy/消息包替身
 
 设备跑 ROS 2 Humble 时，管理层可以直接接它的 ROS 2，不写适配器：内置的 `ros2` 适配器（`adapters/ros2.py`）把底盘速度、里程计、电池、Nav2 导航、停止和健康对到常见的 ROS 2 接口上。**只支持 Humble**：别的发行版、ROS 1、没有 source 过 ROS 的环境，安装和启动都拒绝，并写明读到的是什么。
 
-**安装时选本体。** 用 §0.4 的安装脚本，`install` 时给 `NX_ADAPTER=ros2`（不给就是仿真本体 `sim_quadruped`，原来的行为不变；也可以是 `sim_arm`；别的值拒绝）。选择记在安装目录的 `adapter` 里，`start` 按它启动，不用再给：
+**安装时选本体。** 用 §0.4 的安装脚本，`install` 时给 `NX_ADAPTER=ros2`（不给就是仿真本体 `sim_quadruped`，原来的行为不变；也可以是 `sim_arm`，或者幻尔科技 WonderDuck 真机的 `wonderduck`；别的值拒绝）。选择记在安装目录的 `adapter` 里，`start` 按它启动，不用再给：
 
 ```bash
 # 机器人上；设备的节点跑在哪个域、用什么 DDS 配置，就照样给（登录 shell 里往往没有设，可以从正在运行的节点的 /proc/<pid>/environ 里看）

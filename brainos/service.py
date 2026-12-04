@@ -103,6 +103,8 @@ class Platform:
         self.robot_models = RobotModels(self)       # issue #48: a robot's brand and model; applications and skills belong to one (after body_types)
         from .task_apps import TaskApps
         self.task_apps = TaskApps(self)             # issue #50: applications belong to the account; a task binds them (after robot_models)
+        from .app_intro import AppIntros
+        self.app_intros = AppIntros(self)           # issue #104: what an application is for, in a sentence (after task_apps)
         from .model_skills import ModelSkills
         self.model_skills = ModelSkills(self)       # issue #68: a brand and model's skills are ready; an application is made for a task (after task_apps)
         from .sim_robots import SimRobots
@@ -236,6 +238,7 @@ class Platform:
         result.update(self.device_profile.snapshot())   # issue #27: which robots have a device profile (for the deletion)
         result.update(self.motion_drivers.snapshot())   # issue #28: per SSH robot, which motion interfaces of its type are missing
         result.update(self.task_apps.snapshot())    # issue #50: which applications each task has bound
+        result.update(self.app_intros.snapshot())   # issue #104: the introduction of each application
         return result
 
     def add_project(self, p):
@@ -569,10 +572,13 @@ class Platform:
                **self.robot_models.application_fields(robot, used)}     # issue #48: the brand and model it belongs to
 
     def add_application(self, p):
+        from .app_intro import clean
+        intro = clean(p.get('intro'))               # issue #104: refused before anything is saved
         obj = {**self.application_manifest(p), 'id': uid('app'), 'created_at': now()}
         obj['digest'] = digest(obj)
         self.store.put('applications', obj)
         self.robot_models.bind_skills(obj)          # issue #48
+        self.app_intros.keep(obj, intro)
         self.audit('application.created', {'application_id': obj['id']}, p['project_id'])
         return obj
 
