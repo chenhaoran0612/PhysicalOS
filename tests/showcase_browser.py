@@ -22,9 +22,16 @@ class ShowcaseTest(unittest.TestCase):
             self.assertEqual(movie.count(), 1)
             self.assertTrue(movie.evaluate("v => v.muted && v.loop"))
             self.assertTrue(movie.evaluate("v => v.currentSrc.startsWith('data:video/mp4')"))
+            self.assertEqual(movie.get_attribute("data-twin"), "tour")
+            self.assertTrue(page.get_by_text("虚构工场 · 预设巡检演示").is_visible())
             first = title.inner_text()
             titles = [first]
-            for _ in range(8):
+            for index in range(8):
+                if index == 4:
+                    self.assertTrue(page.get_by_text("技能回放示例 · WonderDuck / MuJoCo").is_visible())
+                if index == 5:
+                    self.assertEqual(movie.get_attribute("data-twin"), "station")
+                    self.assertTrue(page.get_by_text("系统回执 · 独立示例").is_visible())
                 self.assertTrue(page.get_by_text("仿真演示数据", exact=True).is_visible())
                 self.assertTrue(page.evaluate("document.documentElement.scrollHeight <= innerHeight"))
                 page.clock.run_for(12000)
