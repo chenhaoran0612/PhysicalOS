@@ -30,7 +30,7 @@ class ShowcaseTest(unittest.TestCase):
                 page.clock.run_for(12000)
                 titles.append(title.inner_text())
             self.assertEqual(len(set(titles[:8])), 8)
-            self.assertIn("查看挥手执行结果", titles)
+            self.assertIn("核对仿真任务回执", titles)
             self.assertEqual(titles[-1], first)
             page.get_by_role("button", name="暂停").click()
             self.assertTrue(movie.evaluate("v => v.paused"))
