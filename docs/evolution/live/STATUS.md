@@ -1,9 +1,11 @@
 # 实时进度 · 第 09 轮（R1 修复）
 
 > 总指挥（「合并、打包与文档维护」会话）维护，每次合并或打包后更新。本文件会被覆盖，历史见 [iterations/2026-11-19-iter09.md](../iterations/2026-11-19-iter09.md)，上一轮见 [iterations/2026-11-12-iter08.md](../iterations/2026-11-12-iter08.md)。
-> 更新：2026-12-04
+> 更新：2026-12-09
 
 ## 现在的状态
+
+**0.21.29（build 63）已打包并部署到本机（2026-12-09 23:45），未推送 main。** 用户问所有 issue 是否完成时，#105 和小鸭语音还没提交；用户说「先完成 #105 再打包」「语音也一起合进去」「语音交接了就直接打包部署」。这一版在 0.21.28 上合进 #105（af2515b，用户在 #105 会话写「Commit and hand off」；合并 83dae0e）和真机 WonderDuck 语音（49c7640，#104 会话，用户写「Yes, hand off」；合并 9efd609）：现场测试里舵机到 75 °C 时小鸭坐下降温、降到 50 °C 以下再继续（等待在这一步的 120 秒内），现场测试报告第一行写明哪一步、哪个技能、什么原因，交付清单写同样的原因；真机运行技能时先说一句台词（17 个技能、51 句）。打包前：只把台词收进私有文件夹（`collect_wonderduck_voice`，没有动其余 WonderDuck 文件，「鞠躬鞠过头」仍是 v2；收集前私有文件夹备份到 `~/code/PhysicalOS-private/wonderduck-backup-20261209-231539`），重做小鸭套件（WonderDuck 80.3 MB，kit.json voice 51 句）和设备包（source 851e2a9，含 adapters/wonderduck.py 和 wonderduck_voice.py）。测试：83dae0e 上 spec 43、cloud 742（12 跳过）、桌面 2702（21 跳过）全部通过，语法 259 个通过；Linux 运行时 1187 项 2 项不过（test_v1_compat 缺 paramiko，合并前就这样；test_sandbox 单独 3 次都过）；浏览器在合进语音后跑完：Chromium 90 个 89 过（tokenfans 已知），WebKit 69 个全过。合进语音后（9efd609）语音和 #105 相关的应用测试 136 项、运行时 43 项通过。`--check`、`--freeze-check` 通过（realism ok / filament / filament，duck ok，wonderduck ok）；安装包 `dist/AgentOS-for-Physical-Agent-0.21.29-arm64.dmg` 444 MB。没有云端改动。部署前数据文件夹复制到「AgentOS for Physical Agent-backup-20261209-234548」（672 MB），0.21.28 的应用移到 `.build/merge-tools/old-app-AgentOS-for-Physical-Agent-0.21.28-20261209-234548.app`；部署后后端报 0.21.29。要用户确认后才做：在小鸭上「删除后重新安装」管理层（降温和台词才生效）、重填安全限值、重跑现场测试；12-04 那次失败的现场测试保持失败。没合进来：#106、#107（Codex 分支，未交接）、「鞠躬鞠过头」v3（08450f4，已提交未交接）。没有跑升级检查脚本（仍丢失）。
 
 **0.21.28（build 62）已打包并部署到本机（2026-12-04 07:05），未推送 main。** 用户问「现在打包，还是等 bow_roll v3」时选「现在打包部署」。这一版在 0.21.27 上合进 #101 第四轮（本机 SSH 密钥、选择密钥文件，e478ac8）和 #104（应用卡片显示简介、真机 WonderDuck，5fcc2ec）；测试见下面两段。「鞠躬鞠过头」v3 已在它自己的会话里提交（08450f4，分支 feat/bow-roll-v3，用户说「Yes, commit」），还没交接、没合进来；套件仍是 v2，那个会话报 v3 在真鸭上 5 次摔 2 次。打包前重做了小鸭套件和设备包（设备包 source f7fe3e9，含 wonderduck 本体）；`--check`、`--freeze-check` 通过（realism ok / filament / filament，duck ok，wonderduck ok）；安装包 `dist/AgentOS-for-Physical-Agent-0.21.28-arm64.dmg` 436 MB。没有云端改动，本机云平台没有重建。部署前数据文件夹复制到「AgentOS for Physical Agent-backup-20261204-070449」（667 MB），0.21.27 的应用移到 `.build/merge-tools/old-app-AgentOS-for-Physical-Agent-0.21.27-20261204-070449.app`；部署后后端报 0.21.28。等用户确认后在正在用的应用里做：#101 的「建立演出任务」和真机记录导入，#104 在小鸭上「删除后重新安装」管理层、重填安全限值。没有跑升级检查脚本（仍丢失）。
 
