@@ -139,17 +139,17 @@ class Validating(unittest.TestCase):
 
 class Sheet(unittest.TestCase):
     def test_the_sheet_names_every_duck_section_and_call(self):
-        score = scores.build(10)
+        score = scores.build(scores.DEFAULT_ROBOTS)
         text = sheet.markdown(score)
-        self.assertIn('《最后一拍》｜10 只 WonderDuck', text)
-        for robot in range(10):
+        self.assertIn('《最后一拍》｜9 只 WonderDuck', text)
+        for robot in range(scores.DEFAULT_ROBOTS):
             self.assertIn(f'| {scores.label(robot)} |', text)
         for section in score['sections']:
             self.assertIn(section['title'], text)
             self.assertIn(section['call'], text)
         self.assertIn('0:02 左翼（03 04 05 06） 起身'.replace('） ', '）'), text.replace('） ', '）'))
         self.assertIn('`wonderduck.flash_step`', text)
-        self.assertIn('实到 ____ / 10', text)
+        self.assertIn('实到 ____ / 9', text)
 
     def test_groups_are_called_by_their_stage_names(self):
         score = scores.build(9)
@@ -177,7 +177,7 @@ class CommandLine(unittest.TestCase):
 
     def test_the_sheet_in_the_docs_is_the_one_the_score_gives(self):
         kept = (self.root / 'docs' / 'WONDERDUCK_SHOW.md').read_text(encoding='utf-8')
-        self.assertEqual(kept, sheet.markdown(scores.build(10)), 'run: python scripts/duck_group_show.py sheet --out docs/WONDERDUCK_SHOW.md')
+        self.assertEqual(kept, sheet.markdown(scores.build(scores.DEFAULT_ROBOTS)), 'run: python scripts/duck_group_show.py sheet --out docs/WONDERDUCK_SHOW.md')
 
     def test_sheet_writes_the_file_and_refuses_a_wrong_size(self):
         import contextlib
@@ -203,7 +203,7 @@ class CommandLine(unittest.TestCase):
 
     def test_the_ducks_of_a_show_are_the_connected_ones_in_order(self):
         picked = self.cli.chosen(self.ducks(2, 9, offline=3), self.args())
-        self.assertEqual([duck['id'] for duck in picked], ['r0', 'r1'] + [f's{n}' for n in range(8)])
+        self.assertEqual([duck['id'] for duck in picked], ['r0', 'r1'] + [f's{n}' for n in range(scores.DEFAULT_ROBOTS - 2)])
         picked = self.cli.chosen(self.ducks(2, 9), self.args(sim_only=True, count=6))
         self.assertEqual([duck['id'] for duck in picked], [f's{n}' for n in range(6)])
         picked = self.cli.chosen(self.ducks(1, 6), self.args(robots='s3, r0,s1,s2,s4,s5'))

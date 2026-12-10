@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Issue #106: the group show of WonderDucks from a terminal (docs/WONDERDUCK_GROUP_SHOW.md).
 
-    python scripts/duck_group_show.py sheet [--count 10] [--solo basic] [--out docs/WONDERDUCK_SHOW.md]
+    python scripts/duck_group_show.py sheet [--count 9] [--solo basic] [--out docs/WONDERDUCK_SHOW.md]
     python scripts/duck_group_show.py ducks --url http://127.0.0.1:8788 --email you@example.com
-    python scripts/duck_group_show.py run   --url http://127.0.0.1:8788 --email you@example.com [--count 10]
+    python scripts/duck_group_show.py run   --url http://127.0.0.1:8788 --email you@example.com [--count 9]
                                             [--robots id,id,...] [--sim-only] [--solo basic]
 
 ``sheet`` needs nothing running. ``ducks`` and ``run`` talk to the application that is already open on this
@@ -73,7 +73,7 @@ def chosen(plan, args):
             raise SystemExit('账号里没有这些 WonderDuck：' + '、'.join(unknown))
         return [by_id[robot_id] for robot_id in wanted]
     ready = [duck for duck in plan['ducks'] if duck['connected'] and (duck['simulated'] or not args.sim_only)]
-    count = args.count or min(len(ready), duck_group_score.MAX_ROBOTS)
+    count = args.count or min(len(ready), duck_group_score.DEFAULT_ROBOTS)
     if len(ready) < count or count < duck_group_score.MIN_ROBOTS:
         raise SystemExit(f'能上场的 WonderDuck 只有 {len(ready)} 台，演出要 {max(count, duck_group_score.MIN_ROBOTS)} 台')
     return ready[:count]
@@ -117,7 +117,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest='command', required=True)
     sheet = commands.add_parser('sheet', help='写出排练单')
-    sheet.add_argument('--count', type=int, default=duck_group_score.MAX_ROBOTS)
+    sheet.add_argument('--count', type=int, default=duck_group_score.DEFAULT_ROBOTS)
     sheet.add_argument('--solo', choices=duck_group_score.SOLOS, default='trained')
     sheet.add_argument('--out')
     for name, words in (('ducks', '列出账号里的 WonderDuck'), ('run', '开始一场群体演出')):

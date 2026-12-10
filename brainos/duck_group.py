@@ -132,7 +132,7 @@ class GroupShows:
         ready = [duck for duck in ducks if duck['connected']]
         count = p.get('count')
         if count is None:
-            count = max(duck_group_score.MIN_ROBOTS, min(duck_group_score.MAX_ROBOTS, len(ready)))
+            count = max(duck_group_score.MIN_ROBOTS, min(duck_group_score.DEFAULT_ROBOTS, len(ready)))
         score = duck_group_score.build(count, p.get('solo') or 'trained')
         return {'score': score, 'sheet': duck_group_sheet.markdown(score), 'ducks': ducks, 'ready': len(ready),
                 'enough': len(ready) >= duck_group_score.MIN_ROBOTS, 'current': self.status({})['show']}

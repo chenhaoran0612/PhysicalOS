@@ -78,7 +78,7 @@ def markdown(score):
                    f'| {"训练出来的技能" if action in scores.TRAINED else "出厂动作"} |')
     out += ['', f'每个动作之后留 {score["gap_s"]:g} 秒给发令和站稳。站着空等不超过 {scores.MAX_IDLE_STANDING_S:g} 秒，'
             f'一次连续站不超过 {scores.MAX_STANDING_S:g} 秒，全场站着的时间不超过 {scores.MAX_STANDING_SHARE:.0%}：'
-            '这三条是按单只小鸭的真机记录定的保守值，十台联排时要用实测温度确认。', '',
+            '这三条是按单只小鸭的真机记录定的保守值，全体联排时要用实测温度确认。', '',
             '## 联排记录', '',
             '日期 ____　实到 ____ / ' + str(count) + '　实测 ____ 分 ____ 秒　全景视频 ____　掉队的小鸭和时码 ____　要调的时码 ____', '']
     return '\n'.join(out)
