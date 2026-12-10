@@ -14,6 +14,7 @@
 
 const PAGE_TITLES = Object.freeze({
   overview: ['WORKBENCH', '工作台'],
+  'task-display': ['TASK DISPLAY', '任务大屏'],
   robots: ['MY ROBOTS', '我的机器人'],
   skills: ['ROBOT APPLICATIONS', '机器人应用'],
   simulation: ['SIMULATION TRIALS', '仿真试运行'],

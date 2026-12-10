@@ -159,7 +159,7 @@ function taTaskMarkup(st, task, skills) {
   const facts = taFacts(st, task), any = taAccountApps(st).length > 0;
   const head = '<div class="tw-back"><a href="#overview">← 全部任务</a></div>' +
     `<div class="page-head ta-head"><div><h1>${h(task.name)}</h1></div>` +      // issue #52: the name alone, nothing above or under it
-    `<div class="button-row">${button(icon('plus') + ' 绑定应用', 'taskapp-pick')}${button('去创建应用', 'taskapp-create', 'secondary')}</div></div>`;
+    `<div class="button-row">${button('大屏查看', 'td-open', 'secondary', task.id)}${button(icon('plus') + ' 绑定应用', 'taskapp-pick')}${button('去创建应用', 'taskapp-create', 'secondary')}</div></div>`;
   // Issue #42, third part: the line that says which robot the task is done with, and changes it (web/task_robot.js).
   const robotLine = typeof taskRobotLine === 'function' ? taskRobotLine(st.robots || [], task) : '';
   const model = facts.chosen

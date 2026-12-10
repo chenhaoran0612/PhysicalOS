@@ -20,6 +20,7 @@ from . import cloud_auto_login              # issue #36: an app sign-in signs in
 from . import run_records                   # issue #70: what a run did, kept on this computer
 from . import robot_scope                   # issue #42: robots belong to the account, not to the task that is open
 from . import task_robot                    # issue #42: the robot a task is done with
+from . import task_display                  # persisted-only presentation; never contacts devices
 
 ROOT=Path(__file__).resolve().parents[1]
 
@@ -223,6 +224,7 @@ def make_handler(application):
             extra=extra or {'/sim_library.js':('sim_library.js','text/javascript; charset=utf-8'),'/sim_library.css':('sim_library.css','text/css; charset=utf-8')}.get(urlparse(self.path).path)
             # Issue #66: 仿真试运行 by task, likewise.
             extra=extra or {'/task_sim.js':('task_sim.js','text/javascript; charset=utf-8'),'/task_sim.css':('task_sim.css','text/css; charset=utf-8')}.get(urlparse(self.path).path)
+            extra=extra or {'/task_display.js':('task_display.js','text/javascript; charset=utf-8'),'/task_display_page.js':('task_display_page.js','text/javascript; charset=utf-8'),'/task_display.css':('task_display.css','text/css; charset=utf-8')}.get(urlparse(self.path).path)
             extra=extra or {'/harness_tasks.js':('harness_tasks.js','text/javascript; charset=utf-8'),'/harness_tasks.css':('harness_tasks.css','text/css; charset=utf-8')}.get(urlparse(self.path).path)     # issue #86
             # Issue #63: the Microduck's skill models and their training, on the training page.
             extra=extra or {'/duck.js':('duck.js','text/javascript; charset=utf-8'),'/duck.css':('duck.css','text/css; charset=utf-8')}.get(urlparse(self.path).path)
@@ -476,6 +478,7 @@ def make_handler(application):
                         'task-sim/list':service.task_sim.list,'task-sim/view':service.task_sim.view,'task-sim/build':service.task_sim.build,
                         'task-sim/cancel':service.task_sim.cancel,'task-sim/remove':service.task_sim.remove,
                         'task-sim/enter':service.task_sim.enter,'task-sim/install':service.task_sim.install,
+                        'task-display/view':lambda p:task_display.snapshot(service,p),
                         'robots/run-skill':service.run_robot_skill,
                         # issue #63: a simulated Microduck performs a trained skill model; the training progress
                         'sims/duck/perform':lambda p:service.duck_for(p).perform(p),'sims/duck/stop':lambda p:service.duck_for(p).stop(p),'sims/duck/status':lambda p:service.duck_for(p).status(p),      # issue #101: the kit of the robot's own duck
