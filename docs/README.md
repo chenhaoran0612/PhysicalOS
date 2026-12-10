@@ -49,6 +49,8 @@
 | [PRODUCT_NAME.md](PRODUCT_NAME.md) | 产品名称 AgentOS for Physical Agent、应用和安装包的名字、数据目录在第一次启动时改名、登录页（issue #55、#99） |
 | [WONDERDUCK_SKILLS.md](WONDERDUCK_SKILLS.md) | 幻尔 WonderDuck 的 16 个技能（7 个训练出的、9 个出厂动作）、两只鸭分开的模型库和训练数据、真机记录和演出流程、套件怎么做（issue #100、#101） |
 | [WONDERDUCK_REAL.md](WONDERDUCK_REAL.md) | 幻尔 WonderDuck 真机：管理层装到小鸭上、`wonderduck` 本体经小鸭自己的 robotd 运行技能和工作流、演出文件、安全限值、真机试跑结果（issue #104） |
+| [WONDERDUCK_GROUP_SHOW.md](WONDERDUCK_GROUP_SHOW.md) | 六到十台 WonderDuck 群体展示《最后一拍》：时码节目、群控、命令行 `scripts/duck_group_show.py` 和接口 `duck/group/*`、只能在现场做的事（issue #106） |
+| [WONDERDUCK_SHOW.md](WONDERDUCK_SHOW.md) | 《最后一拍》排练单：站位、逐条口令、每只鸭站立的时间，由时码数据生成（issue #106） |
 | [ROBOT_DETAIL.md](ROBOT_DETAIL.md) | 机器人「能力与技能」对话框的顺序、折叠和给浏览器脚本用的 openRobotDetailFolds（issue #103） |
 | [SKILL_TRAINING_PLAN.md](SKILL_TRAINING_PLAN.md) | 在系统里训练技能的五步规划和等用户定的四件事（issue #101） |
 | [ROBOT_NO_TASK.md](ROBOT_NO_TASK.md) | 添加机器人不需要任务，也不会顺带建任务；任务在创建时绑定机器人（issue #56） |

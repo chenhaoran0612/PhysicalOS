@@ -1,9 +1,11 @@
 # 实时进度 · 第 09 轮（R1 修复）
 
 > 总指挥（「合并、打包与文档维护」会话）维护，每次合并或打包后更新。本文件会被覆盖，历史见 [iterations/2026-11-19-iter09.md](../iterations/2026-11-19-iter09.md)，上一轮见 [iterations/2026-11-12-iter08.md](../iterations/2026-11-12-iter08.md)。
-> 更新：2026-12-09
+> 更新：2026-12-10
 
 ## 现在的状态
+
+**#106 已合进 integration（4eecc71 → ec1b8ab，2026-12-10），未打包。** 用户在 #106 会话写「提交并交付」。群体展示（#106）：六到十台 WonderDuck 按一只表演《最后一拍》（十台版 5 分 54 秒）。节目是一份时码数据，排练单由它生成；群控把每条口令作为一次普通的技能运行发给每台小鸭的管理层，掉队的小鸭退出并坐下，其余照常。入口是命令行 `scripts/duck_group_show.py`（sheet / ducks / run）和接口 `duck/group/*`，应用里还没有页面。只在仿真里验证过，真机联排待做。 合并后 `test_duck_group_score / _conductor / test_duck_group` 47 项通过；完整套件留到下一轮。Codex 的两个 #106 分支不合并。
 
 **0.21.29（build 63）已打包并部署到本机（2026-12-09 23:45），未推送 main。** 用户问所有 issue 是否完成时，#105 和小鸭语音还没提交；用户说「先完成 #105 再打包」「语音也一起合进去」「语音交接了就直接打包部署」。这一版在 0.21.28 上合进 #105（af2515b，用户在 #105 会话写「Commit and hand off」；合并 83dae0e）和真机 WonderDuck 语音（49c7640，#104 会话，用户写「Yes, hand off」；合并 9efd609）：现场测试里舵机到 75 °C 时小鸭坐下降温、降到 50 °C 以下再继续（等待在这一步的 120 秒内），现场测试报告第一行写明哪一步、哪个技能、什么原因，交付清单写同样的原因；真机运行技能时先说一句台词（17 个技能、51 句）。打包前：只把台词收进私有文件夹（`collect_wonderduck_voice`，没有动其余 WonderDuck 文件，「鞠躬鞠过头」仍是 v2；收集前私有文件夹备份到 `~/code/PhysicalOS-private/wonderduck-backup-20261209-231539`），重做小鸭套件（WonderDuck 80.3 MB，kit.json voice 51 句）和设备包（source 851e2a9，含 adapters/wonderduck.py 和 wonderduck_voice.py）。测试：83dae0e 上 spec 43、cloud 742（12 跳过）、桌面 2702（21 跳过）全部通过，语法 259 个通过；Linux 运行时 1187 项 2 项不过（test_v1_compat 缺 paramiko，合并前就这样；test_sandbox 单独 3 次都过）；浏览器在合进语音后跑完：Chromium 90 个 89 过（tokenfans 已知），WebKit 69 个全过。合进语音后（9efd609）语音和 #105 相关的应用测试 136 项、运行时 43 项通过。`--check`、`--freeze-check` 通过（realism ok / filament / filament，duck ok，wonderduck ok）；安装包 `dist/AgentOS-for-Physical-Agent-0.21.29-arm64.dmg` 444 MB。没有云端改动。部署前数据文件夹复制到「AgentOS for Physical Agent-backup-20261209-234548」（672 MB），0.21.28 的应用移到 `.build/merge-tools/old-app-AgentOS-for-Physical-Agent-0.21.28-20261209-234548.app`；部署后后端报 0.21.29。要用户确认后才做：在小鸭上「删除后重新安装」管理层（降温和台词才生效）、重填安全限值、重跑现场测试；12-04 那次失败的现场测试保持失败。没合进来：#106、#107（Codex 分支，未交接）、「鞠躬鞠过头」v3（08450f4，已提交未交接）。没有跑升级检查脚本（仍丢失）。
 
