@@ -22,7 +22,9 @@ What the body can do is ``policy.run``, by name, the same names a simulated Wond
 Rules found on the real robot (2026-12-01 .. 12-04) that this file keeps:
 
 * before anything moves: battery at least 7.1 V (robotd stops itself below 7.0 V), hottest servo below
-  75 C; before a show that integrates the gyro, the gyro bias measured while the duck lies still;
+  75 C; before a show that integrates the gyro, the gyro bias measured while the duck lies still. A hotter
+  servo does not fail the action: the duck sits, lets go and cools first, as long as the step's time allows
+  (issue #105: in a show of a dozen acts a servo reaching 75 C is normal);
 * joint power is cut only by sitting first (``robot.rest``); ``robot.relax`` drops the duck and is not used;
 * the duck is not left standing: its knee servos reach 74 C within minutes. After the last action this
   adapter started, it rests the duck by itself (``Timing.idle_rest_s``). A duck somebody else stood up (the
@@ -71,6 +73,9 @@ SHIPPED_DIRS = ("model-current", "policies")   # where robotd keeps the files it
 
 MIN_BATTERY_V = 7.1
 MAX_START_TEMPERATURE_C = 75.0
+COOL_TO_C = 50.0                    # too hot to start: sit, let go and wait until the hottest servo is below this
+RUN_LIMIT_S = 120.0                 # the time the console gives one run of a WonderDuck skill (brainos/duck_skills.py)
+AFTER_COOLING_S = 25.0              # getting up again, settling, a show's slot change and gyro check, and a margin
 MAX_GYRO_BIAS_RAD_S = 0.03          # a show that does not integrate the gyro
 DRIVING = ("stand", "walk", "sit", "rise", "kick_left", "kick_right", "ground_pick")
 STANDING = ("stand", "walk")
@@ -134,6 +139,7 @@ class Timing:
     gyro_valid_s: float = 1800.0     # a bias measured at rest is believed this long
     idle_rest_s: float = 20.0
     watch_s: float = 0.5
+    cool_poll_s: float = 1.0
 
     def of(self, seconds: float) -> float:
         return seconds * self.scale
@@ -474,6 +480,7 @@ class Job(ActionHandle):
         self.trace = deque(maxlen=int(TRACE_S * body.timing.rate_hz))
         self._status = ActionStatus()
         self._lock = threading.Lock()
+        self.cooled: dict | None = None                  # issue #105: {from_c, to_c, waited_s} when it cooled first
 
     def poll(self) -> ActionStatus:
         with self._lock:
@@ -503,6 +510,8 @@ class Job(ActionHandle):
                            "max_load_percent": round(max(loads), 1) if loads else None})
 
     def end(self, state: str, result: dict | None = None, error: str | None = None) -> None:
+        if result is not None and self.cooled is not None:
+            result = {**result, "cooled": self.cooled}
         with self._lock:
             if not self._status.done:
                 self._status = ActionStatus(state=state, progress=1.0 if state == "succeeded" else 0.0, result=result, error=error)
@@ -693,6 +702,36 @@ class WonderDuck(RobotAdapter):
             return f"舵机太热：{hottest:.0f} °C，等降到 {MAX_START_TEMPERATURE_C:.0f} °C 以下再动"
         return None
 
+    @staticmethod
+    def _too_hot(state: dict) -> bool:
+        """Only the heat keeps it from moving (a rest does not help a low battery)."""
+        voltage, hottest = battery_v(state), hottest_c(state)
+        return (voltage is not None and hottest is not None and voltage >= MIN_BATTERY_V
+                and hottest >= MAX_START_TEMPERATURE_C)
+
+    def _cool(self, job: Job) -> None:
+        """Too hot to start (issue #105): sit, let the joints go (``robot.rest``, never a drop) and wait until
+        the hottest servo is below ``COOL_TO_C``, or until what is left of the step's time is what the action
+        still needs. Below the start limit by then, the action goes on; otherwise it fails saying how long it
+        waited and how hot the servo still is."""
+        job.phase("舵机太热，坐下降温")
+        began, from_c = time.monotonic(), hottest_c(self._state())
+        if not let_go(self._state()) and not self._power_down(job):
+            raise Problem(f"舵机太热（{from_c:.0f} °C），机器人没有在规定时间内坐下休息")
+        needs = (SHOWS[job.name].latest_s if job.name in SHOWS else EXPECTED_S.get(job.name, 20)) + AFTER_COOLING_S
+        until = job.started + self.timing.of(RUN_LIMIT_S - needs)
+        hottest = hottest_c(self._state())
+        while hottest is not None and hottest >= COOL_TO_C and time.monotonic() < until:
+            self._sleep(job, self.timing.cool_poll_s)
+            hottest = hottest_c(self._state())
+        if hottest is None:
+            return                                   # the check after this says the robot reports no temperature
+        waited = (time.monotonic() - began) / self.timing.scale
+        if hottest >= MAX_START_TEMPERATURE_C:
+            raise Problem(f"舵机太热：坐下降温等了 {waited:.0f} 秒，最热的舵机还是 {hottest:.0f} °C，"
+                          f"要低于 {MAX_START_TEMPERATURE_C:.0f} °C 才能动，这一步的时间不够再等")
+        job.cooled = {"from_c": from_c, "to_c": hottest, "waited_s": round(waited, 1)}
+
     def _sleep(self, job: Job | None, seconds: float) -> None:
         end = time.monotonic() + self.timing.of(seconds)
         while time.monotonic() < end:
@@ -867,6 +906,8 @@ class WonderDuck(RobotAdapter):
             if policy_of(self._state()) != SHOW_SLOT and not self.slot.restore():
                 raise Problem(f"机器人已经坐下，但{self.slot.error}")
             return
+        if self._too_hot(self._state()):
+            self._cool(job)
         blocked = self._blocked(self._state())
         if blocked:
             raise Problem(blocked)
