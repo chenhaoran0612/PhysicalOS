@@ -18,7 +18,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from brainos import connector, delivery, device_transfer, duck_real_body, robot_caps, wonderduck_kit
+from brainos import connector, delivery, device_transfer, duck_real_body, duck_voice, robot_caps, wonderduck_kit
 from brainos import runtime_install_plan as planning
 from neuxmind_runtime.adapters import wonderduck as real_adapter
 from brainos.errors import CodedError
@@ -170,6 +170,42 @@ class Preparing(SetCase):
         self.assertIn('没有 SSH 连接', done['files']['nod']['error'])
         self.assertEqual(len(self.installed), 2 + len(ACTIONS))
         self.assertFalse(done['ready'])
+
+    def with_voice(self):
+        source = self.kit / 'narration'
+        source.mkdir()
+        (source / 'nod_1.pcm').write_bytes(b'\x00\x01' * 100)
+        (source / 'narration.json').write_text(json.dumps({'rate': 24000, 'lines': {'nod': [{'text': '点头', 'file': 'nod_1.pcm'}]}}))
+        voice = self.kit / wonderduck_kit.KIT_SUBDIR / duck_voice.FILE
+        duck_voice.pack(source, voice)
+        return voice.read_bytes()
+
+    def test_the_voice_lines_go_with_the_skills_and_their_checksum_after_them(self):
+        robot = self.linked()
+        data = self.with_voice()
+
+        done = self.body.prepare({'robot_id': robot['id']})
+
+        self.assertTrue(done['ready'])
+        voice = [(remote, sent) for _, remote, sent, _ in self.sent if '/voice/' in remote]
+        self.assertEqual([remote for remote, _ in voice],
+                         ['~/neuxmind/wonderduck/voice/voice.zip', '~/neuxmind/wonderduck/voice/index.json'])
+        self.assertEqual(voice[0][1], data)
+        self.assertEqual(json.loads(voice[1][1]), {'file': 'voice.zip', 'sha256': hashlib.sha256(data).hexdigest()})
+        self.assertEqual(done['voice'], {'sent': True, 'lines': 1, 'sha256': hashlib.sha256(data).hexdigest(), 'error': ''})
+
+    def test_voice_lines_that_do_not_arrive_keep_the_robot_from_being_ready_but_a_kit_without_any_does_not(self):
+        self.linked()
+        self.assertIsNone(self.body.prepare({})['voice'])                           # no lines in the kit: nothing to send
+        self.with_voice()
+        self.refuse['voice.zip'] = 'interrupted'
+
+        done = self.body.prepare({})
+
+        self.assertFalse(done['ready'])
+        self.assertFalse(done['voice']['sent'])
+        self.assertIn('链路断了', done['voice']['error'])
+        self.assertNotIn('~/neuxmind/wonderduck/voice/index.json', [remote for _, remote, _, _ in self.sent])
 
     def test_after_an_install_it_is_made_ready_and_a_failure_there_is_only_noted(self):
         robot = self.linked()

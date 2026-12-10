@@ -24,6 +24,16 @@
 - robotd 每次换槽位都会改写 `/etc/robot/robotd.toml`，这个文件登录账号写不了。能写就逐字节恢复；写不了时，只有「槽位那一行不同、并且指向的文件和原来的内容相同」才算恢复了，否则报错。
 - 送到机器人上的文件在 `~/neuxmind/wonderduck/shows/`，`index.json` 里是每个文件的校验值；文件缺了或校验值对不上，开跑前就拒绝。
 
+### 说话
+
+每个技能开始时小鸭说一句台词（2026-12-04 用户：「现在安装的技能中没有音频，音频也需要播放」）。
+
+- 台词来自训练项目的 `narration/`（`narration.json` 加每句一个 24 kHz 16 位单声道 PCM 文件），16 个技能每个 3 句，另有 `kick_left` 的 3 句不用。`scripts/duck_kit.py collect --wonderduck …` 把它们打成一个 `voice.zip` 放进资料目录（`brainos/duck_voice.py`，固定顺序和时间，同样的台词总是同样的文件），`build` 把它放进 WonderDuck 套件，`kit.json` 的 `voice` 记校验值和句数。
+- 送技能时一起送：`~/neuxmind/wonderduck/voice/voice.zip`，然后 `voice/index.json` 写校验值。没送到时「准备好」不成立，页面上写明缺声音；套件里本来没有声音时不算缺。
+- 管理层（`adapters/wonderduck_voice.py`）用小鸭自己的播放程序（`robotd.toml` 里 `[audio] player`，出厂的 `audio-output.py`）：它播放时才开功放，一次只让一个程序用喇叭。文件校验值和清单对不上就不播。
+- 时机和训练项目一样：表演在站好、稳住之后、开始动之前说；出厂动作在站起来之后说；起身和坐下只在真的要动时说。开始播放到喇叭出声约 0.7 秒，所以说完开头再等 0.7 秒才动，声音和动作一起开始。上一句还在播时最多等 6 秒。同一个技能不连着说同一句。
+- 声音不会让技能失败：没有文件、没有播放程序、播放起不来，技能照跑不说话，`status()` 的 `voice` 写原因，`voice_lines` 是句数。运行结果里 `said` 是这次说的那句。停下、摔倒、管理层退出时台词跟着停。
+
 ### 开跑前检查
 
 每个会动的技能开跑前都查，不过就不动：
@@ -94,6 +104,8 @@
 ## 测试
 
 - `runtime/tests/test_wonderduck_adapter.py`（29 个）：用一个假的 robotd 套接字和假的 `robotctl`，覆盖清单、检查不过不动、出厂动作、表演借用和恢复槽位、设置文件写不了时的判断、别的程序的文件拒绝、摔倒后的处理和记录、闲置自动坐下。
+- `runtime/tests/test_wonderduck_voice.py`：用一个记下收到什么的假播放程序，覆盖开跑前说哪句、参数、起身和坐下只在动时说、不连说同一句、校验值不对或没有播放程序时不说但照跑、停下时台词停。
+- `tests/test_duck_voice.py`：打包、同样的台词同样的文件、采样率或文件不对时拒绝、套件收进声音。
 - `tests/test_duck_real_body.py`：送表演文件和技能（包不对、文件不对、没有 SSH、仿真本体、没接入）、导入的记录不挡交付清单。
 - `tests/test_runtime_install*.py`：WonderDuck 选自己的本体、Python 的查找、本体不同时不接入。
 - `runtime/tests/test_device_install_wonderduck.py`：删除前对槽位的判断（只运行脚本里那一个函数，Mac 上也能跑）。

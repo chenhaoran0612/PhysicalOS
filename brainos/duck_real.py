@@ -283,7 +283,7 @@ class DuckReal:
             try:                                    # issue #104: a real duck that is linked gets its show files and skills
                 ready = self.kit.real_body().prepare({})
                 if not ready['ready']:
-                    notes.append('真机上还缺一些表演文件或技能，它的「能力与技能」里会少这几个；再建立一次会重新送。')
+                    notes.append('真机上还缺一些表演文件、声音或技能（「能力与技能」里会少这几个，缺声音时运行不说话）；再建立一次会重新送。')
             except CodedError as exc:
                 if exc.code != 'duck_real_not_linked':
                     notes.append(str(exc))

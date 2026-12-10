@@ -38,7 +38,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from brainos import duck_evidence, duck_kit, duck_real, wonderduck_kit  # noqa: E402
+from brainos import duck_evidence, duck_kit, duck_real, duck_voice, wonderduck_kit  # noqa: E402
 
 PRIVATE_ENV = 'NEUXMIND_PRIVATE_DUCK'
 DEFAULT_PRIVATE = Path.home() / 'code' / 'PhysicalOS-private' / 'duck'
@@ -200,6 +200,7 @@ The packages run on the physics engine in ../engine (the versions they were acce
 
 # Issue #101: what the kit brings besides the packages: the recorded runs on the real robot, the fixed show.
 WONDERDUCK_EXTRA = ((duck_real.REAL_FILE, '真机运行记录'), (duck_real.SCRIPT_FILE, '演出流程'))
+WONDERDUCK_NARRATION = 'narration'                       # issue #104: in its training project, the line each skill says
 
 
 def wonderduck_packages():
@@ -254,7 +255,22 @@ def collect_wonderduck(source, private):
             say(f'  已保存 WonderDuck 的{what}')
         else:
             say(f'  没有找到 WonderDuck 的{what}')
-    return problems
+    return problems + collect_wonderduck_voice(source, private)
+
+
+def collect_wonderduck_voice(source, private):
+    """Issue #104: the line each skill says as it starts (``narration/`` of the training project), packed as one file."""
+    folder = source / WONDERDUCK_NARRATION
+    if not (folder / duck_voice.INDEX).is_file():
+        say(f'  没有找到 WonderDuck 的声音：{folder}')
+        return 0
+    try:
+        done = duck_voice.pack(folder, private / duck_voice.FILE)
+    except (OSError, ValueError) as exc:
+        say(f'  WonderDuck 的声音没有收进来：{exc}')
+        return 1
+    say(f'  已保存 WonderDuck 的声音：{done["skills"]} 个技能、{done["lines"]} 句、{done["bytes"] / 1e6:.1f} MB')
+    return 0
 
 
 def build_wonderduck(out, private):
@@ -283,12 +299,28 @@ def build_wonderduck(out, private):
         extra[name.split('.')[0]] = (private / name).is_file()
         if extra[name.split('.')[0]]:
             shutil.copyfile(private / name, place / name)
+    extra['voice'] = wonderduck_voice(private, place)      # issue #104
     (place / 'NOTICE.txt').write_text(WONDERDUCK_NOTICE, encoding='utf-8')
     kit = {'schema': 'duck.kit.v1', 'built_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), 'shows': shows,
            'engine': {**wonderduck_kit.ENGINE, 'shared': True}, 'training': training.is_file(), 'curves': curves.is_file(), **extra, 'recordings': None}
     (place / 'kit.json').write_text(json.dumps(kit, ensure_ascii=False, indent=1), encoding='utf-8')
     size = sum(p.stat().st_size for p in place.rglob('*') if p.is_file())
     say(f'WonderDuck：{len(shows)} 个技能模型包，共 {size / 1e6:.1f} MB → {place}')
+
+
+def wonderduck_voice(private, place):
+    """``voice.zip`` into the kit when it reads back whole; what kit.json says of it (None without one)."""
+    path = private / duck_voice.FILE
+    if not path.is_file():
+        say('  WonderDuck 没有声音：真机运行技能时不说话')
+        return None
+    try:
+        lines = duck_voice.read(path)
+    except (OSError, ValueError) as exc:
+        say(f'  WonderDuck 的声音没有收进套件：{exc}')
+        return None
+    shutil.copyfile(path, place / duck_voice.FILE)
+    return {'file': duck_voice.FILE, 'sha256': sha256(path), 'skills': len(lines), 'lines': sum(len(rows) for rows in lines.values())}
 
 
 def wheels(cache, offline):
