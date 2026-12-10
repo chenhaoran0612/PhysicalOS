@@ -120,6 +120,8 @@ class Platform:
         from . import wonderduck_kit                # issue #101: a second duck with trained skill models, the WonderDuck
         self.wonderduck = DuckKit(self, product=wonderduck_kit)
         self.ducks = (self.duck, self.wonderduck)
+        from .duck_group import GroupShows
+        self.group_shows = GroupShows(self)         # issue #106: several WonderDucks perform one show on one clock
         from .task_sim import TaskSim
         self.task_sim = TaskSim(self)               # issue #66: 仿真试运行 by task: one saved environment and one simulated robot per task
         from .hardware_init import HardwareInit
@@ -1043,6 +1045,7 @@ class Platform:
         return gallery(self, p)
 
     def close(self):
+        self.group_shows.close()    # issue #106: a group show under way is stopped (its ducks are told) before anything else closes
         self.open_platform.close()  # issue #94: the timer that keeps the shared records current ends before the store is closed
         self.heartbeat.close()      # issue #24: the timer, its SSH sessions and its checks end before the store is closed
         self.runtime_link.close()   # issue #17: the SSH sessions of the links to the robots' management layers

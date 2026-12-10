@@ -486,6 +486,7 @@ def make_handler(application):
                         'skills/examples':service.skill_examples,
                         'duck/set':lambda p:service.duck_for(p).set().overview(p),'duck/setup':lambda p:service.duck_for(p).set().setup(p),'duck/real/import':lambda p:service.duck_for(p).set().import_runs(p),      # issue #101: a duck's show script and recorded real runs; its whole set
                         'duck/real/prepare':lambda p:service.duck_for(p).real_body().prepare(p),   # issue #104: show files and skills onto the account's real duck
+                        'duck/group/plan':service.group_shows.plan,'duck/group/start':service.group_shows.start,'duck/group/status':service.group_shows.status,'duck/group/stop':service.group_shows.stop,   # issue #106: a group show of WonderDucks
                         'duck/evidence':lambda p:service.duck_for(p).evidence(p),                      # issue #79: how a duck's skill model was trained and accepted
                         'cloud/probe':service.cloud.probe,
                         'cloud/configure':service.cloud.configure,
