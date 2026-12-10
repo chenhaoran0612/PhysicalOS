@@ -23,6 +23,7 @@ import math
 SCHEMA = 'wonderduck.group-show.v1'
 SHOW_ID, TITLE = 'last_beat', '最后一拍'
 MIN_ROBOTS, MAX_ROBOTS = 6, 10
+DEFAULT_ROBOTS = 9      # the count asked for on 2026-12-10 (「9只小鸭子一起跳舞」); the sheet in docs/ is this one
 SOLOS = ('trained', 'basic')
 SEATED, STANDING = 'seated', 'standing'
 GAP_S = 2.0                      # between two actions of one duck: the cue travels, the voice line, settling
