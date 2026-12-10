@@ -15,6 +15,10 @@ them there, and :meth:`RealBody.prepare` (route ``duck/real/prepare``) sends bot
   management layer and registered for the brand and model, so an application made on the simulated robot
   runs on the real one.
 
+and the **voice** (issue #104 follow-up): the line each skill says as it starts, one file (``voice.zip``,
+``brainos/duck_voice.py``) sent to ``~/neuxmind/wonderduck/voice/`` with its checksum in ``index.json``;
+the robot plays a line only out of the listed file.
+
 It is called after the management layer was installed and linked (``runtime_install``) and when the duck's
 set is made (``duck_real.DuckReal.setup``); asking again sends again, which changes nothing on the robot.
 Nothing here moves the robot.
@@ -25,13 +29,14 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-from . import device_transfer, duck_skills, robot_caps, robot_model
+from . import device_transfer, duck_skills, duck_voice, robot_caps, robot_model
 from .errors import CodedError
 from .service import now
 
 FIELD = 'real_body'                                 # on the robot record: what the last ``prepare`` did
 REMOTE_ROOT = '~/neuxmind/wonderduck'
 REMOTE_SHOWS = REMOTE_ROOT + '/shows'
+REMOTE_VOICE = REMOTE_ROOT + '/voice'               # issue #104: voice.zip and its index.json
 INDEX = 'index.json'
 SHOW_MANIFEST = 'show.json'
 MAX_SKILL_BYTES = 64 * 1024 * 1024
@@ -118,9 +123,34 @@ class RealBody:
             raise CodedError(WRONG_BODY.format(**words), 'duck_real_wrong_body')
         return [name for name in names if isinstance(name, str)]
 
-    def _send(self, robot, local, name):
-        return device_transfer.send_to_robot(self.platform, robot['connection_id'], str(local), f'{REMOTE_SHOWS}/{name}',
+    def _send(self, robot, local, name, folder=REMOTE_SHOWS):
+        return device_transfer.send_to_robot(self.platform, robot['connection_id'], str(local), f'{folder}/{name}',
                                              mode=0o644, roots=(REMOTE_ROOT,))
+
+    def _deliver_voice(self, robot):
+        """Send the kit's voice lines, then their index. ``{'sent', 'lines', 'sha256', 'error'}`` or None when the
+        kit has none (the robot then runs its skills without speaking). Never raises."""
+        path = self.kit._dir() / duck_voice.FILE
+        if not path.is_file():
+            return None
+        row = {'sent': False, 'lines': 0, 'sha256': '', 'error': ''}
+        if not robot.get('connection_id'):
+            row['error'] = NO_SSH
+            return row
+        try:
+            row['lines'] = sum(len(lines) for lines in duck_voice.read(path).values())
+            row['sha256'] = _sha256(path)
+            sent = self._send(robot, path, duck_voice.FILE, REMOTE_VOICE)
+            if sent.get('sha256') != row['sha256']:
+                raise ValueError('送到机器人上的声音文件和本机的不一样')
+            with tempfile.TemporaryDirectory(prefix='nx-duck-voice-') as scratch:
+                local = Path(scratch) / INDEX
+                local.write_text(json.dumps({'file': duck_voice.FILE, 'sha256': row['sha256']}), encoding='utf-8')
+                self._send(robot, local, INDEX, REMOTE_VOICE)
+            row['sent'] = True
+        except (ValueError, OSError, device_transfer.TransferError) as exc:
+            row['error'] = str(exc)[:200] or type(exc).__name__
+        return row
 
     def _deliver(self, robot, shows):
         """Send the files of ``shows`` and then their list. ``{show id: {'sha256', 'sent', 'error'}}``; never raises."""
@@ -162,14 +192,17 @@ class RealBody:
         declared = self._policies(robot)
         runnable = [show for show in self.kit._runnable() if show['id'] in declared]
         files = self._deliver(robot, [show for show in runnable if not show.get('action')])
+        voice = self._deliver_voice(robot)
         skills = duck_skills.bind(self.platform, robot, runnable)
-        kept = {'files': files, 'skills': skills, 'prepared_at': now()}
+        kept = {'files': files, 'skills': skills, 'voice': voice, 'prepared_at': now()}
         with self.store.atomic():
             robot = self.store.get('robots', robot['id'])
             robot[FIELD] = kept
             self.store.put('robots', robot)
-        ready = all(row['sent'] for row in files.values()) and all(row['installed'] and not row['error'] for row in skills.values())
+        ready = (all(row['sent'] for row in files.values()) and all(row['installed'] and not row['error'] for row in skills.values())
+                 and (voice is None or voice['sent']))
         self.platform.audit('duck.real_prepared', {'kit': self.kit.p.PROFILE_ID, 'robot_id': robot['id'], 'ready': ready,
                                                    'files': sum(1 for row in files.values() if row['sent']),
-                                                   'skills': sum(1 for row in skills.values() if row['installed'])}, robot.get('project_id'))
+                                                   'skills': sum(1 for row in skills.values() if row['installed']),
+                                                   'voice': bool(voice and voice['sent'])}, robot.get('project_id'))
         return {'robot_id': robot['id'], 'ready': ready, **kept}

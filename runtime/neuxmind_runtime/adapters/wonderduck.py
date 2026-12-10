@@ -31,7 +31,8 @@ Rules found on the real robot (2026-12-01 .. 12-04) that this file keeps:
   servo loads tell them apart.
 
 Files (``NEUXMIND_WONDERDUCK_DIR``, default ``~/neuxmind/wonderduck``): ``shows/<name>.onnx`` and
-``shows/index.json`` (``{name: {"sha256": ...}}``), delivered by the console; a show whose file is missing or
+``shows/index.json`` (``{name: {"sha256": ...}}``), delivered by the console; ``voice/voice.zip`` and
+``voice/index.json``, the line each skill says as it starts (``wonderduck_voice.py``); a show whose file is missing or
 does not have that checksum is refused before anything moves. ``slot.json`` and ``robotd.toml.before`` are
 this adapter's own notes about the slot it borrows.
 
@@ -55,6 +56,7 @@ from pathlib import Path
 
 from ..clock import RealClock
 from ..hal import ActionHandle, ActionStatus, RobotAdapter
+from .wonderduck_voice import LINE_FINISH_MAX_S, SPEECH_LAG_S, Voice, find_player
 
 ADAPTER_VERSION = "0.1.0"
 VENDOR, MODEL = "幻尔科技", "WonderDuck"
@@ -471,6 +473,7 @@ class Job(ActionHandle):
         self.cancelled = threading.Event()
         self.started = time.monotonic()
         self.phase_name, self.phase_started = "", self.started
+        self.said = ""                                   # the line it said as it started, if any
         self.trace = deque(maxlen=int(TRACE_S * body.timing.rate_hz))
         self._status = ActionStatus()
         self._lock = threading.Lock()
@@ -550,6 +553,7 @@ class WonderDuck(RobotAdapter):
         self.folder = Path(folder or os.environ.get(DIR_ENV) or Path.home() / "neuxmind" / "wonderduck")
         self.robotd = Robotd(socket_path or os.environ.get(SOCKET_ENV) or SOCKET, self.timing)
         self.slot = Slot(self.folder, robotctl or find_robotctl(), Path(toml or os.environ.get(TOML_ENV) or ROBOTD_TOML), self.timing)
+        self.voice = Voice(self.folder, find_player(self.slot.toml))          # issue #104: a line as each skill starts
         self._job: Job | None = None
         self._jobs = threading.Lock()            # the current job; never held while the robot is asked anything
         self._robot = threading.Lock()           # one thing at a time moves the robot: an action, or the rest after the last one
@@ -624,7 +628,10 @@ class WonderDuck(RobotAdapter):
         if state is None:
             return {"simulated": False, "robotd": "offline"}
         out = {"simulated": False, "robotd": "online", "policy": policy_of(state), "fallen": fallen(state),
-               "battery_v": battery_v(state), "hottest_servo_c": hottest_c(state), "shows_ready": self.shows_ready()}
+               "battery_v": battery_v(state), "hottest_servo_c": hottest_c(state), "shows_ready": self.shows_ready(),
+               "voice_lines": self.voice.count() if self.voice.player else 0}
+        if self.voice.error:
+            out["voice"] = self.voice.error
         if self._bias is not None:
             out["gyro_bias_rad_s"] = round(self._bias[0], 5)
         blocked = self._blocked(state)
@@ -637,6 +644,7 @@ class WonderDuck(RobotAdapter):
     def close(self) -> None:
         self._closed.set()
         self.stop()
+        self.voice.stop()
         if self._robot.acquire(timeout=CLOSE_WAIT_S):
             try:
                 self._sit_down()
@@ -835,6 +843,17 @@ class WonderDuck(RobotAdapter):
             self._power_down(job)
             raise Problem("机器人没能站起来，已经让它坐下休息")
 
+    def _say(self, job: Job, name: str) -> None:
+        """Let the line still playing end, start one of ``name``, and wait until it is heard, so the move starts
+        with the voice. Silence (no lines, no player) is never a reason to stop."""
+        if not self.voice.has(name):
+            return
+        self.voice.wait(self.timing.of(LINE_FINISH_MAX_S), job.cancelled)
+        line = self.voice.start(name)
+        if line is not None:
+            job.said = line["text"]
+            self._sleep(job, SPEECH_LAG_S)
+
     def _ensure_slot(self, job: Job, path: str) -> None:
         if self.slot.file() == path:
             return
@@ -862,6 +881,8 @@ class WonderDuck(RobotAdapter):
     def _do(self, job: Job) -> None:
         name = job.name
         if name == "rest":
+            if not let_go(self._state()):
+                self._say(job, name)
             if not let_go(self._state()) and not self._power_down(job):
                 raise Problem("机器人没有在规定时间内坐下并松开关节")
             if policy_of(self._state()) != SHOW_SLOT and not self.slot.restore():
@@ -871,6 +892,8 @@ class WonderDuck(RobotAdapter):
         if blocked:
             raise Problem(blocked)
         if name == "get_up":
+            if not standing(self._state()):
+                self._say(job, name)
             self._stand(job)
             return
         show = SHOWS.get(name)
@@ -880,6 +903,7 @@ class WonderDuck(RobotAdapter):
             self._ensure_slot(job, path)
             self._stand(job)
             self._segment(job, self.timing.show_settle_s)
+            self._say(job, name)
             job.phase("表演")
             took = self._one_shot(job, SHOW_SLOT, show.latest_s, show.tip_over_s)
             if policy_of(self._state()) == SHOW_SLOT:
@@ -890,6 +914,7 @@ class WonderDuck(RobotAdapter):
             self._segment(job, self.timing.show_settle_s)
             return
         self._stand(job)
+        self._say(job, name)
         job.phase("动作")
         if name == "look_around":
             wave = lambda amplitude: (lambda t: amplitude * math.sin(math.tau * t / 2.0))      # noqa: E731
@@ -928,10 +953,13 @@ class WonderDuck(RobotAdapter):
                     raise Stopped()
                 self._do(job)
                 took = (time.monotonic() - job.started) / self.timing.scale
-                job.end("succeeded", result={"completed": True, "name": job.name, "duration_s": round(took, 2)})
+                job.end("succeeded", result={"completed": True, "name": job.name, "duration_s": round(took, 2),
+                                             **({"said": job.said} if job.said else {})})
             except Stopped:
+                self.voice.stop()
                 job.end("cancelled", error="已停止")
             except Fell as exc:
+                self.voice.stop()
                 try:                                 # the action ends when the duck is down and safe, not before
                     job.phase("摔倒了，坐下断电")
                     self._sit_down()
