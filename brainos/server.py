@@ -249,6 +249,7 @@ def make_handler(application):
             extra=extra or {'/prompt_boxes.css':('prompt_boxes.css','text/css; charset=utf-8')}.get(urlparse(self.path).path)     # issue #89
             extra=extra or {'/dialog_close.js':('dialog_close.js','text/javascript; charset=utf-8'),'/dialog_close.css':('dialog_close.css','text/css; charset=utf-8')}.get(urlparse(self.path).path)     # issue #102
             extra=extra or {'/robot_detail.css':('robot_detail.css','text/css; charset=utf-8')}.get(urlparse(self.path).path)     # issue #103
+            extra=extra or {'/onsite_cause.js':('onsite_cause.js','text/javascript; charset=utf-8'),'/onsite_cause.css':('onsite_cause.css','text/css; charset=utf-8')}.get(urlparse(self.path).path)     # issue #105
             if extra:
                 return self.respond((ROOT/'web'/extra[0]).read_bytes(),mime=extra[1])
             path=urlparse(self.path).path

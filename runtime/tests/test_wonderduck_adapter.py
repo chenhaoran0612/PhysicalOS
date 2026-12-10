@@ -7,8 +7,8 @@ robot is moved by these tests.
 
 Rules under test:
 
-* nothing moves when the battery is low, a servo is hot, a show's file is missing or is not the delivered
-  one, or the gyro bias is above what the show stands;
+* nothing moves when the battery is low, a show's file is missing or is not the delivered one, or the gyro
+  bias is above what the show stands; a hot servo sits the duck down until it has cooled (issue #105);
 * a show rides in the ``kick_left`` slot and the shipped file and robotd.toml are put back when the duck rests;
 * a fall, a show that does not end, a show that ends too early: stopped and said;
 * a stop goes out on a connection of its own; the duck this adapter got up is sat down again when nobody asks.
@@ -63,6 +63,8 @@ class FakeRobotd:
         self.lock = threading.RLock()
         self.policy, self.fallen, self.gravity = "held", False, [0.0, 0.0, -1.0]
         self.voltage, self.temperature, self.load, self.gyro = 7.9, 40.0, 0.0, [0.0, 0.0, 0.0]
+        self.cools = 0.0                             # issue #105: degrees per robot second while the joints are let go
+        self._last = time.monotonic()
         self.requests, self.notes, self.stop_peers = [], [], set()
         self.skill_s = {"kick_left": 20.0, "kick_right": 1.0, "ground_pick": 3.0}
         self.fall_at = self.fall_clears = self.refuse = None
@@ -79,12 +81,21 @@ class FakeRobotd:
     # ---- what the robot is doing -----------------------------------------------------------------
     def _advance(self):
         now = time.monotonic()
+        if self.cools and self.policy == "held":
+            self.temperature = max(30.0, self.temperature - self.cools * (now - self._last) / SCALE)
+        self._last = now
         if self._until is not None and now >= self._until:
             self.policy, self._until = self._then or "stand", None
         if self._started is not None and self.policy in self.SKILLS:
             elapsed = (now - self._started) / SCALE
             if self.fall_at is not None and elapsed >= self.fall_at:
                 self.fallen = self.fall_clears is None or elapsed < self.fall_clears
+
+    def cool_at(self, rate):
+        """Cool at ``rate`` degrees per robot second from now on (the time before is not counted)."""
+        with self.lock:
+            self._advance()
+            self.cools = rate
 
     def state(self):
         with self.lock:
@@ -313,15 +324,16 @@ class BeforeAnythingMoves(Case):
         self.assertEqual(self.robot.asked("robot.do"), [])
         self.assertEqual(self.loads(), [])
 
-    def test_a_low_battery_or_a_hot_servo_refuses(self):
+    def test_a_low_battery_refuses_at_once_even_with_a_hot_servo(self):
         body = self.body()
-        self.robot.voltage = 7.0
+        self.robot.voltage, self.robot.temperature = 7.0, 80.0
         self.seen(body)
+        started = time.monotonic()
+
         self.refused(body, "walk_forward", "电量不足")
-        self.robot.voltage, self.robot.temperature = 7.9, 75.0
-        self.seen(body)
-        self.refused(body, "get_up", "舵机太热")
-        self.assertEqual(body.status()["blocked"], "舵机太热：75 °C，等降到 75 °C 以下再动")
+
+        self.assertLess(time.monotonic() - started, 1.0)          # no cooling wait: a rest does not charge it
+        self.assertEqual(self.robot.asked("robot.rest"), [])
 
     def test_a_show_whose_file_has_not_arrived_or_is_another_file_refuses(self):
         body = self.body()
@@ -351,6 +363,81 @@ class BeforeAnythingMoves(Case):
         self.assertIn("正在做另一个动作", second.poll().error)
         wait_until(lambda: first.poll().done, timeout=20.0)
         self.assertEqual(first.poll().state, "succeeded")
+
+
+class Cooling(Case):
+    """Issue #105: a servo at the start limit sits the duck down to cool instead of failing the action."""
+
+    def hot(self, body, cools):
+        self.robot.temperature = 75.0
+        self.seen(body)
+        self.robot.cool_at(cools)
+
+    def test_a_hot_duck_sits_down_cools_below_50_and_then_does_the_show(self):
+        body = self.body()
+        path = self.deliver("recharge")
+        self.assertEqual(self.run_policy(body, "get_up").state, "succeeded")
+        self.hot(body, cools=1.0)
+
+        answer = self.run_policy(body, "recharge", timeout=30.0)
+
+        self.assertEqual(answer.state, "succeeded", answer.error)
+        methods = [name for name, _ in self.robot.requests]
+        self.assertEqual(len(self.robot.asked("robot.rest")), 1)                    # sat down before letting go
+        self.assertEqual(len(self.robot.asked("robot.enable")), 2)                  # and up again afterwards
+        self.assertLess(methods.index("robot.rest"), len(methods) - 1 - methods[::-1].index("robot.enable"))
+        self.assertEqual(self.loads(), [path])
+        cooled = answer.result["cooled"]
+        self.assertEqual(cooled["from_c"], 75.0)
+        self.assertLess(cooled["to_c"], 50.0)
+        self.assertGreaterEqual(cooled["waited_s"], 20.0)
+
+    def test_cooling_cut_short_by_the_time_of_the_step_goes_on_once_below_the_start_limit(self):
+        body = self.body()
+        self.hot(body, cools=0.0)
+        handle = body.start_action("policy.run", {"name": "kick_right"})
+        # The duck lies with its joints let go and would cool before the kick is asked for: cooling starts
+        # once the adapter has decided to wait. About 9 degrees in the time a kick leaves for cooling.
+        wait_until(lambda: handle.poll().feedback.get("phase") == "舵机太热，坐下降温")
+        self.robot.cool_at(0.1)
+
+        wait_until(lambda: handle.poll().done, timeout=30.0)
+        answer = handle.poll()
+
+        self.assertEqual(answer.state, "succeeded", answer.error)
+        cooled = answer.result["cooled"]
+        self.assertEqual(cooled["from_c"], 75.0)
+        self.assertTrue(50.0 <= cooled["to_c"] < 75.0, cooled)
+        # It cooled until only what the kick (6 s) and getting up again (25 s) take was left of the step's 120 s
+        # (counted from the start of the step, so a slow start leaves less time to cool), then kicked in time.
+        self.assertLess(cooled["waited_s"], 120 - 6 - 20)
+        self.assertTrue(120 - 6 - 25 <= answer.result["duration_s"] < 120, answer.result)
+
+    def test_a_servo_that_stays_hot_for_the_time_of_the_step_fails_and_says_how_long_it_waited(self):
+        body = self.body()
+        self.hot(body, cools=0.0)
+
+        answer = self.run_policy(body, "get_up", timeout=30.0)
+
+        self.assertEqual(answer.state, "failed")
+        self.assertIn("舵机太热", answer.error)
+        self.assertRegex(answer.error, r"等了 \d+ 秒")
+        self.assertIn("75 °C", answer.error)
+        self.assertEqual(self.robot.asked("robot.enable"), [])
+        self.assertEqual(self.robot.asked("robot.rest"), [])                        # its joints were let go already
+        self.assertEqual(body.status()["blocked"], "舵机太热：75 °C，等降到 75 °C 以下再动")
+
+    def test_a_stop_while_it_cools_ends_the_action_at_once(self):
+        body = self.body()
+        self.hot(body, cools=0.0)
+        handle = body.start_action("policy.run", {"name": "walk_forward"})
+        wait_until(lambda: handle.poll().feedback.get("phase") == "舵机太热，坐下降温")
+
+        handle.cancel()
+
+        wait_until(lambda: handle.poll().done, timeout=2.0)
+        self.assertEqual(handle.poll().state, "cancelled")
+        self.assertEqual(self.robot.asked("robot.enable"), [])
 
 
 class Actions(Case):

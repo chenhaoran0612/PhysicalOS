@@ -1,0 +1,18 @@
+/* Issue #105: the on-site test report (web/onsite_cause.js). The reason first, the rest folded. */
+.oc-report .oc-cause{border-radius:8px;padding:16px 18px;background:#f4f7f2;border:1px solid #e0e8dc}
+.oc-report .oc-cause.oc-failed{background:#fbf6ec;border-color:#ecdcc0}
+.oc-report .oc-line{margin:10px 0 0;font-size:14px;line-height:1.7;font-weight:600;color:#2c3a2e;overflow-wrap:anywhere}
+.oc-report .oc-facts{margin:6px 0 0;font-size:12px;color:#74816e}
+.oc-report .oc-fold{margin:14px 0 0;border-bottom:1px solid #e3eadf;padding:0 0 12px;font-size:12px;color:#637a5c}
+.oc-report .oc-fold>summary{cursor:pointer;width:fit-content}
+.oc-report .oc-steps{list-style:none;margin:10px 0 0;padding:0}
+.oc-report .oc-steps li{display:grid;grid-template-columns:18px minmax(0,auto) minmax(0,1fr);gap:8px;align-items:baseline;padding:4px 0;color:#4d5c4f}
+.oc-report .oc-steps b{font-weight:500}
+.oc-report .oc-steps em{font-style:normal;color:#74816e;overflow-wrap:anywhere}
+.oc-report .oc-steps .oc-pass span{color:#356146}
+.oc-report .oc-steps .oc-fail span,.oc-report .oc-steps .oc-fail em{color:#9b4a2a}
+.oc-report .oc-steps .oc-skip{color:#9aa59b}
+.oc-report .oc-actions{margin:18px 0 0}
+/* The other report dialogs (配置检查、仿真测试): the folded report under the button had a negative top margin
+   (.page-purpose is made for the top of a page) and slid under the button. */
+.delivery-detail>.button+details.page-purpose{margin-top:16px}
