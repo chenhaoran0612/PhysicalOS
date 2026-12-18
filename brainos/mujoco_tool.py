@@ -72,6 +72,9 @@ def main(argv=None):
     if len(argv) == 2 and argv[0] == 'view':           # issue #96: the live picture of a simulated robot (mujoco_view)
         from . import mujoco_view
         return mujoco_view.serve(argv[1])
+    if len(argv) == 3 and argv[0] == 'replay':         # issue #107: a recorded run drawn again as a clip (mujoco_replay)
+        from . import mujoco_replay
+        return mujoco_replay.serve(argv[1], argv[2])
     if len(argv) != 3 or argv[0] != 'check':
         print(json.dumps({'ok': False, 'error': '用法：mujoco_tool check CONFIG.json OUT_DIR'}, ensure_ascii=False))
         return 2

@@ -20,6 +20,8 @@ from . import cloud_auto_login              # issue #36: an app sign-in signs in
 from . import run_records                   # issue #70: what a run did, kept on this computer
 from . import robot_scope                   # issue #42: robots belong to the account, not to the task that is open
 from . import task_robot                    # issue #42: the robot a task is done with
+from . import task_display                  # persisted-only presentation; never contacts devices
+from . import task_display_clip             # issue #107: the replay clip in the middle of the task display
 
 ROOT=Path(__file__).resolve().parents[1]
 
@@ -223,6 +225,7 @@ def make_handler(application):
             extra=extra or {'/sim_library.js':('sim_library.js','text/javascript; charset=utf-8'),'/sim_library.css':('sim_library.css','text/css; charset=utf-8')}.get(urlparse(self.path).path)
             # Issue #66: 仿真试运行 by task, likewise.
             extra=extra or {'/task_sim.js':('task_sim.js','text/javascript; charset=utf-8'),'/task_sim.css':('task_sim.css','text/css; charset=utf-8')}.get(urlparse(self.path).path)
+            extra=extra or {'/task_display.js':('task_display.js','text/javascript; charset=utf-8'),'/task_display_page.js':('task_display_page.js','text/javascript; charset=utf-8'),'/task_display_clip.js':('task_display_clip.js','text/javascript; charset=utf-8'),'/task_display.css':('task_display.css','text/css; charset=utf-8')}.get(urlparse(self.path).path)
             extra=extra or {'/harness_tasks.js':('harness_tasks.js','text/javascript; charset=utf-8'),'/harness_tasks.css':('harness_tasks.css','text/css; charset=utf-8')}.get(urlparse(self.path).path)     # issue #86
             # Issue #63: the Microduck's skill models and their training, on the training page.
             extra=extra or {'/duck.js':('duck.js','text/javascript; charset=utf-8'),'/duck.css':('duck.css','text/css; charset=utf-8')}.get(urlparse(self.path).path)
@@ -282,6 +285,13 @@ def make_handler(application):
                 if picture is None:
                     return self.respond({'error':'还没有画面'},404)
                 return self.respond(picture,mime='image/png')
+            if path=='/api/task-display/frame':                             # issue #107: one picture of a task's replay clip (JPEG)
+                query=parse_qs(urlparse(self.path).query)
+                number=query.get('n',[''])[0]
+                picture=task_display_clip.of(application.workspace(user)).frame(query.get('clip',[''])[0],int(number) if number.isascii() and number.isdigit() and len(number)<=6 else None)
+                if picture is None:
+                    return self.respond({'error':'没有这一帧画面'},404)
+                return self.respond(picture,mime='image/jpeg')
             if path in ('/api/duck/replay','/api/duck/recording'):          # issue #63: the recorded replay of a skill model (a video); issue #79: one accepted episode
                 from .duck_kit import replay_response,video_response
                 query=parse_qs(urlparse(self.path).query)
@@ -477,6 +487,8 @@ def make_handler(application):
                         'task-sim/list':service.task_sim.list,'task-sim/view':service.task_sim.view,'task-sim/build':service.task_sim.build,
                         'task-sim/cancel':service.task_sim.cancel,'task-sim/remove':service.task_sim.remove,
                         'task-sim/enter':service.task_sim.enter,'task-sim/install':service.task_sim.install,
+                        'task-display/view':lambda p:task_display.snapshot(service,p),
+                        'task-display/clip':lambda p:task_display_clip.view(service,p),      # issue #107: the replay clip in the middle of the display
                         'robots/run-skill':service.run_robot_skill,
                         # issue #63: a simulated Microduck performs a trained skill model; the training progress
                         'sims/duck/perform':lambda p:service.duck_for(p).perform(p),'sims/duck/stop':lambda p:service.duck_for(p).stop(p),'sims/duck/status':lambda p:service.duck_for(p).status(p),      # issue #101: the kit of the robot's own duck

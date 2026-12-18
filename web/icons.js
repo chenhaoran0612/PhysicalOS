@@ -30,6 +30,7 @@ const NX_CLOUD_OPEN = 'M7.5 17.5H7a4.5 4.5 0 0 1-.5-8.97A6 6 0 0 1 18 10a3.8 3.8
 
 const NX_ICON_PATHS = Object.freeze({
   // Pages of the sidebar.
+  'task-display': nxRect(3, 4, 18, 13, 2) + 'M8 21h8M12 17v4M7 8h10M7 12h5',
   overview: nxRect(3.5, 3.5, 7, 9, 2) + nxRect(13.5, 3.5, 7, 5, 2) + nxRect(13.5, 11.5, 7, 9, 2) + nxRect(3.5, 15.5, 7, 5, 2),
   robots: nxRect(4.5, 8, 15, 11.5, 3) + 'M12 8V5' + nxCircle(12, 3.75, 1.25) + 'M9.25 12.75v1.5M14.75 12.75v1.5M2.25 12.5v3M21.75 12.5v3',
   skills: nxRect(3.5, 3.5, 7, 7, 2) + nxRect(3.5, 13.5, 7, 7, 2) + nxRect(13.5, 13.5, 7, 7, 2) + 'M17 3.5v7M13.5 7h7',
