@@ -31,6 +31,7 @@
 | [HIDDEN_PAGES.md](HIDDEN_PAGES.md) | 暂时隐藏的页面（issue #49）：工程助手（含协作流程）、助手工具、自有服务只隐藏不删除；怎么恢复；浏览器脚本的测试开关 |
 | [ENGINEERING_ENGINE.md](ENGINEERING_ENGINE.md) | 内置工程引擎（Codex app-server）、SSH 接入与本体调查、工程扩展、云网关计费、本体适配 |
 | [HARDWARE_INIT.md](HARDWARE_INIT.md) | 连接后的硬件扫描、内置 Skill `hardware-init`、修复命令的审批与限制；故障、待确认和提示怎么分，旧扫描怎么重新定级（issue #47） |
+| [ATLAS_INTEGRATION_VALIDATION.md](ATLAS_INTEGRATION_VALIDATION.md) | Atlas 场景接入方案、盲测门槛与三轮交叉审核记录 |
 | [DEVICE_PROFILE.md](DEVICE_PROFILE.md) | 设备档案：硬件、系统、ROS 2（发行版、节点、话题、动作、服务）和资源占用合成的一份记录，ROS 2 的只读命令 |
 | [MOTION_DRIVER_CHECK.md](MOTION_DRIVER_CHECK.md) | 运控驱动检查：按本体类型核对应有的 ROS 2 话题和动作，缺少时作为一种硬件问题交给修复助手，修复后重新读取 ROS 2 核对 |
 | [REPAIR_DRIVER_INSTALL.md](REPAIR_DRIVER_INSTALL.md) | 修复助手安装并启动运控驱动：资料库里的安装包、产品加载的 ROS 2 环境、启动前的现场确认、仍然拒绝的运动和解锁命令 |
