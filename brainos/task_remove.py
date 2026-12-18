@@ -100,6 +100,7 @@ class TaskRemoval:
         return [x for x in self.store.list(kind) if isinstance(x, dict) and x.get('project_id') == project['id']]
 
     def _refuse_while_in_use(self, project):
+        self.platform.task_groups.refuse_removal(project['id'])    # issue #108: not while its multi-robot run is under way
         robots = self._of(project, 'robots')
         if robots:
             names = '、'.join(r['name'] for r in robots[:NAMES_SHOWN]) + (' 等' if len(robots) > NAMES_SHOWN else '')

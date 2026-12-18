@@ -1,0 +1,71 @@
+/* Issue #108 — 多机编排 on the page of a task (web/task_group.js). Uses the shared tokens of style.css and
+   the greens of task_skills.css. Nothing here animates layout: the clock line moves by being drawn again. */
+:root{--tg-edge:#dfe7dc;--tg-wash:#f7faf4;--tg-soft:#64795c;--tg-rule:#eef1ea;--tg-who:240px;--tg-row:54px;
+  --tg-cue:#dcebd0;--tg-cue-edge:#9dbb8a;--tg-blue:#3f7fb8}
+
+.tg{margin:34px 0 8px}
+.tg-head{align-items:center;margin-bottom:14px}
+.tg-empty{padding:22px 24px;border:1px dashed #cfdcc6;border-radius:13px;background:var(--tg-wash)}
+.tg-empty p{max-width:640px;margin:0 0 14px;font-size:13px;line-height:1.8;color:#53625b}
+.tg-hint{margin:10px 2px 0;font-size:12.5px;line-height:1.7;color:var(--muted)}
+.tg-bad{color:var(--red)}
+
+/* what a run is doing, or how the last one ended */
+.tg-run{margin:0 0 12px;padding:11px 16px;border:1px solid var(--tg-edge);border-radius:11px;background:var(--surface);font-size:13px;line-height:1.7}
+.tg-run p{margin:0}
+.tg-run b{margin-right:8px}
+.tg-run ul{margin:6px 0 0;padding-left:18px;font-size:12.5px;color:#53625b}
+.tg-run.is-running{border-color:#b9d1e6;background:#f3f8fc;box-shadow:inset 3px 0 0 var(--tg-blue)}
+.tg-run.is-good{box-shadow:inset 3px 0 0 var(--green)}
+.tg-run.is-warn{box-shadow:inset 3px 0 0 var(--amber)}
+
+/* the time line: one row per robot, the same clock for all */
+.tg-scroll{overflow-x:auto;border:1px solid var(--tg-edge);border-radius:13px;background:var(--surface)}
+.tg-board{position:relative}
+.tg-ruler,.tg-lane{display:grid;grid-template-columns:var(--tg-who) minmax(0,1fr)}
+.tg-ruler{height:28px;border-bottom:1px solid var(--tg-rule);background:linear-gradient(125deg,#edf4e5,#f8faf6)}
+.tg-ruler>div:first-child,.tg-who{position:sticky;left:0;z-index:2}
+.tg-ruler>div:first-child{background:#edf4e5;border-right:1px solid var(--tg-rule)}
+.tg-marks{position:relative}
+.tg-marks span{position:absolute;top:7px;padding-left:5px;border-left:1px solid #c9d6c0;font-size:10.5px;line-height:14px;color:var(--tg-soft);font-variant-numeric:tabular-nums}
+.tg-lane{min-height:var(--tg-row);border-bottom:1px solid var(--tg-rule)}
+.tg-lane:last-of-type{border-bottom:0}
+.tg-who{display:flex;align-items:center;gap:10px;padding:8px 10px 8px 14px;border-right:1px solid var(--tg-rule);background:var(--surface);min-width:0}
+.tg-who>b{flex:none;width:30px;font-size:17px;letter-spacing:-.5px;color:var(--green);font-variant-numeric:tabular-nums}
+.tg-who>div{min-width:0;flex:1}
+.tg-who strong{display:block;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tg-who small{display:block;font-size:10.5px;line-height:1.5;color:var(--muted);overflow-wrap:anywhere}
+.tg-lane-state{flex:none;padding:1px 7px;border-radius:9px;background:#f6e9e7;font-size:10.5px;color:var(--red)}
+.tg-move{flex:none;display:flex;flex-direction:column;gap:2px;opacity:0;transition:opacity .15s}
+.tg-lane:hover .tg-move,.tg-move:focus-within{opacity:1}
+.tg-move button{width:20px;height:18px;padding:0;border:1px solid var(--tg-edge);border-radius:5px;background:var(--surface);font-size:11px;line-height:1;color:var(--tg-soft)}
+.tg-move button:hover{border-color:var(--green);color:var(--green)}
+.tg-track{position:relative;background:repeating-linear-gradient(90deg,var(--tg-rule) 0 1px,transparent 1px var(--tg-step,10%))}
+.tg-cue{position:absolute;top:9px;bottom:9px;min-width:8px;padding:0 8px;border:1px solid var(--tg-cue-edge);border-radius:8px;background:var(--tg-cue);
+  font-size:12px;color:#24452f;text-align:left;overflow:hidden;transition:box-shadow .12s}
+.tg-cue span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tg-cue:hover{box-shadow:0 2px 8px rgba(40,103,79,.28);z-index:1}
+.tg-cue:focus-visible{outline:2px solid var(--green);outline-offset:1px;z-index:1}
+.tg-cue.is-sent,.tg-cue.is-running{border-color:var(--tg-blue);background:#dcebf8;color:#1f456b}
+.tg-cue.is-succeeded{border-color:var(--green);background:#c9e6b9}
+.tg-cue.is-failed{border-color:var(--red);background:#f6dedb;color:#7c2c26}
+.tg-cue.is-skipped{border-style:dashed;background:#f3f4f1;color:var(--muted)}
+.tg-now{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--tg-blue);pointer-events:none;z-index:1}
+
+/* the dialogs */
+.tg-picks{display:grid;gap:8px;max-height:46vh;overflow-y:auto;margin-bottom:10px}
+.tg-pick{display:flex;align-items:center;gap:12px;padding:10px 14px;border:1px solid var(--tg-edge);border-radius:10px;background:var(--surface);cursor:pointer}
+.tg-pick:hover{border-color:#b6cbaa}
+.tg-pick:has(input:checked){border-color:var(--green);background:var(--tg-wash)}
+.tg-pick input{flex:none;width:16px;height:16px;accent-color:var(--green)}
+.tg-pick strong{display:block;font-size:13.5px;font-weight:600;overflow-wrap:anywhere}
+.tg-pick small{display:block;font-size:11.5px;color:var(--muted)}
+.tg-two{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+.tg-params{margin:4px 0 10px;font-size:12.5px;color:var(--tg-soft)}
+.tg-params summary{cursor:pointer;padding:4px 0}
+.tg-params textarea{width:100%;margin-top:6px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
+.tg-remove{justify-content:flex-start;margin-top:6px}
+.tg-start-facts{margin:0 0 12px;font-size:13px;line-height:1.7}
+
+@media (max-width:720px){.tg-two{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.tg-cue,.tg-move{transition:none}}

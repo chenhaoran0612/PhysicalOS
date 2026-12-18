@@ -250,6 +250,7 @@ def make_handler(application):
             extra=extra or {'/dialog_close.js':('dialog_close.js','text/javascript; charset=utf-8'),'/dialog_close.css':('dialog_close.css','text/css; charset=utf-8')}.get(urlparse(self.path).path)     # issue #102
             extra=extra or {'/robot_detail.css':('robot_detail.css','text/css; charset=utf-8')}.get(urlparse(self.path).path)     # issue #103
             extra=extra or {'/onsite_cause.js':('onsite_cause.js','text/javascript; charset=utf-8'),'/onsite_cause.css':('onsite_cause.css','text/css; charset=utf-8')}.get(urlparse(self.path).path)     # issue #105
+            extra=extra or {'/task_group.js':('task_group.js','text/javascript; charset=utf-8'),'/task_group.css':('task_group.css','text/css; charset=utf-8')}.get(urlparse(self.path).path)     # issue #108
             if extra:
                 return self.respond((ROOT/'web'/extra[0]).read_bytes(),mime=extra[1])
             path=urlparse(self.path).path
@@ -487,6 +488,7 @@ def make_handler(application):
                         'duck/set':lambda p:service.duck_for(p).set().overview(p),'duck/setup':lambda p:service.duck_for(p).set().setup(p),'duck/real/import':lambda p:service.duck_for(p).set().import_runs(p),      # issue #101: a duck's show script and recorded real runs; its whole set
                         'duck/real/prepare':lambda p:service.duck_for(p).real_body().prepare(p),   # issue #104: show files and skills onto the account's real duck
                         'duck/group/plan':service.group_shows.plan,'duck/group/start':service.group_shows.start,'duck/group/status':service.group_shows.status,'duck/group/stop':service.group_shows.stop,   # issue #106: a group show of WonderDucks
+                        'task-group/view':service.task_groups.view,'task-group/skills':service.task_groups.skills,'task-group/save':service.task_groups.save,'task-group/start':service.task_groups.start,'task-group/status':service.task_groups.status,'task-group/stop':service.task_groups.stop,'task-group/history':service.task_groups.history,   # issue #108: a task arranges several robots on one clock
                         'duck/evidence':lambda p:service.duck_for(p).evidence(p),                      # issue #79: how a duck's skill model was trained and accepted
                         'cloud/probe':service.cloud.probe,
                         'cloud/configure':service.cloud.configure,

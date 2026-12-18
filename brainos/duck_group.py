@@ -146,6 +146,8 @@ class GroupShows:
                             home)
 
     def _busy(self):
+        if getattr(self.platform, 'task_groups', None) is not None and self.platform.task_groups.active():
+            raise ValueError('任务的多机运行正在进行，先等它结束或停止它')    # issue #108: a robot follows one clock
         return self._starting or (self._current is not None and self._current.state == 'running')
 
     def start(self, p):

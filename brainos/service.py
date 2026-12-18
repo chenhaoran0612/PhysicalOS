@@ -122,6 +122,8 @@ class Platform:
         self.ducks = (self.duck, self.wonderduck)
         from .duck_group import GroupShows
         self.group_shows = GroupShows(self)         # issue #106: several WonderDucks perform one show on one clock
+        from .task_group import TaskGroups
+        self.task_groups = TaskGroups(self)         # issue #108: a task arranges several robots, of any brands and models, on one clock
         from .task_sim import TaskSim
         self.task_sim = TaskSim(self)               # issue #66: 仿真试运行 by task: one saved environment and one simulated robot per task
         from .hardware_init import HardwareInit
@@ -1045,6 +1047,7 @@ class Platform:
         return gallery(self, p)
 
     def close(self):
+        self.task_groups.close()    # issue #108: a multi-robot run under way is stopped (its robots are told) before anything else closes
         self.group_shows.close()    # issue #106: a group show under way is stopped (its ducks are told) before anything else closes
         self.open_platform.close()  # issue #94: the timer that keeps the shared records current ends before the store is closed
         self.heartbeat.close()      # issue #24: the timer, its SSH sessions and its checks end before the store is closed
