@@ -1,0 +1,12 @@
+{
+  "name": "l2u-site-reconstruction",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "three": "0.186.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.1",
+    "playwright": "1.62.1"
+  }
+}

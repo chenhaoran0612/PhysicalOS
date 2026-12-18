@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>现场孪生 · L2 Ultra</title>
+    <link rel="stylesheet" href="/twin.css" />
+    <link rel="icon" href="data:," />
+  </head>
+  <body data-mode="scene">
+    <header>
+      <div class="logo">
+        <svg
+          width="29"
+          height="29"
+          viewBox="0 0 32 32"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.1"
+          stroke-linejoin="round"
+        >
+          <path d="M16 3 29 10.5 16 18 3 10.5Z M3 16l13 7.5L29 16M3 21.5 16 29l13-7.5M16 18v11" />
+        </svg>
+      </div>
+      <div>
+        <h1>现场孪生 <span>/</span> 主作业区</h1>
+        <small>L2 ULTRA &nbsp; / &nbsp; PHYSICAL REMOTE</small>
+      </div>
+      <div class="status"><i></i><span id="connection">读取定位中</span></div>
+      <button id="export" title="下载点位坐标">↓　点位 CSV</button>
+    </header>
+    <main>
+      <section id="stage">
+        <div id="viewport">
+          <div id="labels"></div>
+          <span id="dogLabel" hidden></span>
+          <div id="still">
+            <img alt="实拍画面" />
+            <div></div>
+          </div>
+        </div>
+        <div id="views" class="float toolbar">
+          <button data-view="main">全景</button><button data-view="top">俯视</button
+          ><button data-view="close">近景</button><button id="compare">实拍比对</button>
+        </div>
+        <div class="float toggle">
+          <button id="tags" aria-label="标志点" aria-pressed="true" title="隐藏标志点和机身标记">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" />
+              <circle cx="12" cy="10" r="2.6" />
+            </svg>
+            <span>标志点</span>
+          </button>
+          <button id="reset" aria-label="复位" title="恢复初始场景">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 9" /></svg
+            ><span>复位</span>
+          </button>
+          <button id="full" aria-label="全屏" aria-pressed="false" title="全屏查看 3D 场景">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path class="expand" d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6" />
+              <path class="collapse" d="M3 9h6V3m6 0v6h6M9 21v-6H3m18 0h-6v6" /></svg
+            ><span>全屏</span>
+          </button>
+        </div>
+        <div id="layers" class="float toolbar">
+          <button data-layer="solid">实体</button><button data-layer="grid">机上地图</button
+          ><button data-layer="laser">双雷达</button><button data-layer="video">视频点云</button
+          ><button data-layer="path">示教路线</button>
+        </div>
+        <div id="hint"></div>
+        <div id="fullStatus"><span id="stageReading"></span></div>
+        <div id="legend"></div>
+        <div id="matchbar" class="float toolbar">
+          <button id="back">← 返回</button><span id="frames"></span>
+        </div>
+        <div id="sweep" class="float toolbar">
+          实拍<input id="split" type="range" min="0" max="100" value="50" aria-label="比对分界" />模型
+        </div>
+        <div id="loading">正在载入主场景…</div>
+      </section>
+      <aside>
+        <section id="telemetry" aria-label="机器狗定位">
+          <div class="feedTitle">
+            <strong>机器狗</strong><span id="quality" role="status">读取中</span>
+          </div>
+          <div id="place"></div>
+          <div class="xyz">
+            <div><small>X / m</small><b id="rx">—</b></div>
+            <div><small>Y / m</small><b id="ry">—</b></div>
+            <div><small>偏航</small><b id="yaw">—</b></div>
+          </div>
+          <div class="feedFoot"><time id="sample"></time><button id="locate">定位机器狗</button></div>
+        </section>
+        <div class="sub">定位图层 <small>METRES</small></div>
+        <nav class="toolbar">
+          <button data-tab="marks">工位 · 5</button><button data-tab="objects">物品 · 5</button
+          ><button data-tab="scans">采样 · 2</button>
+        </nav>
+        <div id="list"></div>
+        <div id="detail">
+          <div id="meta"></div>
+          <h2 id="current"></h2>
+          <div id="numbers"></div>
+          <div id="basis"></div>
+          <button id="move"></button>
+        </div>
+        <div id="caption"></div>
+        <footer>+X 向前　 +Y 向左　 +Z 向上<br />局部坐标近似配准，仅用于可视化核对。</footer>
+      </aside>
+    </main>
+    <script type="module" src="/twin.mjs"></script>
+  </body>
+</html>

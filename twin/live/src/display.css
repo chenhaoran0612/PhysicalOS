@@ -1,0 +1,161 @@
+.toggle {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+}
+.toggle button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+}
+.toggle svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#full .collapse,
+body.expanded #full .expand {
+  display: none;
+}
+body.expanded #full .collapse {
+  display: block;
+}
+#full {
+  color: var(--ink);
+}
+body[data-mode='match'] .toggle {
+  display: flex;
+}
+body[data-mode='match'] .toggle :is(#tags, #reset) {
+  display: none;
+}
+body[data-mode='match'] #matchbar {
+  max-width: calc(100% - 165px);
+  overflow-x: auto;
+}
+#fullStatus {
+  display: none;
+}
+body.expanded {
+  overflow: hidden;
+}
+body.expanded :is(header, aside) {
+  display: none;
+}
+body.expanded main {
+  display: block;
+  height: 100dvh;
+}
+body.expanded #stage {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  height: 100vh;
+  height: 100dvh;
+  width: 100%;
+  overscroll-behavior: none;
+}
+body.expanded[data-mode='scene'] #hint {
+  display: none;
+}
+body.expanded[data-mode='scene'] #fullStatus {
+  display: flex;
+  position: absolute;
+  align-items: center;
+  justify-content: center;
+  inset: auto 8px 14px;
+  gap: 6px;
+  color: var(--teal);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  z-index: 3;
+}
+#fullStatus span {
+  background: #ffffffef;
+  border-radius: 12px;
+  padding: 3px 10px;
+}
+@media (max-width: 1100px) {
+  .toggle button {
+    min-height: 31px;
+  }
+  #tags svg {
+    display: none;
+  }
+}
+@media (max-width: 520px) {
+  .toggle button {
+    gap: 4px;
+  }
+  #reset span,
+  #full span {
+    display: none;
+  }
+  #reset,
+  #full {
+    width: 34px;
+  }
+  body[data-mode='match'] #matchbar {
+    max-width: calc(100% - 72px);
+  }
+  body.expanded[data-mode='scene'] #fullStatus {
+    bottom: 8px;
+    font-size: 11px;
+  }
+}
+@media (max-width: 410px) {
+  #tags span {
+    display: none;
+  }
+  #tags svg {
+    display: block;
+  }
+  #tags {
+    width: 34px;
+  }
+}
+@media (max-width: 356px) {
+  #views button {
+    padding-inline: 4px;
+  }
+  .toggle #tags,
+  .toggle #reset,
+  .toggle #full {
+    width: 29px;
+  }
+  #layers button {
+    padding-inline: 4px;
+  }
+}
+@media (max-height: 450px) {
+  body.expanded .toggle,
+  body.expanded :is(#views, #matchbar) {
+    top: 6px;
+  }
+  body.expanded #legend {
+    bottom: 81px;
+    font-size: 10px;
+  }
+  body.expanded #layers {
+    bottom: 30px;
+  }
+  body.expanded[data-mode='scene'] #fullStatus {
+    bottom: 4px;
+    font-size: 11px;
+  }
+  body.expanded .float {
+    padding: 3px;
+  }
+  body.expanded .float button {
+    padding: 6px;
+    min-height: 27px;
+  }
+}
