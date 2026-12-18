@@ -490,6 +490,10 @@ class Building(unittest.TestCase):
             painter.paint(world.data.qpos, world.base_pose())
             self.assertIn(painter.renderer, ('filament', 'classic'))
             self.assertTrue((view / 'frame.png').read_bytes().startswith(b'\x89PNG'))
+            if sys.platform == 'darwin':                     # it has no window: no Dock icon for it (brainos/background_process.py)
+                import subprocess
+                kind = subprocess.run(['lsappinfo', 'info', '-only', 'ApplicationType', str(child.pid)], capture_output=True, text=True).stdout
+                self.assertNotIn('Foreground', kind)
             painter.close()
             self.assertIsNotNone(child.poll())               # it ended with its input: nothing is left behind
             with self.assertRaises(mujoco_view.PainterError):

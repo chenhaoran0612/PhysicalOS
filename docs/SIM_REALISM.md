@@ -120,6 +120,8 @@ Poly Haven 的全部内容是 CC0（公有领域，可商用，不要求署名�
 
 **实时画面改由一个子进程画**（`brainos/mujoco_view.py`）。原因：在 macOS 上，Filament 只能在进程的主线程里启动，在别的线程里创建会一直不返回（2026-11-29 在这台 Mac 上试的，MuJoCo 4.0.1）；仿真机器人的主线程是运行时的，以前画面是它的一个后台线程画的。现在这个线程起一个子进程（`mujoco_tool view`，打包后是后台程序自己带 `--nx-mujoco-tool view`），子进程按同一份 `mujoco.json` 建同一个模型，每帧从标准输入读关节位置、画、替换 `view/frame.png`、回一行。它在输入关闭时退出，不会比仿真机器人活得久。它另有一个线程盯着父进程，父进程没了就退出（主线程卡在图形库里时也一样）。子进程起不来、画不出、答非所问时，把它关掉，线程自己用原来的渲染器画，和以前一样。代价：模型和贴图在内存里多一份；画面比以前晚几秒出来（子进程要再建一次模型）。
 
+**不进 Dock**（2026-12-03 补上的）：这两个画图的进程（`mujoco_tool view` 和 `check`）没有窗口，画面只在程序页面里看。但在 macOS 上，Filament 画第一帧时会把所在进程变成一个「应用」，于是每个仿真机器人在 Dock 里多出一个 Python 火箭图标（打包后是后台程序的图标），也出现在 Cmd+Tab 里。现在它们一启动就先告诉系统自己不是这样的应用（`brainos/background_process.py`，`NSApplicationActivationPolicyProhibited`，只用标准库的 ctypes），之后照常离屏画图。别的系统上这一步什么也不做；在 Mac 上问不成时也只是不问，画面照画。
+
 **从哪里看**：环境约定朝南（y 负方向）敞开。预览先从南面、较低的角度看；视线被墙挡住就换方向，再不行就抬高到能越过去（`mujoco_render.aim`）。实时画面跟着机器人，相机在它的南偏东；机器人和相机之间有墙或货架时把相机拉近或抬高。离被看的点很近的东西（它正在推的箱子、大厅中间的柱子）不算遮挡。
 
 ## 交给工程助手的
@@ -156,6 +158,7 @@ Poly Haven 的全部内容是 CC0（公有领域，可商用，不要求署名�
 | `brainos/mujoco_look.py` | 环境在 MuJoCo 模型里长什么样：天空和光、地面、物体、模型、替代品 |
 | `brainos/mujoco_render.py` | 两种渲染器、相机不被墙挡住 |
 | `brainos/mujoco_view.py` | 画实时画面的子进程和仿真机器人这一侧 |
+| `brainos/background_process.py` | 画图的进程不进 Dock（见[画面](#画面)） |
 | `brainos/sim_camera.py`、`web/sim_orbit.js`、`sim_orbit.css` | 用鼠标转动画面：相机放在哪里、限制在什么范围；页面上的拖动、滚轮、双击（见[用鼠标转动画面](#用鼠标转动画面)） |
 | `brainos/mujoco_path.py` | 绕开地面上的东西的路：格子、A*、拉直（只有几何，见[建好的环境里走不到地点](#建好的环境里走不到地点)） |
 | `brainos/mujoco_build.py`、`mujoco_body.py`、`mujoco_tool.py` | 接上面这些：`build(..., assets)`、画面线程、`check` 和 `view` |
@@ -166,6 +169,7 @@ Poly Haven 的全部内容是 CC0（公有领域，可商用，不要求署名�
 
 ```bash
 python -m unittest tests.test_sim_assets     # 目录、下载（本机的假服务器）、格式、转换、建模和碰撞、两种渲染器、检查工具、整次构建
+python -m unittest tests.test_background_process   # 画图的进程不进 Dock（macOS；真的渲染器那两条要 mujoco-studio）
 python -m unittest tests.test_mujoco_model tests.test_mujoco_body tests.test_mujoco_sim tests.test_task_sim tests.test_sim_profiles
 python scripts/build_macos.py --freeze-check # 打包后的后台：加上 realism_smoke
 python scripts/sim_assets_catalog.py         # 重新写目录（访问 Poly Haven 的接口，不下载素材）；提交前看一遍差异

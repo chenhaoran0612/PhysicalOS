@@ -272,12 +272,21 @@ def realism_smoke(backend,work,env):
                 try:
                     painter.paint(world.data.qpos,world.base_pose())
                     report['realism_live']=painter.renderer
+                    report['realism_live_app']=app_kind(painter._child.pid)     # it has no window: no Dock icon for it (brainos/background_process.py)
                 finally:
                     painter.close()
         finally:
             os.environ.pop(sim_assets.CATALOG_ENV,None)
         assert report['realism_live']=='filament' and (work/'view'/'frame.png').read_bytes().startswith(b'\x89PNG'),report
+        assert 'Foreground' not in report['realism_live_app'],report
     return report
+
+
+def app_kind(pid):
+    """What macOS takes a process for ('' anywhere else): "Foreground" is an application with a Dock icon."""
+    if sys.platform!='darwin':
+        return ''
+    return subprocess.run(['lsappinfo','info','-only','ApplicationType',str(pid)],capture_output=True,text=True).stdout.strip()
 
 
 class mock_command:

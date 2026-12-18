@@ -70,12 +70,14 @@ def check(config_path, out_dir):
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     if len(argv) == 2 and argv[0] == 'view':           # issue #96: the live picture of a simulated robot (mujoco_view)
-        from . import mujoco_view
+        from . import background_process, mujoco_view
+        background_process.stay_out_of_the_dock()       # it draws without a window: no Dock icon for it
         return mujoco_view.serve(argv[1])
     if len(argv) != 3 or argv[0] != 'check':
         print(json.dumps({'ok': False, 'error': '用法：mujoco_tool check CONFIG.json OUT_DIR'}, ensure_ascii=False))
         return 2
-    from . import runtime_bridge            # noqa: F401  (puts runtime + spec on sys.path)
+    from . import background_process, runtime_bridge            # noqa: F401  (puts runtime + spec on sys.path)
+    background_process.stay_out_of_the_dock()           # the preview is drawn without a window too
     try:
         result = check(argv[1], argv[2])
     except Exception as exc:
