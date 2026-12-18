@@ -1,0 +1,37 @@
+[
+ {
+  "id": "open",
+  "duration": 3.2,
+  "voice_at": 0.3
+ },
+ {
+  "id": "brain",
+  "duration": 4.8,
+  "voice_at": 0.2
+ },
+ {
+  "id": "bodies",
+  "duration": 6.0,
+  "voice_at": 0.2
+ },
+ {
+  "id": "offline",
+  "duration": 5.8,
+  "voice_at": 0.2
+ },
+ {
+  "id": "infer",
+  "duration": 4.9,
+  "voice_at": 0.2
+ },
+ {
+  "id": "method",
+  "duration": 4.8,
+  "voice_at": 0.2
+ },
+ {
+  "id": "close",
+  "duration": 3.8,
+  "voice_at": 0.2
+ }
+]

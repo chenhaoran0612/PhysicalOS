@@ -1,0 +1,64 @@
+/* 30-second cut: live-action plates, one violet panel system, warm headlines, bilingual subtitles. */
+:root {
+  --ink: #080615;
+  --white: #f7f6ff;
+  --muted: #cfc9ea;
+  --warm: #ffc182;
+  --violet: #9b85ff;
+  --panel: linear-gradient(121deg, #2c1f58ee, #180f32e6 69%, #140c2cc8);
+  --sans: "Helvetica Neue", "PingFang SC", "Hiragino Sans GB", sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--ink); }
+body { font-family: var(--sans); color: var(--white); -webkit-font-smoothing: antialiased; }
+ul, ol { list-style: none; }
+.warm { color: var(--warm); }
+.scene[hidden], #plate[hidden] { display: none; }
+
+#film { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: radial-gradient(ellipse 70% 60% at 50% 55%, #241552, var(--ink) 75%); }
+#plate { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.shade { position: absolute; inset: 0; pointer-events: none; background:
+  linear-gradient(90deg, #080615c8 0%, #08061570 34%, #08061500 58%),
+  linear-gradient(0deg, #080615d8 0%, #0806154a 20%, #08061500 36%); }
+[data-scene="open"] .shade, [data-scene="brain"] .shade, [data-scene="method"] .shade { background:
+  radial-gradient(ellipse 60% 50% at 50% 50%, #08061588, #08061520 70%), linear-gradient(0deg, #080615d8 0%, #08061500 34%); }
+[data-scene="close"] .shade { display: none; }
+.scene { position: absolute; inset: 0; }
+
+.hero-line { position: absolute; left: 0; right: 0; top: 410px; text-align: center; font-size: 112px; font-weight: 600; letter-spacing: -.045em; text-shadow: 0 6px 40px #050310; }
+
+.name-card { position: absolute; inset: 0 0 120px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; text-shadow: 0 6px 36px #050310; }
+.name-card h1 { font-size: 116px; font-weight: 420; letter-spacing: -.06em; }
+.name-card > p.warm { margin-top: 20px; font-size: 42px; }
+.maker { margin-top: 44px; display: flex; align-items: center; gap: 26px; color: var(--muted); font-size: 32px; letter-spacing: .4em; }
+.maker img { height: 50px; }
+
+.panel { position: absolute; top: 120px; left: 120px; width: 760px; padding: 44px 48px 42px; background: var(--panel);
+  border: 1px solid #8c74d96b; border-left: 3px solid #ad96ff; box-shadow: 0 30px 60px #08041470, inset 0 1px 0 #ccb9ff24; backdrop-filter: blur(6px); }
+.panel h1 { color: var(--warm); font-size: 60px; font-weight: 640; line-height: 1.08; letter-spacing: -.045em; }
+.panel .sub { margin-top: 16px; color: var(--muted); font-size: 26px; }
+.specs { margin-top: 28px; padding-top: 20px; border-top: 1px solid #ad97f555; }
+.specs li { padding: 7px 0 7px 20px; border-left: 2px solid #9b85ff82; font-size: 32px; font-weight: 520; }
+.specs .lost { display: flex; align-items: center; gap: 14px; color: var(--warm); }
+.specs .lost i { width: 13px; height: 13px; border-radius: 50%; background: #ff7a6b; box-shadow: 0 0 14px #ff7a6b; }
+.metrics li { display: flex; align-items: baseline; gap: 24px; }
+.metrics b { min-width: 170px; color: var(--warm); font-size: 50px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.note { margin-top: 18px; color: #bdb4e2; font-size: 19px; line-height: 1.4; }
+
+.trio { position: absolute; left: 150px; top: 250px; display: flex; flex-direction: column; gap: 26px; }
+.trio li { font-size: 118px; font-weight: 600; letter-spacing: -.045em; line-height: 1; text-shadow: 0 6px 40px #050310; }
+
+.end { position: absolute; inset: 0 0 140px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.end .product { font-size: 104px; font-weight: 420; letter-spacing: -.06em; }
+.end .tagline { margin-top: 22px; font-size: 40px; }
+
+#subtitle { position: absolute; left: 0; right: 0; bottom: 54px; text-align: center; text-shadow: 0 2px 14px #000, 0 0 4px #000; }
+#subtitle .zh { font-size: 38px; font-weight: 500; letter-spacing: .06em; }
+#subtitle .en { margin-top: 8px; font-size: 26px; color: var(--muted); }
+#subtitle .zh:empty, #subtitle .en:empty { display: none; }
+
+/* the fleet clip fills the lower two thirds: keep this panel a strip across the top so no robot is covered */
+.s-bodies .panel { top: 64px; left: 0; right: 0; margin: 0 auto; width: 1560px; padding: 30px 44px 28px; text-align: center; }
+.s-bodies .specs { display: flex; justify-content: center; gap: 34px; margin-top: 18px; padding-top: 16px; }
+.s-bodies .specs li { font-size: 30px; }
+[data-scene="bodies"] .shade { background: linear-gradient(180deg, #080615a0 0%, #08061500 30%), linear-gradient(0deg, #080615d8 0%, #08061500 30%); }
