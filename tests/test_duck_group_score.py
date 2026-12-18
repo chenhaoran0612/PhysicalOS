@@ -28,17 +28,32 @@ class Building(unittest.TestCase):
         score = scores.build(10)
         silent = score['roles']['silent']
         first = min(cue['at_s'] for cue in score['cues'] if cue['robot'] == silent)
-        others_done = max(cue['at_s'] + scores.seconds(cue['action']) for cue in score['cues'] if cue['robot'] != silent)
-        self.assertGreaterEqual(first, others_done + 3)
+        before = [cue for cue in score['cues'] if cue['robot'] != silent and cue['at_s'] < first]
+        self.assertEqual({cue['action'] for cue in before if cue['at_s'] + scores.seconds(cue['action']) > first - 3}, set())
+        self.assertEqual(max(before, key=lambda cue: cue['at_s'])['action'], 'rest')
         self.assertEqual(score['sections'][-1]['id'], 'last_beat')
         self.assertEqual([cue['action'] for cue in score['cues'] if cue['robot'] == silent],
-                         ['get_up', 'look_around', 'ground_pick', 'rest'])
+                         ['get_up', 'walk_forward', 'bow_roll', 'look_around', 'ground_pick', 'rest'])
+        salute = [cue for cue in score['cues'] if cue['robot'] != silent and cue['at_s'] > first]
+        self.assertEqual({cue['action'] for cue in salute}, {'get_up', 'ground_pick', 'rest'})
+        self.assertEqual(len(salute), 3 * 9)
 
-    def test_only_the_lead_uses_a_trained_skill_and_the_basic_solo_uses_none(self):
-        trained = scores.build(10, 'trained')
-        users = {cue['robot'] for cue in trained['cues'] if cue['action'] in scores.TRAINED}
-        self.assertEqual(users, {trained['roles']['lead']})
-        self.assertEqual([a for a in scores.actions_used(scores.build(10, 'basic')) if a in scores.TRAINED], [])
+    def test_the_trained_version_uses_every_trained_skill_and_the_basic_one_uses_none(self):
+        for count in range(scores.MIN_ROBOTS, scores.MAX_ROBOTS + 1):
+            trained = scores.build(count, 'trained')
+            self.assertEqual({a for a in scores.actions_used(trained) if a in scores.TRAINED}, set(scores.TRAINED))
+            self.assertEqual([a for a in scores.actions_used(scores.build(count, 'basic')) if a in scores.TRAINED], [])
+        self.assertEqual(set(scores.BASIC), set(scores.TRAINED))
+        self.assertEqual({step for steps in scores.BASIC.values() for step in steps} & set(scores.TRAINED), set())
+
+    def test_every_duck_but_the_silent_one_dances_in_every_section_before_the_last(self):
+        score = scores.build(9)
+        silent = score['roles']['silent']
+        for section in score['sections'][:-1]:
+            dancers = {cue['robot'] for cue in score['cues'] if cue['section'] == section['id']}
+            self.assertNotIn(silent, dancers, section['id'])
+        self.assertEqual({cue['robot'] for cue in score['cues'] if cue['section'] in ('opening', 'pass', 'flat')},
+                         set(range(9)) - {silent})
 
     def test_every_action_is_a_skill_the_wonderduck_has(self):
         known = {show['id'] for show in wonderduck_kit.SHOWS + wonderduck_kit.ACTIONS}
@@ -124,12 +139,13 @@ class Validating(unittest.TestCase):
             rest = self.cue(score, 0, 'rest', 1)
             at = rest['at_s']
             extra = []
-            for number in range(4):
-                extra.append({'id': f'x{number}', 'at_s': at, 'robot': 0, 'action': 'look_around', 'section': 'solo'})
+            for number in range(5):
+                extra.append({'id': f'x{number}', 'at_s': at, 'robot': 0, 'action': 'look_around', 'section': 'battle'})
                 at += 10
-            shift = at - rest['at_s']
+            cut = rest['at_s']
+            shift = at - cut
             for cue in score['cues']:
-                if cue['at_s'] >= rest['at_s']:
+                if cue['at_s'] >= cut:
                     cue['at_s'] += shift
             score['cues'].extend(extra)
             score['duration_s'] += shift
@@ -148,6 +164,7 @@ class Sheet(unittest.TestCase):
             self.assertIn(section['title'], text)
             self.assertIn(section['call'], text)
         self.assertIn('0:02 左翼（03 04 05 06） 起身'.replace('） ', '）'), text.replace('） ', '）'))
+        self.assertIn('`wonderduck.bow_roll`', text)
         self.assertIn('`wonderduck.flash_step`', text)
         self.assertIn('实到 ____ / 9', text)
 

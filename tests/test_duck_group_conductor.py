@@ -97,11 +97,13 @@ class AWholeShow(Case):
         for cue in view['cues']:
             self.assertGreaterEqual(by_request[f'show-1-{cue["id"]}'] - zero, cue['at_s'] / SCALE - 0.005, cue)
 
-    def test_the_silent_duck_is_the_last_to_move(self):
+    def test_the_silent_duck_sits_through_the_show_and_has_the_last_move(self):
         self.run_to_end(self.conductor(8))
+        last_beat = {f'show-1-{cue["id"]}' for cue in self.score['cues'] if cue['section'] == 'last_beat'}
         first_of_silent = next(at for robot_id, _, _, at in self.stage.started if robot_id == 'duck-2')
-        last_of_others = max(at for robot_id, _, _, at in self.stage.started if robot_id != 'duck-2')
-        self.assertGreater(first_of_silent, last_of_others)
+        before = max(at for _, _, request, at in self.stage.started if request not in last_beat)
+        self.assertGreater(first_of_silent, before)
+        self.assertEqual(self.stage.started[-1][0], 'duck-2')
 
 
 class BeforeTheShow(Case):

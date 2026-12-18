@@ -52,10 +52,10 @@ def markdown(score):
     trained = [scores.ACTIONS[action][0] for action in scores.actions_used(score) if action in scores.TRAINED]
     out = [f'# 《{score["title"]}》｜{count} 只 WonderDuck 群体展示排练单', '',
            f'**时长 {scores.clock(score["duration_s"])}，{count} 台。** '
-           f'{count - 1} 只跳了一整场，{scores.label(who["silent"])} 号从头坐到尾；假谢幕之后，它一个人起身，拿走最后一拍。', '',
+           f'{count - 1} 只跳了一整场，{scores.label(who["silent"])} 号从头坐到尾；全场装作演完之后，它一个人起身，拿走最后一拍。', '',
            '这份排练单由时码数据生成（`brainos/duck_group_score.py`），群控发的就是这里的每一条口令。'
            '时间按真机每个动作允许的用时排，不演的小鸭坐着、关节松开。'
-           + (f'独舞用训练出来的{"、".join(trained)}；换成只用出厂动作的版本：`--solo basic`。' if trained
+           + (f'用到训练出来的技能：{"、".join(trained)}；换成只用出厂动作的版本：`--solo basic`。' if trained
               else '这一版只用出厂动作。'), '',
            '## 站位', '',
            '从观众席看。位置是贴地标用的初值，单位米；首排后按实际动作范围调整。', '',
